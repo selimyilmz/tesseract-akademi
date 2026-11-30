@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#F3EFE6">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Tesseract">
+  <title>External Sensors: fanotify FID, pidfd, Landlock &amp; eBPF Internals · Tesseract Academy</title>
+  <link rel="icon" type="image/svg+xml" href="../icon.svg">
+  <link rel="manifest" href="../manifest.webmanifest">
+  <link rel="stylesheet" href="../styles.css">
+  <script src="search-index.js" defer></script>
+  <script src="../app.js" defer></script>
+</head>
+<body>
+  <a href="#main-heading" class="skip-link visually-hidden">Skip to main content</a>
+
+  <header class="masthead">
+    <div class="masthead-brand">
+      <span class="masthead-code">MONOGRAPH // CHAPTER 05 // EXTERNAL KERNEL SENSORS</span>
+      <a class="masthead-title" href="index.html">Tesseract Academy</a>
+    </div>
+    <div class="masthead-actions">
+      <nav class="lang-switch" aria-label="Language / Dil">
+        <a href="../ders-05.html" hreflang="tr">TR</a>
+        <a href="ders-05.html" hreflang="en" aria-current="true">EN</a>
+      </nav>
+      <button type="button" id="toggle-all-details" class="ctrl-btn" aria-expanded="false">Expand all solutions</button>
+      <button type="button" id="menu-toggle" class="ctrl-btn menu-toggle" aria-controls="sidebar" aria-expanded="false">Contents</button>
+    </div>
+  </header>
+
+  <div id="drawer-backdrop" class="drawer-backdrop" hidden></div>
+
+  <div class="shell">
+    <aside id="sidebar" class="sidebar" aria-label="Curriculum and search">
+  <search class="search-box">
+    <label for="topic-search" class="search-label">Search entire monograph</label>
+    <input id="topic-search" class="search-input" type="search" name="q" placeholder="e.g. CaMeL, setgroups, EPT, DSSE">
+    <p id="search-status" class="search-status" role="status" aria-live="polite">Instant search across all 10 chapters + 2 appendices.</p>
+    <ul id="search-results" class="search-results" hidden aria-label="Search results"></ul>
+  </search>
+  <div class="progress-plate" aria-label="Reading progress">
+    <div class="progress-row"><span>CHAPTERS READ</span><span id="progress-text">0 / 10 chapters</span></div>
+    <div class="progress-track" aria-hidden="true"><div id="progress-fill" class="progress-fill"></div></div>
+  </div>
+  <nav aria-label="Curriculum chapters">
+    <p class="toc-group-title">Foundations &amp; Theory</p>
+    <ol class="toc-list">
+      <li><a class="toc-link" data-nav-id="index" href="index.html"><span class="toc-num">HOME</span><span>Front Door &amp; Syllabus</span><span class="toc-check" aria-hidden="true"></span></a></li>
+      <li><a class="toc-link" data-nav-id="ders-00" href="ders-00.html"><span class="toc-num">00</span><span>Big Picture, Threat Modeling &amp; Lethal Trifecta</span><span class="toc-check" aria-hidden="true"></span></a></li>
+      <li><a class="toc-link" data-nav-id="ders-01" href="ders-01.html"><span class="toc-num">01</span><span>Privilege Separation, Confused Deputy &amp; Capabilities</span><span class="toc-check" aria-hidden="true"></span></a></li>
+    </ol>
+    <p class="toc-group-title">Linux Kernel Isolation</p>
+    <ol class="toc-list">
+      <li><a class="toc-link" data-nav-id="ders-02" href="ders-02.html"><span class="toc-num">02</span><span>Namespaces, Mount Propagation &amp; Bubblewrap</span><span class="toc-check" aria-hidden="true"></span></a></li>
+      <li><a class="toc-link" data-nav-id="ders-03" href="ders-03.html"><span class="toc-num">03</span><span>cgroup v2 Hierarchy, Math &amp; OOM Evidence</span><span class="toc-check" aria-hidden="true"></span></a></li>
+      <li><a class="toc-link" data-nav-id="ders-04" href="ders-04.html"><span class="toc-num">04</span><span>Seccomp-BPF, struct seccomp_data &amp; Escapes</span><span class="toc-check" aria-hidden="true"></span></a></li>
+      <li><a class="toc-link" data-nav-id="ders-05" href="ders-05.html" aria-current="page"><span class="toc-num">05</span><span>External Sensors: fanotify FID, pidfd, Landlock &amp; eBPF</span><span class="toc-check" aria-hidden="true"></span></a></li>
+    </ol>
+    <p class="toc-group-title">Network, AI Agents, Provenance &amp; VMs</p>
+    <ol class="toc-list">
+      <li><a class="toc-link" data-nav-id="ders-06" href="ders-06.html"><span class="toc-num">06</span><span>Network Isolation, Sinkhole, TLS 1.3, Smuggling &amp; IMDSv2</span><span class="toc-check" aria-hidden="true"></span></a></li>
+      <li><a class="toc-link" data-nav-id="ders-07" href="ders-07.html"><span class="toc-num">07</span><span>AI Agent, MCP JSON-RPC, Dual LLM &amp; CaMeL</span><span class="toc-check" aria-hidden="true"></span></a></li>
+      <li><a class="toc-link" data-nav-id="ders-08" href="ders-08.html"><span class="toc-num">08</span><span>Evidence Engineering, in-toto/DSSE, Sigstore &amp; Mutation</span><span class="toc-check" aria-hidden="true"></span></a></li>
+      <li><a class="toc-link" data-nav-id="ders-09" href="ders-09.html"><span class="toc-num">09</span><span>Hardware Boundary: KVM, EPT, Firecracker, gVisor &amp; Kata</span><span class="toc-check" aria-hidden="true"></span></a></li>
+    </ol>
+    <p class="toc-group-title">Reference Appendices</p>
+    <ol class="toc-list">
+      <li><a class="toc-link" data-nav-id="sozluk" href="sozluk.html"><span class="toc-num">APP A</span><span>Extended Glossary of Concepts (A–Z)</span><span class="toc-check" aria-hidden="true"></span></a></li>
+      <li><a class="toc-link" data-nav-id="kaynaklar" href="kaynaklar.html"><span class="toc-num">APP B</span><span>Video, Course, Lab &amp; Paper Library</span><span class="toc-check" aria-hidden="true"></span></a></li>
+    </ol>
+  </nav>
+</aside>
+
+    <main class="content-column">
+      <article class="chapter-plate" aria-labelledby="main-heading">
+        <header>
+          <div class="plate-index">
+            <span>CHAPTER 05 // EXTERNAL KERNEL SENSORS · ~28 MIN READ</span>
+            <button type="button" class="ctrl-btn" data-mark-done="ders-05" aria-pressed="false">Mark chapter read</button>
+          </div>
+          <h1 id="main-heading" tabindex="-1">External Sensors: fanotify FID, pidfd, Landlock &amp; eBPF Internals</h1>
+          <p class="chapter-question">How to gather tamper-proof kernel telemetry from outside the cage without trusting self-reported logs—from fanotify's 24-byte FID header to the eBPF verifier and LSM hooks.</p>
+        </header>
+        
+        <div class="objectives-plate">
+  <div class="callout-label">What You Will Master in This Chapter</div>
+  <ul>
+    <li>Compare Linux's five observation/restriction primitives: <code>inotify</code>, <code>fanotify</code>, <code>Linux Audit</code>, <code>Landlock</code>, and <code>eBPF</code>.</li>
+    <li>Parse the 24-byte <code>fanotify</code> FID binary layout, explain <code>FAN_NOFD</code> safety, and prevent PID-reuse races with <code>pidfd</code>.</li>
+    <li>Design budget-partitioned sensor queues that preserve high-priority lure evidence under <code>/tmp</code> event floods.</li>
+    <li>Trace the eBPF pipeline (bytecode → Verifier → JIT → <code>tracepoint</code> / <code>kprobe</code> / <code>LSM</code>) and <code>CO-RE / BTF</code>.</li>
+  </ul>
+</div>
+        <nav class="chapter-toc" aria-label="In this chapter">
+  <p class="chapter-toc-title">Sections in This Chapter</p>
+  <ol>
+    <li><a href="#five-primitives">1. The Linux Observation & Enforcement Spectrum</a></li>
+    <li><a href="#fanotify-fid">2. fanotify FID Mode & Why Root Must Never Open Guest Files</a></li>
+    <li><a href="#evasion-defenses">3. Adversary Perspective: atime Spoofing & Event Flooding</a></li>
+    <li><a href="#ebpf-internals">4. Research Frontier: eBPF Verifier, JIT & LSM Hooks (Phase F7)</a></li>
+    <li><a href="#exercises-05">5. Worked Review Questions</a></li>
+  </ol>
+</nav>
+        
+<h2 id="five-primitives">1. The Linux Observation &amp; Enforcement Spectrum</h2>
+<div class="table-wrapper" tabindex="0" role="region" aria-labelledby="t5-sensors">
+  <table>
+    <caption id="t5-sensors">Table 5.1 — Technical comparison of Linux filesystem and process telemetry primitives</caption>
+    <thead>
+      <tr>
+        <th scope="col">Primitive</th>
+        <th scope="col">Scope &amp; Privilege</th>
+        <th scope="col">Strength</th>
+        <th scope="col">Blind Spot / Limit</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <th scope="row"><code>inotify</code></th>
+        <td data-label="Scope">Single directory · Unprivileged</td>
+        <td data-label="Strength">Easy setup; no root required.</td>
+        <td data-label="Limit"><strong>Does not report PID</strong>; recursive watch races make it unsuitable for security forensics.</td>
+      </tr>
+      <tr>
+        <th scope="row"><code>fanotify</code> (FID)</th>
+        <td data-label="Scope">Whole mount / filesystem · <code>CAP_SYS_ADMIN</code></td>
+        <td data-label="Strength">PID + <code>pidfd</code> + persistent <code>file_handle</code>; root never opens guest files (<code>FAN_NOFD</code>); zero compiler deps.</td>
+        <td data-label="Limit">Filesystem events only; misses raw network <code>connect()</code> and full <code>execve</code> argv.</td>
+      </tr>
+      <tr>
+        <th scope="row"><code>Linux Audit</code></th>
+        <td data-label="Scope">System-wide · Root</td>
+        <td data-label="Strength">Enterprise compliance standard.</td>
+        <td data-label="Limit">Disabled on kernels like WSL2 (measured in Phase F1); noisy text parsing.</td>
+      </tr>
+      <tr>
+        <th scope="row"><code>Landlock LSM</code></th>
+        <td data-label="Scope">Enforcement only · Unprivileged</td>
+        <td data-label="Strength">Path-hierarchy confinement without root (complements seccomp).</td>
+        <td data-label="Limit">Blocks access but produces no observation event stream.</td>
+      </tr>
+      <tr>
+        <th scope="row"><code>eBPF</code></th>
+        <td data-label="Scope">Whole kernel · <code>CAP_BPF</code>/Root</td>
+        <td data-label="Strength">Full visibility (file, net, proc) plus inline kernel blocking via <code>BPF_PROG_TYPE_LSM</code>.</td>
+        <td data-label="Limit">BTF/kernel-version coupling, verifier complexity, and toolchain overhead.</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<h2 id="fanotify-fid">2. <code>fanotify</code> FID Mode &amp; Why Root Must Never Open Guest Files</h2>
+<p>
+  Legacy <code>fanotify</code> handed the root sensor a live file descriptor (<code>fd</code>) to the guest's file—a dangerous surface if a hostile cage plants FIFOs, device nodes, or tricky filesystem objects. Modern <strong><code>FAN_REPORT_FID | FAN_REPORT_DFID_NAME | FAN_REPORT_PIDFD</code></strong> sets <code>fd = -1 (FAN_NOFD)</code> and emits structured metadata records instead:
+</p>
+
+<figure class="specimen-plate">
+  <figcaption id="spec-fanotify" class="specimen-caption">
+    <span>BINARY LAYOUT // src/file_sensor.py fanotify FID EVENT PARSER</span>
+    <span class="specimen-tag">ROOT NEVER OPENS CAGE FILES</span>
+  </figcaption>
+  <pre role="region" aria-labelledby="spec-fanotify" tabindex="0"><code>[ 24-Byte fanotify_event_metadata (=IBBHQii) ]
+  event_len    (u32) : Total bytes of event + info records
+  vers         (u8)  : 3 (FANOTIFY_METADATA_VERSION)
+  metadata_len (u16) : 24
+  mask         (u64) : FAN_OPEN | FAN_ACCESS | FAN_MODIFY | FAN_RENAME | FAN_Q_OVERFLOW ...
+  fd           (i32) : MUST BE -1 (FAN_NOFD) — any real FD is rejected by the parser!
+  pid          (i32) : Triggering process ID
+
+[ Info Record 1: FAN_EVENT_INFO_TYPE_FID / DFID_NAME ]
+  fsid (8 B) + handle_bytes + handle_type + f_handle : Immutable kernel object identity!
+  name ( )                                          : Display-only; decisions NEVER trust path strings.
+
+[ Info Record 2: FAN_EVENT_INFO_TYPE_PIDFD ]
+  pidfd (i32) : Kernel handle pinned to the exact process instance (eliminates PID-reuse races).</code></pre>
+</figure>
+
+<h2 id="evasion-defenses">3. Adversary Perspective: <code>atime</code> Spoofing &amp; Event Flooding</h2>
+<div class="attack-plate">
+  <div class="attack-plate-head">Evasion 1 · Restoring <code>atime</code> vs. Kernel <code>ctime</code> &amp; External Sensor</div>
+  <p>
+    A naive scanner checking <code>st_atime</code> after execution is defeated trivially: the guest reads a lure file and calls <code>utimensat()</code> to restore the old timestamp (or opens with <code>O_NOATIME</code>). Tesseract counters with three layers: (1) external <code>fanotify</code> records every <code>open/read</code> live, (2) <code>seccomp</code> blocks <code>O_NOATIME</code>, and (3) post-run integrity checks flag any <code>ctime</code>, inode, or link-count shift as tampering (<code>K-F-12</code>).
+  </p>
+</div>
+
+<div class="attack-plate">
+  <div class="attack-plate-head">Evasion 2 · Flooding <code>/tmp</code> to Evict Lure Evidence</div>
+  <p>
+    If a hostile package reads <code>.aws/credentials</code> and immediately creates 100,000 dummy files in <code>/tmp</code>, a single shared log budget overflows and drops the lure event. <code>src/file_sensor.py</code> partitions its budget into <code>MANDATORY_BYTES (3 MiB)</code> for lures/sensitive objects, <code>GENERAL_BYTES (2 MiB)</code> for ordinary chatter, and <code>STATE_BYTES (512 KiB)</code> for health/shutdown records. Any <code>FAN_Q_OVERFLOW</code> marks the report <em>incomplete</em>—never clean.
+  </p>
+</div>
+
+<h2 id="ebpf-internals">4. Research Frontier: eBPF Verifier, JIT &amp; LSM Hooks (Phase F7)</h2>
+<div class="horizon-plate">
+  <div class="horizon-plate-head">How eBPF Runs Safely Inside the Kernel Without Kernel Panics</div>
+  <ul>
+    <li><strong>Static Verifier:</strong> Walks every execution path (DAG check) to prove bounded termination, valid memory bounds, and null-checked pointers before accepting bytecode.</li>
+    <li><strong>JIT Compilation:</strong> Translates verified bytecode into native x86_64/ARM64 machine instructions for near-zero overhead.</li>
+    <li><strong>BTF &amp; CO-RE:</strong> Relocates kernel struct field offsets dynamically at load time so one binary works across kernel versions.</li>
+    <li><strong>Hook Hierarchy:</strong> Prefer stable <code>tracepoint</code> (e.g., <code>sys_enter_execve</code>, <code>sys_enter_connect</code>) or <strong><code>BPF_PROG_TYPE_LSM</code></strong> (inline enforcement on kernel objects, post-TOCTOU—used by Cilium Tetragon) over fragile internal <code>kprobe</code> names.</li>
+  </ul>
+</div>
+
+<div class="code-bridge">
+  <div class="code-bridge-head">Bridge to Tesseract (Phase F &amp; N7)</div>
+  <div class="file-chips">
+    <span class="file-chip">src/file_sensor.py</span>
+    <span class="file-chip">docs/F_TASARIM.md</span>
+    <span class="file-chip">docs/N7_DESIGN.md</span>
+  </div>
+  <p>
+    Only per-job <code>tmpfs</code> mounts (home, <code>/tmp</code>, <code>/run</code>) are marked—never host filesystems. If sensor setup fails, the job refuses to start (<code>K-F-10</code>). Phase N7 adds monitored sensitive directories (<code>.ssh</code>, <code>.aws</code>, <code>.kube</code>) and bounded direct/nested runtime children.
+  </p>
+</div>
+
+<h2 id="exercises-05">5. Worked Review Questions</h2>
+<div class="accordion-group">
+  <details>
+    <summary>Question 5.1 — If a guest renames <code>.ssh/id_ed25519</code> to <code>/tmp/note.txt</code> after opening it, why does the FID sensor still attribute it to the lure?</summary>
+    <div class="details-body">
+      <p>
+        <strong>Answer:</strong> Attribution uses the immutable kernel object key (<code>fsid + handle_type + f_handle</code>) measured before launch—never the mutable filename string.
+      </p>
+    </div>
+  </details>
+  <details>
+    <summary>Question 5.2 — Why does Landlock LSM not replace <code>fanotify</code> or <code>eBPF</code> in a detonation sandbox?</summary>
+    <div class="details-body">
+      <p>
+        <strong>Answer:</strong> Landlock enforces denials but emits no observation log. During detonation we want controlled lure reads to be observed and recorded as proof of hostile intent—requiring an external telemetry sensor.
+      </p>
+    </div>
+  </details>
+  <details>
+    <summary>Question 5.3 — Why are <code>LSM</code> hooks more resistant to TOCTOU than syscall-entry <code>kprobe</code> hooks?</summary>
+    <div class="details-body">
+      <p>
+        <strong>Answer:</strong> Syscall entry sees raw user-space pointers that another thread can still mutate. LSM hooks execute deeper in the kernel on resolved, kernel-owned <code>struct file</code> / <code>struct inode</code> objects after user-space arguments have already been copied and resolved.
+      </p>
+    </div>
+  </details>
+  <details>
+    <summary>Further Study — eBPF Labs &amp; Docs</summary>
+    <div class="details-body">
+      <ul class="support-list">
+        <li>
+          <span class="support-kind">Video · YouTube</span>
+          <a href="https://www.youtube.com/results?search_query=Liz+Rice+Tutorial+Getting+Started+with+eBPF" target="_blank" rel="noopener noreferrer">Liz Rice — Tutorial: Getting Started with eBPF</a>
+          <span class="support-meta">Clear walkthrough of verifier, JIT, and security tracing.</span>
+        </li>
+        <li>
+          <span class="support-kind">Interactive Lab</span>
+          <a href="https://isovalent.com/labs/" target="_blank" rel="noopener noreferrer">Isovalent Labs — eBPF &amp; Tetragon</a>
+          <span class="support-meta">Free browser-based Linux eBPF exercises.</span>
+        </li>
+      </ul>
+    </div>
+  </details>
+</div>
+
+        <nav class="pager-bar" aria-label="Chapter navigation">
+<a class="pager-link" href="ders-04.html"><span class="pager-dir">← Previous · 04</span><span class="pager-title">Seccomp-BPF, struct seccomp_data &amp; Escapes</span></a>
+<a class="pager-link" href="ders-06.html"><span class="pager-dir">Next · 06 →</span><span class="pager-title">Network Isolation, Sinkhole, TLS 1.3, Smuggling &amp; IMDSv2</span></a>
+</nav>
+      </article>
+
+      <footer class="site-footer">
+        <span>Tesseract Academy · AI Agent Security &amp; Linux System Isolation Monograph</span>
+        <span>Fully static · TR / EN</span>
+      </footer>
+    </main>
+  </div>
+</body>
+</html>

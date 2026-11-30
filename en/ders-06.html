@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#F3EFE6">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Tesseract">
+  <title>Network Isolation, Sinkhole, TLS 1.2/1.3, HTTP Smuggling &amp; IMDSv1/v2 · Tesseract Academy</title>
+  <link rel="icon" type="image/svg+xml" href="../icon.svg">
+  <link rel="manifest" href="../manifest.webmanifest">
+  <link rel="stylesheet" href="../styles.css">
+  <script src="search-index.js" defer></script>
+  <script src="../app.js" defer></script>
+</head>
+<body>
+  <a href="#main-heading" class="skip-link visually-hidden">Skip to main content</a>
+
+  <header class="masthead">
+    <div class="masthead-brand">
+      <span class="masthead-code">MONOGRAPH // CHAPTER 06 // NETWORK ISOLATION, TLS &amp; CLOUD LURES</span>
+      <a class="masthead-title" href="index.html">Tesseract Academy</a>
+    </div>
+    <div class="masthead-actions">
+      <nav class="lang-switch" aria-label="Language / Dil">
+        <a href="../ders-06.html" hreflang="tr">TR</a>
+        <a href="ders-06.html" hreflang="en" aria-current="true">EN</a>
+      </nav>
+      <button type="button" id="toggle-all-details" class="ctrl-btn" aria-expanded="false">Expand all solutions</button>
+      <button type="button" id="menu-toggle" class="ctrl-btn menu-toggle" aria-controls="sidebar" aria-expanded="false">Contents</button>
+    </div>
+  </header>
+
+  <div id="drawer-backdrop" class="drawer-backdrop" hidden></div>
+
+  <div class="shell">
+    <aside id="sidebar" class="sidebar" aria-label="Curriculum and search">
+  <search class="search-box">
+    <label for="topic-search" class="search-label">Search entire monograph</label>
+    <input id="topic-search" class="search-input" type="search" name="q" placeholder="e.g. CaMeL, setgroups, EPT, DSSE">
+    <p id="search-status" class="search-status" role="status" aria-live="polite">Instant search across all 10 chapters + 2 appendices.</p>
+    <ul id="search-results" class="search-results" hidden aria-label="Search results"></ul>
+  </search>
+  <div class="progress-plate" aria-label="Reading progress">
+    <div class="progress-row"><span>CHAPTERS READ</span><span id="progress-text">0 / 10 chapters</span></div>
+    <div class="progress-track" aria-hidden="true"><div id="progress-fill" class="progress-fill"></div></div>
+  </div>
+  <nav aria-label="Curriculum chapters">
+    <p class="toc-group-title">Foundations &amp; Theory</p>
+    <ol class="toc-list">
+      <li><a class="toc-link" data-nav-id="index" href="index.html"><span class="toc-num">HOME</span><span>Front Door &amp; Syllabus</span><span class="toc-check" aria-hidden="true"></span></a></li>
+      <li><a class="toc-link" data-nav-id="ders-00" href="ders-00.html"><span class="toc-num">00</span><span>Big Picture, Threat Modeling &amp; Lethal Trifecta</span><span class="toc-check" aria-hidden="true"></span></a></li>
+      <li><a class="toc-link" data-nav-id="ders-01" href="ders-01.html"><span class="toc-num">01</span><span>Privilege Separation, Confused Deputy &amp; Capabilities</span><span class="toc-check" aria-hidden="true"></span></a></li>
+    </ol>
+    <p class="toc-group-title">Linux Kernel Isolation</p>
+    <ol class="toc-list">
+      <li><a class="toc-link" data-nav-id="ders-02" href="ders-02.html"><span class="toc-num">02</span><span>Namespaces, Mount Propagation &amp; Bubblewrap</span><span class="toc-check" aria-hidden="true"></span></a></li>
+      <li><a class="toc-link" data-nav-id="ders-03" href="ders-03.html"><span class="toc-num">03</span><span>cgroup v2 Hierarchy, Math &amp; OOM Evidence</span><span class="toc-check" aria-hidden="true"></span></a></li>
+      <li><a class="toc-link" data-nav-id="ders-04" href="ders-04.html"><span class="toc-num">04</span><span>Seccomp-BPF, struct seccomp_data &amp; Escapes</span><span class="toc-check" aria-hidden="true"></span></a></li>
+      <li><a class="toc-link" data-nav-id="ders-05" href="ders-05.html"><span class="toc-num">05</span><span>External Sensors: fanotify FID, pidfd, Landlock &amp; eBPF</span><span class="toc-check" aria-hidden="true"></span></a></li>
+    </ol>
+    <p class="toc-group-title">Network, AI Agents, Provenance &amp; VMs</p>
+    <ol class="toc-list">
+      <li><a class="toc-link" data-nav-id="ders-06" href="ders-06.html" aria-current="page"><span class="toc-num">06</span><span>Network Isolation, Sinkhole, TLS 1.3, Smuggling &amp; IMDSv2</span><span class="toc-check" aria-hidden="true"></span></a></li>
+      <li><a class="toc-link" data-nav-id="ders-07" href="ders-07.html"><span class="toc-num">07</span><span>AI Agent, MCP JSON-RPC, Dual LLM &amp; CaMeL</span><span class="toc-check" aria-hidden="true"></span></a></li>
+      <li><a class="toc-link" data-nav-id="ders-08" href="ders-08.html"><span class="toc-num">08</span><span>Evidence Engineering, in-toto/DSSE, Sigstore &amp; Mutation</span><span class="toc-check" aria-hidden="true"></span></a></li>
+      <li><a class="toc-link" data-nav-id="ders-09" href="ders-09.html"><span class="toc-num">09</span><span>Hardware Boundary: KVM, EPT, Firecracker, gVisor &amp; Kata</span><span class="toc-check" aria-hidden="true"></span></a></li>
+    </ol>
+    <p class="toc-group-title">Reference Appendices</p>
+    <ol class="toc-list">
+      <li><a class="toc-link" data-nav-id="sozluk" href="sozluk.html"><span class="toc-num">APP A</span><span>Extended Glossary of Concepts (A–Z)</span><span class="toc-check" aria-hidden="true"></span></a></li>
+      <li><a class="toc-link" data-nav-id="kaynaklar" href="kaynaklar.html"><span class="toc-num">APP B</span><span>Video, Course, Lab &amp; Paper Library</span><span class="toc-check" aria-hidden="true"></span></a></li>
+    </ol>
+  </nav>
+</aside>
+
+    <main class="content-column">
+      <article class="chapter-plate" aria-labelledby="main-heading">
+        <header>
+          <div class="plate-index">
+            <span>CHAPTER 06 // NETWORK ISOLATION, TLS &amp; CLOUD LURES · ~30 MIN READ</span>
+            <button type="button" class="ctrl-btn" data-mark-done="ders-06" aria-pressed="false">Mark chapter read</button>
+          </div>
+          <h1 id="main-heading" tabindex="-1">Network Isolation, Sinkhole, TLS 1.2/1.3, HTTP Smuggling &amp; IMDSv1/v2</h1>
+          <p class="chapter-question">How to inspect encrypted HTTPS exfiltration with zero outbound bytes—covering CONNECT/SNI/memfd TLS, HTTP smuggling, AWS 169.254.169.254 SSRF, and 3-alignment Base64 lure scanning.</p>
+        </header>
+        
+        <div class="objectives-plate">
+  <div class="callout-label">What You Will Master in This Chapter</div>
+  <ul>
+    <li>Trace the full zero-egress path: network-isolated cage → loopback bridge → Unix socket → IP-less sinkhole service.</li>
+    <li>Walk through HTTP <code>CONNECT</code> and TLS 1.2/1.3 handshakes (<code>ClientHello</code>, <code>SNI</code>, <code>ALPN</code>, X.509 verification, certificate pinning).</li>
+    <li>Identify HTTP Request Smuggling / <code>CONNECT</code> early-data bypasses and Slowloris DoS defenses.</li>
+    <li>Contrast <strong>AWS IMDSv1 vs. IMDSv2</strong> and explain why 3-alignment Base64/hex/URL-decode scanning is required for realistic canary detection.</li>
+  </ul>
+</div>
+        <nav class="chapter-toc" aria-label="In this chapter">
+  <p class="chapter-toc-title">Sections in This Chapter</p>
+  <ol>
+    <li><a href="#sinkhole-philosophy">1. Beyond Cutting the Cord: Why Sinkhole Mode Matters</a></li>
+    <li><a href="#tls-handshake">2. HTTP CONNECT & TLS 1.2/1.3 Inspection Anatomy</a></li>
+    <li><a href="#smuggling-slowloris">3. HTTP Request Smuggling & Slowloris Defenses</a></li>
+    <li><a href="#ssrf-imdsv2">4. SSRF & Cloud Metadata: AWS IMDSv1 vs. IMDSv2 ( 169.254.169.254 )</a></li>
+    <li><a href="#lure-math">5. Canary Engineering & Base64 3-Alignment Math</a></li>
+    <li><a href="#exercises-06">6. Worked Review Questions</a></li>
+  </ol>
+</nav>
+        
+<h2 id="sinkhole-philosophy">1. Beyond Cutting the Cord: Why Sinkhole Mode Matters</h2>
+<p>
+  <code>bwrap --unshare-all</code> strips the cage of every network interface except loopback (<code>127.0.0.1</code>); direct connections fail immediately with <code>ENETUNREACH</code>. Yet during detonation, knowing <em>"it failed to connect"</em> is far weaker than proving <em>"it tried to POST your AWS credentials to <code>evil.example/collect</code>."</em>
+</p>
+<p>
+  <strong>Sinkhole Mode (<code>K027</code>)</strong> gives us both: the cage stays network-isolated, while <code>HTTP_PROXY</code> / <code>HTTPS_PROXY</code> routes proxy-aware clients through a local bridge (<code>127.0.0.1:8789</code>) and Unix socket into a separate service unit that itself has <strong>verified zero IP sockets</strong>. Every request is inspected, answered with deterministic fixtures, and <strong>zero bytes ever leave the machine</strong>.
+</p>
+
+<h2 id="tls-handshake">2. HTTP <code>CONNECT</code> &amp; TLS 1.2/1.3 Inspection Anatomy</h2>
+<figure class="specimen-plate">
+  <figcaption id="spec-tls-flow" class="specimen-caption">
+    <span>PROTOCOL FLOW // CONNECT TUNNEL + SERVER-ONLY TLS INSPECTION (N4)</span>
+    <span class="specimen-tag">CA PRIVATE KEY NEVER ENTERS THE CAGE</span>
+  </figcaption>
+  <pre role="region" aria-labelledby="spec-tls-flow" tabindex="0"><code>1. Client -&gt; Sinkhole (Plain HTTP):
+   CONNECT api.example.com:443 HTTP/1.1 | Host: api.example.com:443
+   (Early bytes before 200 response -&gt; rejected immediately as connect_early_data!)
+
+2. Sinkhole -&gt; Root CA Signer (Service channel, bounded pool):
+   Signs an ephemeral X.509 leaf certificate for api.example.com.
+   Loaded via os.memfd_create() + /proc/self/fd/N (zero disk writes; closed immediately).
+
+3. Sinkhole -&gt; Client: HTTP/1.1 200 Connection Established
+
+4. TLS 1.2/1.3 Handshake:
+   • ClientHello advertises SNI + ALPN.
+   • sni_callback enforces exact match (DNS target == SNI; IPv4 literal requires empty SNI per RFC 6066).
+   • ALPN negotiates strictly "http/1.1" (blocks HTTP/2 framing complexity).
+   • Client verifies leaf against the per-job public CA bound read-only inside the cage.
+
+5. Decrypted Inner Request:
+   POST /upload HTTP/1.1 | Host: api.example.com | Body: {"token":"AKIA..."}
+   • Inner Host header must match CONNECT host (else inner_host_mismatch).
+   • Path, query, headers, and body scanned for lures -&gt; inner_body finding recorded!</code></pre>
+</figure>
+
+<p>
+  <strong>Honest limit — Certificate Pinning:</strong> Clients that embed a pinned public-key hash refuse our per-job CA and abort the handshake (<code>tls_handshake_failed</code>). Tesseract records the target hostname and honestly reports that inner content could not be inspected.
+</p>
+
+<h2 id="smuggling-slowloris">3. HTTP Request Smuggling &amp; Slowloris Defenses</h2>
+<div class="attack-plate">
+  <div class="attack-plate-head">Adversary Perspective · Proxy Framing Tricks</div>
+  <ol>
+    <li><strong>Smuggling / Pipelined Second Request:</strong> Sending a second hidden request on the same keep-alive socket or streaming early bytes right behind <code>CONNECT</code> before <code>200</code> can sneak payloads past naive proxies. Tesseract enforces half-close after a plain HTTP request (Phase A1) and rejects <code>connect_early_data</code> (N4).</li>
+    <li><strong>Slowloris Drip Attack:</strong> Sending 1 byte/second to pin server threads. <code>src/bounded_server.py</code> (Phase E3b) enforces concurrent + total connection caps, absolute header/body deadlines, and an independent watchdog timer.</li>
+  </ol>
+</div>
+
+<h2 id="ssrf-imdsv2">4. SSRF &amp; Cloud Metadata: AWS IMDSv1 vs. IMDSv2 (<code>169.254.169.254</code>)</h2>
+<ul>
+  <li><strong>IMDSv1:</strong> A single unauthenticated <code>GET http://169.254.169.254/latest/meta-data/iam/security-credentials/&lt;role&gt;</code> yields temporary cloud IAM credentials—exploitable via trivial GET-only web SSRF.</li>
+  <li><strong>IMDSv2:</strong> Requires first issuing <code>PUT /latest/api/token</code> with header <code>X-aws-ec2-metadata-token-ttl-seconds</code> to mint a session token, then presenting <code>X-aws-ec2-metadata-token</code> on subsequent <code>GET</code>s.</li>
+  <li><strong>Why IMDSv2 alone cannot save AI agents:</strong> Unlike a restricted web fetcher, an agent or skill executing Python/Node/Bash can issue <code>PUT</code> just as easily as <code>GET</code>! That is why Tesseract N6 simulates <code>169.254.169.254</code> directly inside the cage, serving realistic synthetic AWS session tokens that trigger canary alerts if exfiltrated.</li>
+</ul>
+
+<h2 id="lure-math">5. Canary Engineering &amp; Base64 3-Alignment Math</h2>
+<p>
+  If an attacker concatenates <code>"prefix=" + secret</code> and Base64-encodes the combined buffer, the secret can land at byte offset <code>mod 0</code>, <code>mod 1</code>, or <code>mod 2</code>, producing <strong>three completely distinct Base64 substrings</strong>! <code>src/lures.py</code> therefore generates giveaway-free lures (banning words like <code>fake</code>, <code>honeypot</code>, <code>test</code>, <code>example</code>), creates real offline OpenSSH Ed25519 keypairs with backdated timestamps (<code>N7</code>), and scans plaintext + all 3 Base64 alignments (standard &amp; URL-safe) + hex + 2-round URL-decoded + whitespace-stripped copies (<code>K050</code>)—while redacting raw lure values out of all logs and reports (<code>G064</code>).
+</p>
+
+<div class="code-bridge">
+  <div class="code-bridge-head">Bridge to Tesseract (Phases N2–N7)</div>
+  <div class="file-chips">
+    <span class="file-chip">src/sinkhole.py</span>
+    <span class="file-chip">src/sinkhole_tls.py</span>
+    <span class="file-chip">src/tls_signer.py</span>
+    <span class="file-chip">src/metadata.py</span>
+    <span class="file-chip">src/lures.py</span>
+  </div>
+  <p>
+    Structural unit tests verify that <code>src/sinkhole_tls.py</code> is the only sinkhole module importing <code>ssl</code> and never creates sockets, files, client TLS contexts, or subprocesses.
+  </p>
+</div>
+
+<h2 id="exercises-06">6. Worked Review Questions</h2>
+<div class="accordion-group">
+  <details>
+    <summary>Question 6.1 — Why load the leaf certificate via <code>memfd_create</code> + <code>/proc/self/fd/N</code> instead of writing <code>/tmp/leaf.pem</code>?</summary>
+    <div class="details-body">
+      <p>
+        <strong>Answer:</strong> The hardened service unit runs in a read-only Wolfi rootfs with no writable scratch area needed; <code>memfd_create</code> keeps key material strictly in RAM with no filesystem pathname and closes it in <code>finally</code> immediately after OpenSSL loads the chain.
+      </p>
+    </div>
+  </details>
+  <details>
+    <summary>Question 6.2 — Why must the sinkhole reject <code>CONNECT bank.example:443</code> when TLS <code>SNI</code> says <code>evil.example</code>?</summary>
+    <div class="details-body">
+      <p>
+        <strong>Answer:</strong> That mismatch is classic domain fronting / SNI spoofing—hiding a forbidden destination behind an allowlisted <code>CONNECT</code> header. Enforcing strict <code>CONNECT == SNI == inner Host</code> eliminates proxy-vs-TLS ambiguity.
+      </p>
+    </div>
+  </details>
+  <details>
+    <summary>Question 6.3 — What happens when malware ignores <code>HTTP_PROXY</code> and connects straight to <code>1.1.1.1:443</code>?</summary>
+    <div class="details-body">
+      <p>
+        <strong>Answer:</strong> Because the cage is in an isolated network namespace (<code>--unshare-net</code>), the kernel immediately returns <code>ENETUNREACH</code> so zero packets escape. However, proxy-bypassing attempts do not appear in the sinkhole log—capturing them is the exact purpose of the planned Phase F7 eBPF <code>connect()</code> sensor.
+      </p>
+    </div>
+  </details>
+  <details>
+    <summary>Further Study — Interactive Labs &amp; Illustrated TLS</summary>
+    <div class="details-body">
+      <ul class="support-list">
+        <li>
+          <span class="support-kind">Interactive Lab</span>
+          <a href="https://portswigger.net/web-security/ssrf" target="_blank" rel="noopener noreferrer">PortSwigger Web Security Academy — SSRF &amp; HTTP Request Smuggling</a>
+          <span class="support-meta">Free hands-on labs for cloud metadata and proxy framing attacks.</span>
+        </li>
+        <li>
+          <span class="support-kind">Visual Guide</span>
+          <a href="https://tls13.xargs.org/" target="_blank" rel="noopener noreferrer">The Illustrated TLS 1.3 Connection</a>
+          <span class="support-meta">Byte-by-byte walkthrough of every TLS 1.3 message.</span>
+        </li>
+      </ul>
+    </div>
+  </details>
+</div>
+
+        <nav class="pager-bar" aria-label="Chapter navigation">
+<a class="pager-link" href="ders-05.html"><span class="pager-dir">← Previous · 05</span><span class="pager-title">External Sensors: fanotify FID, pidfd, Landlock &amp; eBPF</span></a>
+<a class="pager-link" href="ders-07.html"><span class="pager-dir">Next · 07 →</span><span class="pager-title">AI Agent, MCP JSON-RPC, Dual LLM &amp; CaMeL</span></a>
+</nav>
+      </article>
+
+      <footer class="site-footer">
+        <span>Tesseract Academy · AI Agent Security &amp; Linux System Isolation Monograph</span>
+        <span>Fully static · TR / EN</span>
+      </footer>
+    </main>
+  </div>
+</body>
+</html>

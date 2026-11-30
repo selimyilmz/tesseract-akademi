@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#F3EFE6">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Tesseract">
+  <title>Video, Course, Lab &amp; Academic Paper Library · Tesseract Academy</title>
+  <link rel="icon" type="image/svg+xml" href="../icon.svg">
+  <link rel="manifest" href="../manifest.webmanifest">
+  <link rel="stylesheet" href="../styles.css">
+  <script src="search-index.js" defer></script>
+  <script src="../app.js" defer></script>
+</head>
+<body>
+  <a href="#main-heading" class="skip-link visually-hidden">Skip to main content</a>
+
+  <header class="masthead">
+    <div class="masthead-brand">
+      <span class="masthead-code">MONOGRAPH // APPENDIX B // CURATED LIBRARY</span>
+      <a class="masthead-title" href="index.html">Tesseract Academy</a>
+    </div>
+    <div class="masthead-actions">
+      <nav class="lang-switch" aria-label="Language / Dil">
+        <a href="../kaynaklar.html" hreflang="tr">TR</a>
+        <a href="kaynaklar.html" hreflang="en" aria-current="true">EN</a>
+      </nav>
+      <button type="button" id="toggle-all-details" class="ctrl-btn" aria-expanded="false">Expand all solutions</button>
+      <button type="button" id="menu-toggle" class="ctrl-btn menu-toggle" aria-controls="sidebar" aria-expanded="false">Contents</button>
+    </div>
+  </header>
+
+  <div id="drawer-backdrop" class="drawer-backdrop" hidden></div>
+
+  <div class="shell">
+    <aside id="sidebar" class="sidebar" aria-label="Curriculum and search">
+  <search class="search-box">
+    <label for="topic-search" class="search-label">Search entire monograph</label>
+    <input id="topic-search" class="search-input" type="search" name="q" placeholder="e.g. CaMeL, setgroups, EPT, DSSE">
+    <p id="search-status" class="search-status" role="status" aria-live="polite">Instant search across all 10 chapters + 2 appendices.</p>
+    <ul id="search-results" class="search-results" hidden aria-label="Search results"></ul>
+  </search>
+  <div class="progress-plate" aria-label="Reading progress">
+    <div class="progress-row"><span>CHAPTERS READ</span><span id="progress-text">0 / 10 chapters</span></div>
+    <div class="progress-track" aria-hidden="true"><div id="progress-fill" class="progress-fill"></div></div>
+  </div>
+  <nav aria-label="Curriculum chapters">
+    <p class="toc-group-title">Foundations &amp; Theory</p>
+    <ol class="toc-list">
+      <li><a class="toc-link" data-nav-id="index" href="index.html"><span class="toc-num">HOME</span><span>Front Door &amp; Syllabus</span><span class="toc-check" aria-hidden="true"></span></a></li>
+      <li><a class="toc-link" data-nav-id="ders-00" href="ders-00.html"><span class="toc-num">00</span><span>Big Picture, Threat Modeling &amp; Lethal Trifecta</span><span class="toc-check" aria-hidden="true"></span></a></li>
+      <li><a class="toc-link" data-nav-id="ders-01" href="ders-01.html"><span class="toc-num">01</span><span>Privilege Separation, Confused Deputy &amp; Capabilities</span><span class="toc-check" aria-hidden="true"></span></a></li>
+    </ol>
+    <p class="toc-group-title">Linux Kernel Isolation</p>
+    <ol class="toc-list">
+      <li><a class="toc-link" data-nav-id="ders-02" href="ders-02.html"><span class="toc-num">02</span><span>Namespaces, Mount Propagation &amp; Bubblewrap</span><span class="toc-check" aria-hidden="true"></span></a></li>
+      <li><a class="toc-link" data-nav-id="ders-03" href="ders-03.html"><span class="toc-num">03</span><span>cgroup v2 Hierarchy, Math &amp; OOM Evidence</span><span class="toc-check" aria-hidden="true"></span></a></li>
+      <li><a class="toc-link" data-nav-id="ders-04" href="ders-04.html"><span class="toc-num">04</span><span>Seccomp-BPF, struct seccomp_data &amp; Escapes</span><span class="toc-check" aria-hidden="true"></span></a></li>
+      <li><a class="toc-link" data-nav-id="ders-05" href="ders-05.html"><span class="toc-num">05</span><span>External Sensors: fanotify FID, pidfd, Landlock &amp; eBPF</span><span class="toc-check" aria-hidden="true"></span></a></li>
+    </ol>
+    <p class="toc-group-title">Network, AI Agents, Provenance &amp; VMs</p>
+    <ol class="toc-list">
+      <li><a class="toc-link" data-nav-id="ders-06" href="ders-06.html"><span class="toc-num">06</span><span>Network Isolation, Sinkhole, TLS 1.3, Smuggling &amp; IMDSv2</span><span class="toc-check" aria-hidden="true"></span></a></li>
+      <li><a class="toc-link" data-nav-id="ders-07" href="ders-07.html"><span class="toc-num">07</span><span>AI Agent, MCP JSON-RPC, Dual LLM &amp; CaMeL</span><span class="toc-check" aria-hidden="true"></span></a></li>
+      <li><a class="toc-link" data-nav-id="ders-08" href="ders-08.html"><span class="toc-num">08</span><span>Evidence Engineering, in-toto/DSSE, Sigstore &amp; Mutation</span><span class="toc-check" aria-hidden="true"></span></a></li>
+      <li><a class="toc-link" data-nav-id="ders-09" href="ders-09.html"><span class="toc-num">09</span><span>Hardware Boundary: KVM, EPT, Firecracker, gVisor &amp; Kata</span><span class="toc-check" aria-hidden="true"></span></a></li>
+    </ol>
+    <p class="toc-group-title">Reference Appendices</p>
+    <ol class="toc-list">
+      <li><a class="toc-link" data-nav-id="sozluk" href="sozluk.html"><span class="toc-num">APP A</span><span>Extended Glossary of Concepts (A–Z)</span><span class="toc-check" aria-hidden="true"></span></a></li>
+      <li><a class="toc-link" data-nav-id="kaynaklar" href="kaynaklar.html" aria-current="page"><span class="toc-num">APP B</span><span>Video, Course, Lab &amp; Paper Library</span><span class="toc-check" aria-hidden="true"></span></a></li>
+    </ol>
+  </nav>
+</aside>
+
+    <main class="content-column">
+      <article class="hero-plate" aria-labelledby="main-heading">
+        <header>
+          <div class="plate-index">
+            <span>APPENDIX B // CURATED LIBRARY · 20+ VETTED SOURCES</span>
+            <span class="stamp stamp-proven">STATIC · OFFLINE</span>
+          </div>
+          <h1 id="main-heading" tabindex="-1">Video, Course, Lab &amp; Academic Paper Library</h1>
+          <p class="chapter-question">Vetted free university lectures, technical talks, hands-on browser labs, and primary research papers mapped to each chapter.</p>
+        </header>
+        
+        
+        
+        
+<h2 id="courses-and-labs">1. Free Video Lectures, Courses &amp; Interactive Labs</h2>
+<div class="table-wrapper" tabindex="0" role="region" aria-labelledby="t-res-courses">
+  <table>
+    <caption id="t-res-courses">Table B.1 — Vetted free courses, technical talks, and browser-based labs</caption>
+    <thead>
+      <tr>
+        <th scope="col">Resource</th>
+        <th scope="col">Format &amp; Cost</th>
+        <th scope="col">Chapters</th>
+        <th scope="col">What It Teaches Best</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr><th scope="row"><a href="https://css.csail.mit.edu/6.858/" target="_blank" rel="noopener noreferrer">MIT 6.858 — Computer Systems Security</a></th><td data-label="Format">University Course · Free</td><td data-label="Chapters"><a href="ders-01.html">Ch 01</a></td><td data-label="Focus">OKWS privilege separation, Capsicum capabilities, Native Client SFI.</td></tr>
+      <tr><th scope="row"><a href="https://www.youtube.com/results?search_query=Michael+Kerrisk+seccomp+namespaces" target="_blank" rel="noopener noreferrer">Michael Kerrisk — NDC / Core C++ Talks</a></th><td data-label="Format">YouTube Video · Free</td><td data-label="Chapters"><a href="ders-02.html">02</a>, <a href="ders-04.html">04</a></td><td data-label="Focus"><code>user_namespaces</code>, containers in &lt;100 lines of shell, and <code>seccomp</code> internals.</td></tr>
+      <tr><th scope="row"><a href="https://pwn.college/" target="_blank" rel="noopener noreferrer">pwn.college — Sandboxing &amp; Kernel Security</a></th><td data-label="Format">Lectures + CTF Labs · Free</td><td data-label="Chapters"><a href="ders-02.html">02</a>, <a href="ders-04.html">04</a></td><td data-label="Focus"><code>chroot</code> and <code>seccomp</code> escape techniques with attacker mindset.</td></tr>
+      <tr><th scope="row"><a href="https://labs.iximiuz.com/" target="_blank" rel="noopener noreferrer">iximiuz Labs (Containers, Networking, Firecracker, gVisor)</a></th><td data-label="Format">Browser Lab · Free / Pro</td><td data-label="Chapters"><a href="ders-02.html">02</a>, <a href="ders-03.html">03</a>, <a href="ders-06.html">06</a>, <a href="ders-09.html">09</a></td><td data-label="Focus">Hands-on Linux VM playgrounds for namespaces, cgroups v2, networking, Firecracker, and gVisor.</td></tr>
+      <tr><th scope="row"><a href="https://isovalent.com/labs/" target="_blank" rel="noopener noreferrer">Liz Rice &amp; Isovalent Labs — eBPF / Tetragon</a></th><td data-label="Format">Video + Lab · Free</td><td data-label="Chapters"><a href="ders-02.html">02</a>, <a href="ders-05.html">05</a></td><td data-label="Focus"><em>Containers from Scratch</em>, eBPF verifier, and Tetragon runtime enforcement.</td></tr>
+      <tr><th scope="row"><a href="https://portswigger.net/web-security/ssrf" target="_blank" rel="noopener noreferrer">PortSwigger Web Security Academy — SSRF &amp; HTTP Smuggling</a></th><td data-label="Format">Interactive Lab · Free</td><td data-label="Chapters"><a href="ders-06.html">Ch 06</a></td><td data-label="Focus">Cloud metadata SSRF (<code>169.254.169.254</code>) and HTTP smuggling mechanics.</td></tr>
+      <tr><th scope="row"><a href="https://tls13.xargs.org/" target="_blank" rel="noopener noreferrer">The Illustrated TLS 1.3 Connection</a></th><td data-label="Format">Interactive Guide · Free</td><td data-label="Chapters"><a href="ders-06.html">Ch 06</a></td><td data-label="Focus">Every single byte of a TLS 1.3 handshake explained visually.</td></tr>
+      <tr><th scope="row"><a href="https://www.deeplearning.ai/short-courses/red-teaming-llm-applications/" target="_blank" rel="noopener noreferrer">DeepLearning.AI — Red Teaming LLM &amp; MCP Courses</a></th><td data-label="Format">Short Video Course · Free</td><td data-label="Chapters"><a href="ders-07.html">Ch 07</a></td><td data-label="Focus">LLM application red teaming and Anthropic MCP client-server architecture.</td></tr>
+      <tr><th scope="row"><a href="https://training.linuxfoundation.org/training/securing-your-software-supply-chain-with-sigstore-lfs182/" target="_blank" rel="noopener noreferrer">Linux Foundation / OpenSSF — LFEL1007 &amp; LFS182 (Sigstore)</a></th><td data-label="Format">Online Course · Free</td><td data-label="Chapters"><a href="ders-08.html">Ch 08</a></td><td data-label="Focus">SBOMs, SLSA Provenance, Cosign, Fulcio OIDC, and Rekor Merkle logs.</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<h2 id="primary-papers">2. Foundational Research Papers &amp; Specifications</h2>
+<div class="table-wrapper" tabindex="0" role="region" aria-labelledby="t-res-papers">
+  <table>
+    <caption id="t-res-papers">Table B.2 — Primary papers and kernel specifications cited throughout the monograph</caption>
+    <thead>
+      <tr>
+        <th scope="col">Work</th>
+        <th scope="col">Authors &amp; Venue</th>
+        <th scope="col">Chapters</th>
+        <th scope="col">Core Contribution</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr><th scope="row"><em>The Protection of Information in Computer Systems</em></th><td data-label="Authors">Saltzer &amp; Schroeder (IEEE, 1975)</td><td data-label="Chapters"><a href="ders-01.html">Ch 01</a></td><td data-label="Contribution">Least Privilege, Complete Mediation, Fail-Safe Defaults, Economy of Mechanism.</td></tr>
+      <tr><th scope="row"><a href="http://www.cap-lore.com/CapTheory/ConfusedDeputy.html" target="_blank" rel="noopener noreferrer"><em>The Confused Deputy</em></a></th><td data-label="Authors">Norm Hardy (ACM SIGOPS, 1988)</td><td data-label="Chapters"><a href="ders-01.html">01</a>, <a href="ders-07.html">07</a></td><td data-label="Contribution">Why ambient authority lets untrusted inputs hijack privileged intermediaries.</td></tr>
+      <tr><th scope="row"><a href="https://www.usenix.org/conference/usenixsecurity10/capsicum-practical-capabilities-unix" target="_blank" rel="noopener noreferrer"><em>Capsicum: Practical Capabilities for UNIX</em></a></th><td data-label="Authors">Watson et al. (USENIX Security, 2010)</td><td data-label="Chapters"><a href="ders-01.html">Ch 01</a></td><td data-label="Contribution">Practical object-capability sandboxing for UNIX systems.</td></tr>
+      <tr><th scope="row"><a href="https://www.usenix.org/conference/nsdi20/presentation/agache" target="_blank" rel="noopener noreferrer"><em>Firecracker: Lightweight Virtualization for Serverless Applications</em></a></th><td data-label="Authors">Agache et al. (AWS · USENIX NSDI, 2020)</td><td data-label="Chapters"><a href="ders-09.html">Ch 09</a></td><td data-label="Contribution">KVM + minimal virtio device model + Jailer microVM isolation.</td></tr>
+      <tr><th scope="row"><a href="https://arxiv.org/abs/2503.18813" target="_blank" rel="noopener noreferrer"><em>Defeating Prompt Injections by Design (CaMeL)</em></a></th><td data-label="Authors">Debenedetti et al. (DeepMind &amp; ETH Zurich, 2025)</td><td data-label="Chapters"><a href="ders-07.html">Ch 07</a></td><td data-label="Contribution">Control/data flow separation + capability policies around LLMs.</td></tr>
+      <tr><th scope="row"><a href="https://simonwillison.net/2025/Jun/16/the-lethal-trifecta/" target="_blank" rel="noopener noreferrer"><em>The Lethal Trifecta for AI Agents</em></a></th><td data-label="Authors">Simon Willison (2025)</td><td data-label="Chapters"><a href="ders-00.html">Ch 00</a></td><td data-label="Contribution">Triad model of agentic data exfiltration risk.</td></tr>
+      <tr><th scope="row"><a href="https://github.com/in-toto/attestation" target="_blank" rel="noopener noreferrer">in-toto Attestation, DSSE &amp; SLSA v1</a></th><td data-label="Authors">OpenSSF / CNCF</td><td data-label="Chapters"><a href="ders-08.html">Ch 08</a></td><td data-label="Contribution">Cryptographically verifiable supply-chain provenance standards.</td></tr>
+    </tbody>
+  </table>
+</div>
+
+        <nav class="pager-bar" aria-label="Chapter navigation">
+<a class="pager-link" href="sozluk.html"><span class="pager-dir">← Previous · APP A</span><span class="pager-title">Extended Glossary of Concepts (A–Z)</span></a>
+</nav>
+      </article>
+
+      <footer class="site-footer">
+        <span>Tesseract Academy · AI Agent Security &amp; Linux System Isolation Monograph</span>
+        <span>Fully static · TR / EN</span>
+      </footer>
+    </main>
+  </div>
+</body>
+</html>

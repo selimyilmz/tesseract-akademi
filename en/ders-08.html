@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#F3EFE6">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Tesseract">
+  <title>Evidence Engineering, in-toto/DSSE, Sigstore &amp; Mutation Testing · Tesseract Academy</title>
+  <link rel="icon" type="image/svg+xml" href="../icon.svg">
+  <link rel="manifest" href="../manifest.webmanifest">
+  <link rel="stylesheet" href="../styles.css">
+  <script src="search-index.js" defer></script>
+  <script src="../app.js" defer></script>
+</head>
+<body>
+  <a href="#main-heading" class="skip-link visually-hidden">Skip to main content</a>
+
+  <header class="masthead">
+    <div class="masthead-brand">
+      <span class="masthead-code">MONOGRAPH // CHAPTER 08 // EVIDENCE ENGINEERING &amp; SUPPLY CHAIN</span>
+      <a class="masthead-title" href="index.html">Tesseract Academy</a>
+    </div>
+    <div class="masthead-actions">
+      <nav class="lang-switch" aria-label="Language / Dil">
+        <a href="../ders-08.html" hreflang="tr">TR</a>
+        <a href="ders-08.html" hreflang="en" aria-current="true">EN</a>
+      </nav>
+      <button type="button" id="toggle-all-details" class="ctrl-btn" aria-expanded="false">Expand all solutions</button>
+      <button type="button" id="menu-toggle" class="ctrl-btn menu-toggle" aria-controls="sidebar" aria-expanded="false">Contents</button>
+    </div>
+  </header>
+
+  <div id="drawer-backdrop" class="drawer-backdrop" hidden></div>
+
+  <div class="shell">
+    <aside id="sidebar" class="sidebar" aria-label="Curriculum and search">
+  <search class="search-box">
+    <label for="topic-search" class="search-label">Search entire monograph</label>
+    <input id="topic-search" class="search-input" type="search" name="q" placeholder="e.g. CaMeL, setgroups, EPT, DSSE">
+    <p id="search-status" class="search-status" role="status" aria-live="polite">Instant search across all 10 chapters + 2 appendices.</p>
+    <ul id="search-results" class="search-results" hidden aria-label="Search results"></ul>
+  </search>
+  <div class="progress-plate" aria-label="Reading progress">
+    <div class="progress-row"><span>CHAPTERS READ</span><span id="progress-text">0 / 10 chapters</span></div>
+    <div class="progress-track" aria-hidden="true"><div id="progress-fill" class="progress-fill"></div></div>
+  </div>
+  <nav aria-label="Curriculum chapters">
+    <p class="toc-group-title">Foundations &amp; Theory</p>
+    <ol class="toc-list">
+      <li><a class="toc-link" data-nav-id="index" href="index.html"><span class="toc-num">HOME</span><span>Front Door &amp; Syllabus</span><span class="toc-check" aria-hidden="true"></span></a></li>
+      <li><a class="toc-link" data-nav-id="ders-00" href="ders-00.html"><span class="toc-num">00</span><span>Big Picture, Threat Modeling &amp; Lethal Trifecta</span><span class="toc-check" aria-hidden="true"></span></a></li>
+      <li><a class="toc-link" data-nav-id="ders-01" href="ders-01.html"><span class="toc-num">01</span><span>Privilege Separation, Confused Deputy &amp; Capabilities</span><span class="toc-check" aria-hidden="true"></span></a></li>
+    </ol>
+    <p class="toc-group-title">Linux Kernel Isolation</p>
+    <ol class="toc-list">
+      <li><a class="toc-link" data-nav-id="ders-02" href="ders-02.html"><span class="toc-num">02</span><span>Namespaces, Mount Propagation &amp; Bubblewrap</span><span class="toc-check" aria-hidden="true"></span></a></li>
+      <li><a class="toc-link" data-nav-id="ders-03" href="ders-03.html"><span class="toc-num">03</span><span>cgroup v2 Hierarchy, Math &amp; OOM Evidence</span><span class="toc-check" aria-hidden="true"></span></a></li>
+      <li><a class="toc-link" data-nav-id="ders-04" href="ders-04.html"><span class="toc-num">04</span><span>Seccomp-BPF, struct seccomp_data &amp; Escapes</span><span class="toc-check" aria-hidden="true"></span></a></li>
+      <li><a class="toc-link" data-nav-id="ders-05" href="ders-05.html"><span class="toc-num">05</span><span>External Sensors: fanotify FID, pidfd, Landlock &amp; eBPF</span><span class="toc-check" aria-hidden="true"></span></a></li>
+    </ol>
+    <p class="toc-group-title">Network, AI Agents, Provenance &amp; VMs</p>
+    <ol class="toc-list">
+      <li><a class="toc-link" data-nav-id="ders-06" href="ders-06.html"><span class="toc-num">06</span><span>Network Isolation, Sinkhole, TLS 1.3, Smuggling &amp; IMDSv2</span><span class="toc-check" aria-hidden="true"></span></a></li>
+      <li><a class="toc-link" data-nav-id="ders-07" href="ders-07.html"><span class="toc-num">07</span><span>AI Agent, MCP JSON-RPC, Dual LLM &amp; CaMeL</span><span class="toc-check" aria-hidden="true"></span></a></li>
+      <li><a class="toc-link" data-nav-id="ders-08" href="ders-08.html" aria-current="page"><span class="toc-num">08</span><span>Evidence Engineering, in-toto/DSSE, Sigstore &amp; Mutation</span><span class="toc-check" aria-hidden="true"></span></a></li>
+      <li><a class="toc-link" data-nav-id="ders-09" href="ders-09.html"><span class="toc-num">09</span><span>Hardware Boundary: KVM, EPT, Firecracker, gVisor &amp; Kata</span><span class="toc-check" aria-hidden="true"></span></a></li>
+    </ol>
+    <p class="toc-group-title">Reference Appendices</p>
+    <ol class="toc-list">
+      <li><a class="toc-link" data-nav-id="sozluk" href="sozluk.html"><span class="toc-num">APP A</span><span>Extended Glossary of Concepts (A–Z)</span><span class="toc-check" aria-hidden="true"></span></a></li>
+      <li><a class="toc-link" data-nav-id="kaynaklar" href="kaynaklar.html"><span class="toc-num">APP B</span><span>Video, Course, Lab &amp; Paper Library</span><span class="toc-check" aria-hidden="true"></span></a></li>
+    </ol>
+  </nav>
+</aside>
+
+    <main class="content-column">
+      <article class="chapter-plate" aria-labelledby="main-heading">
+        <header>
+          <div class="plate-index">
+            <span>CHAPTER 08 // EVIDENCE ENGINEERING &amp; SUPPLY CHAIN · ~30 MIN READ</span>
+            <button type="button" class="ctrl-btn" data-mark-done="ders-08" aria-pressed="false">Mark chapter read</button>
+          </div>
+          <h1 id="main-heading" tabindex="-1">Evidence Engineering, in-toto/DSSE, Sigstore &amp; Mutation Testing</h1>
+          <p class="chapter-question">How to turn a test run into third-party verifiable cryptographic proof, sign artifacts without long-lived private keys, and test the strength of our own security test suite.</p>
+        </header>
+        
+        <div class="objectives-plate">
+  <div class="callout-label">What You Will Master in This Chapter</div>
+  <ul>
+    <li>State exactly what a hash-chained event log (<code>prev_sha256</code>) proves—and what requires external signatures or timestamps.</li>
+    <li>Decode the supply-chain attestation stack: <strong>DSSE Envelope → in-toto Statement → Subject Digest + SLSA Provenance Predicate</strong>.</li>
+    <li>Explain <strong>Sigstore keyless signing</strong> (ephemeral key + OIDC + 10-minute <strong>Fulcio</strong> certificate + <strong>Rekor</strong> Merkle Tree log) and <strong>RFC 3161</strong>.</li>
+    <li>Apply <strong>Mutation Testing</strong> to expose weak assertions hiding behind 100% code coverage.</li>
+  </ul>
+</div>
+        <nav class="chapter-toc" aria-label="In this chapter">
+  <p class="chapter-toc-title">Sections in This Chapter</p>
+  <ol>
+    <li><a href="#hash-chain-limits">1. Tamper-Evident Hash Chains & Log-Suppression Defense</a></li>
+    <li><a href="#intoto-dsse">2. The Attestation Stack: DSSE, in-toto & SLSA Provenance</a></li>
+    <li><a href="#sigstore-keyless">3. Sigstore Keyless Signing: OIDC, Fulcio & Rekor Merkle Trees</a></li>
+    <li><a href="#mutation-testing">4. Testing the Tests: Mutation Testing Discipline</a></li>
+    <li><a href="#exercises-08">5. Worked Review Questions</a></li>
+  </ol>
+</nav>
+        
+<h2 id="hash-chain-limits">1. Tamper-Evident Hash Chains &amp; Log-Suppression Defense</h2>
+<p>
+  Every Tesseract run writes a single canonical JSONL event stream (<code>src/events.py</code>) where each line includes the SHA-256 of the preceding line (<code>prev_sha256</code>).
+</p>
+<ul>
+  <li><strong>What it proves:</strong> Given a separately stored <em>chain head</em>, any mid-log deletion, byte edit, reordering, or tail truncation breaks verification immediately.</li>
+  <li><strong>What it does NOT prove alone:</strong> A hash chain is not a digital signature. An attacker who compromises the writer host as root could forge a fresh chain from scratch with a new head. External verifiability (Phase V) therefore binds the chain head with a digital signature plus an external timestamp/transparency anchor (Rekor or RFC 3161).</li>
+  <li><strong>Log-Suppression &amp; Log-Injection Defense:</strong> Untrusted text (filenames, argv) is strictly escaped via <code>\u{xxxx}</code> for non-printable/control characters and bounded below <code>MAX_LINE_BYTES (65536)</code> so a hostile program can never inject fake JSON lines or force its own incriminating event to be dropped.</li>
+</ul>
+
+<h2 id="intoto-dsse">2. The Attestation Stack: DSSE, in-toto &amp; SLSA Provenance</h2>
+<figure class="specimen-plate">
+  <figcaption id="spec-intoto" class="specimen-caption">
+    <span>STANDARD // DSSE ENVELOPE WRAPPING AN in-toto STATEMENT v1</span>
+    <span class="specimen-tag">FOUNDATION FOR PHASE V &amp; U VERIFIABLE PROOF</span>
+  </figcaption>
+  <pre role="region" aria-labelledby="spec-intoto" tabindex="0"><code>[ Layer 1: DSSE (Dead Simple Signing Envelope) ]
+  • Signs Pre-Authentication-Encoded (PAE) payloadType + raw payload bytes directly—
+    eliminating brittle JSON canonicalization bugs and signature-confusion attacks.
+
+  └── [ Layer 2: in-toto Statement v1 ]
+        {
+          "_type": "https://in-toto.io/Statement/v1",
+          "subject": [{ "name": "inventory-skill-v1.0.0", "digest": {"sha256": "9b4dc7f1..."} }],
+          "predicateType": "https://slsa.dev/provenance/v1",
+          "predicate": {
+            "buildDefinition": { "policyDigest": "...", "agentVersion": "..." },
+            "runDetails":      { "eventChainHead": "...", "verdict": "observed_clean" }
+          }
+        }</code></pre>
+</figure>
+
+<h2 id="sigstore-keyless">3. Sigstore Keyless Signing: OIDC, Fulcio &amp; Rekor Merkle Trees</h2>
+<p>
+  Long-lived signing keys stored on CI runners are prime targets: if stolen, attackers mint valid signatures; if revoked, historical packages fail verification. <strong>Sigstore</strong> removes long-lived private keys through three coordinated steps:
+</p>
+<ol>
+  <li><strong>Ephemeral Key + OIDC:</strong> <code>Cosign</code> generates a throwaway keypair in RAM and fetches a short-lived OIDC identity token from the builder or corporate SSO.</li>
+  <li><strong>Fulcio CA:</strong> Verifies the OIDC claim and issues a <strong>10-minute X.509 code-signing certificate</strong>. The signature is created and the private key is wiped from memory seconds later.</li>
+  <li><strong>Rekor Transparency Log (Merkle Tree):</strong> Records the signature and certificate inside an append-only cryptographic Merkle tree. Years later, verifiers check Rekor's mathematical <em>inclusion proof</em> to confirm the signature was minted during that exact 10-minute validity window. (Offline/air-gapped enterprises achieve equivalent proof via an internal <strong>RFC 3161</strong> Time-Stamping Authority.)</li>
+</ol>
+
+<h2 id="mutation-testing">4. Testing the Tests: Mutation Testing Discipline</h2>
+<p>
+  <strong>100% line coverage does not prove your tests catch security regressions</strong>—it only proves the lines executed! In <strong>Mutation Testing</strong>, we deliberately inject a defect (a <em>mutant</em>) into a critical security branch (e.g., flipping <code>&gt;</code> to <code>&lt;</code> or bypassing a quota check) and run the test suite:
+</p>
+<ul>
+  <li>If at least one test turns red, the mutant is <strong>killed</strong>—your test actually enforces the invariant.</li>
+  <li>If all tests stay green, the mutant <strong>survived</strong>—revealing either a blind spot that demands a new test, or an <em>equivalent mutant</em> whose observable behavior never changed.</li>
+</ul>
+
+<div class="code-bridge">
+  <div class="code-bridge-head">Bridge to Tesseract (G042, G053, Phase V &amp; U)</div>
+  <div class="file-chips">
+    <span class="file-chip">src/events.py</span>
+    <span class="file-chip">src/package_spec.py</span>
+    <span class="file-chip">src/package_store.py</span>
+    <span class="file-chip">docs/BEHAVIOR_LOCK_PROPOSAL_2026-11-28.md</span>
+  </div>
+  <p>
+    Core security modules carry recorded mutation scores: <code>events.py</code> (18/18 killed), <code>lures.py</code> (10/10), <code>service_channel.py</code> (10/10), <code>fake_service.py</code> (12/12), and <code>gateway.py</code> (19/21 + 2 equivalent). Our <strong>Wolfi</strong> rootfs passed offline <strong>Reproducible Build</strong> verification (identical OCI + SBOM digests across two builds).
+  </p>
+</div>
+
+<h2 id="exercises-08">5. Worked Review Questions</h2>
+<div class="accordion-group">
+  <details>
+    <summary>Question 8.1 — If a Fulcio certificate expires in 10 minutes, why does verifying a signed package a year later still succeed?</summary>
+    <div class="details-body">
+      <p>
+        <strong>Answer:</strong> Verification checks whether the certificate was valid <em>at the cryptographically timestamped moment of signing</em>—proven by Rekor's signed Merkle inclusion proof—rather than whether the short-lived cert is still active today.
+      </p>
+    </div>
+  </details>
+  <details>
+    <summary>Question 8.2 — How can a security module have 100% test coverage yet fail mutation testing?</summary>
+    <div class="details-body">
+      <p>
+        <strong>Answer:</strong> If a test exercises a deny path and only asserts HTTP <code>403</code> without asserting that zero bytes reached the upstream socket and an audit event was persisted, mutating the code to forward bytes before returning <code>403</code> still passes every test—until mutation testing exposes the missing assertion.
+      </p>
+    </div>
+  </details>
+  <details>
+    <summary>Question 8.3 — What threat do Reproducible Builds catch that an SBOM alone misses?</summary>
+    <div class="details-body">
+      <p>
+        <strong>Answer:</strong> A compromised build server (SolarWinds-style) can inject a backdoor into compiled artifacts while still outputting a clean-looking SBOM. Independent reproduction from pinned inputs yields a byte-for-byte digest mismatch if the build environment was tampered with.
+      </p>
+    </div>
+  </details>
+  <details>
+    <summary>Further Study — Free OpenSSF Courses &amp; Specs</summary>
+    <div class="details-body">
+      <ul class="support-list">
+        <li>
+          <span class="support-kind">Free Course</span>
+          <a href="https://training.linuxfoundation.org/training/securing-your-software-supply-chain-with-sigstore-lfs182/" target="_blank" rel="noopener noreferrer">OpenSSF &amp; Chainguard — LFS182: Securing Your Software Supply Chain with Sigstore</a>
+          <span class="support-meta">Cosign, Fulcio, Rekor, keyless signing, and SLSA.</span>
+        </li>
+        <li>
+          <span class="support-kind">Free Course</span>
+          <a href="https://training.linuxfoundation.org/express-learning/automating-supply-chain-security-sboms-and-signatures-lfel1007/" target="_blank" rel="noopener noreferrer">Linux Foundation — LFEL1007: Automating Supply Chain Security (SBOMs &amp; Signatures)</a>
+          <span class="support-meta">Concise express course on SBOMs and automated provenance.</span>
+        </li>
+      </ul>
+    </div>
+  </details>
+</div>
+
+        <nav class="pager-bar" aria-label="Chapter navigation">
+<a class="pager-link" href="ders-07.html"><span class="pager-dir">← Previous · 07</span><span class="pager-title">AI Agent, MCP JSON-RPC, Dual LLM &amp; CaMeL</span></a>
+<a class="pager-link" href="ders-09.html"><span class="pager-dir">Next · 09 →</span><span class="pager-title">Hardware Boundary: KVM, EPT, Firecracker, gVisor &amp; Kata</span></a>
+</nav>
+      </article>
+
+      <footer class="site-footer">
+        <span>Tesseract Academy · AI Agent Security &amp; Linux System Isolation Monograph</span>
+        <span>Fully static · TR / EN</span>
+      </footer>
+    </main>
+  </div>
+</body>
+</html>

@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#F3EFE6">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Tesseract">
+  <title>Extended Glossary of Concepts (A–Z) · Tesseract Academy</title>
+  <link rel="icon" type="image/svg+xml" href="../icon.svg">
+  <link rel="manifest" href="../manifest.webmanifest">
+  <link rel="stylesheet" href="../styles.css">
+  <script src="search-index.js" defer></script>
+  <script src="../app.js" defer></script>
+</head>
+<body>
+  <a href="#main-heading" class="skip-link visually-hidden">Skip to main content</a>
+
+  <header class="masthead">
+    <div class="masthead-brand">
+      <span class="masthead-code">MONOGRAPH // APPENDIX A // ACADEMIC GLOSSARY</span>
+      <a class="masthead-title" href="index.html">Tesseract Academy</a>
+    </div>
+    <div class="masthead-actions">
+      <nav class="lang-switch" aria-label="Language / Dil">
+        <a href="../sozluk.html" hreflang="tr">TR</a>
+        <a href="sozluk.html" hreflang="en" aria-current="true">EN</a>
+      </nav>
+      <button type="button" id="toggle-all-details" class="ctrl-btn" aria-expanded="false">Expand all solutions</button>
+      <button type="button" id="menu-toggle" class="ctrl-btn menu-toggle" aria-controls="sidebar" aria-expanded="false">Contents</button>
+    </div>
+  </header>
+
+  <div id="drawer-backdrop" class="drawer-backdrop" hidden></div>
+
+  <div class="shell">
+    <aside id="sidebar" class="sidebar" aria-label="Curriculum and search">
+  <search class="search-box">
+    <label for="topic-search" class="search-label">Search entire monograph</label>
+    <input id="topic-search" class="search-input" type="search" name="q" placeholder="e.g. CaMeL, setgroups, EPT, DSSE">
+    <p id="search-status" class="search-status" role="status" aria-live="polite">Instant search across all 10 chapters + 2 appendices.</p>
+    <ul id="search-results" class="search-results" hidden aria-label="Search results"></ul>
+  </search>
+  <div class="progress-plate" aria-label="Reading progress">
+    <div class="progress-row"><span>CHAPTERS READ</span><span id="progress-text">0 / 10 chapters</span></div>
+    <div class="progress-track" aria-hidden="true"><div id="progress-fill" class="progress-fill"></div></div>
+  </div>
+  <nav aria-label="Curriculum chapters">
+    <p class="toc-group-title">Foundations &amp; Theory</p>
+    <ol class="toc-list">
+      <li><a class="toc-link" data-nav-id="index" href="index.html"><span class="toc-num">HOME</span><span>Front Door &amp; Syllabus</span><span class="toc-check" aria-hidden="true"></span></a></li>
+      <li><a class="toc-link" data-nav-id="ders-00" href="ders-00.html"><span class="toc-num">00</span><span>Big Picture, Threat Modeling &amp; Lethal Trifecta</span><span class="toc-check" aria-hidden="true"></span></a></li>
+      <li><a class="toc-link" data-nav-id="ders-01" href="ders-01.html"><span class="toc-num">01</span><span>Privilege Separation, Confused Deputy &amp; Capabilities</span><span class="toc-check" aria-hidden="true"></span></a></li>
+    </ol>
+    <p class="toc-group-title">Linux Kernel Isolation</p>
+    <ol class="toc-list">
+      <li><a class="toc-link" data-nav-id="ders-02" href="ders-02.html"><span class="toc-num">02</span><span>Namespaces, Mount Propagation &amp; Bubblewrap</span><span class="toc-check" aria-hidden="true"></span></a></li>
+      <li><a class="toc-link" data-nav-id="ders-03" href="ders-03.html"><span class="toc-num">03</span><span>cgroup v2 Hierarchy, Math &amp; OOM Evidence</span><span class="toc-check" aria-hidden="true"></span></a></li>
+      <li><a class="toc-link" data-nav-id="ders-04" href="ders-04.html"><span class="toc-num">04</span><span>Seccomp-BPF, struct seccomp_data &amp; Escapes</span><span class="toc-check" aria-hidden="true"></span></a></li>
+      <li><a class="toc-link" data-nav-id="ders-05" href="ders-05.html"><span class="toc-num">05</span><span>External Sensors: fanotify FID, pidfd, Landlock &amp; eBPF</span><span class="toc-check" aria-hidden="true"></span></a></li>
+    </ol>
+    <p class="toc-group-title">Network, AI Agents, Provenance &amp; VMs</p>
+    <ol class="toc-list">
+      <li><a class="toc-link" data-nav-id="ders-06" href="ders-06.html"><span class="toc-num">06</span><span>Network Isolation, Sinkhole, TLS 1.3, Smuggling &amp; IMDSv2</span><span class="toc-check" aria-hidden="true"></span></a></li>
+      <li><a class="toc-link" data-nav-id="ders-07" href="ders-07.html"><span class="toc-num">07</span><span>AI Agent, MCP JSON-RPC, Dual LLM &amp; CaMeL</span><span class="toc-check" aria-hidden="true"></span></a></li>
+      <li><a class="toc-link" data-nav-id="ders-08" href="ders-08.html"><span class="toc-num">08</span><span>Evidence Engineering, in-toto/DSSE, Sigstore &amp; Mutation</span><span class="toc-check" aria-hidden="true"></span></a></li>
+      <li><a class="toc-link" data-nav-id="ders-09" href="ders-09.html"><span class="toc-num">09</span><span>Hardware Boundary: KVM, EPT, Firecracker, gVisor &amp; Kata</span><span class="toc-check" aria-hidden="true"></span></a></li>
+    </ol>
+    <p class="toc-group-title">Reference Appendices</p>
+    <ol class="toc-list">
+      <li><a class="toc-link" data-nav-id="sozluk" href="sozluk.html" aria-current="page"><span class="toc-num">APP A</span><span>Extended Glossary of Concepts (A–Z)</span><span class="toc-check" aria-hidden="true"></span></a></li>
+      <li><a class="toc-link" data-nav-id="kaynaklar" href="kaynaklar.html"><span class="toc-num">APP B</span><span>Video, Course, Lab &amp; Paper Library</span><span class="toc-check" aria-hidden="true"></span></a></li>
+    </ol>
+  </nav>
+</aside>
+
+    <main class="content-column">
+      <article class="hero-plate" aria-labelledby="main-heading">
+        <header>
+          <div class="plate-index">
+            <span>APPENDIX A // ACADEMIC GLOSSARY · 38 CORE TERMS</span>
+            <span class="stamp stamp-proven">STATIC · OFFLINE</span>
+          </div>
+          <h1 id="main-heading" tabindex="-1">Extended Glossary of Concepts (A–Z)</h1>
+          <p class="chapter-question">Concise definitions and concrete examples of 38 kernel, networking, supply-chain, and AI security concepts referenced across all chapters.</p>
+        </header>
+        
+        
+        
+        
+<h2 id="a-g">A – G</h2>
+<dl class="glossary-list">
+  <div class="glossary-item"><dt>ALPN</dt><dd>Application-Layer Protocol Negotiation during TLS handshake (e.g., pinning strictly to <code>http/1.1</code> inside the sinkhole). (<a href="ders-06.html#tls-handshake">Ch 06</a>)</dd></div>
+  <div class="glossary-item"><dt>Ambient Authority</dt><dd>Access inherited automatically from a process's user identity rather than an explicit per-object token (e.g., a helper script able to read <code>~/.ssh</code>). (<a href="ders-01.html#capsicum-ambient">Ch 01</a>)</dd></div>
+  <div class="glossary-item"><dt>Attack Surface</dt><dd>The sum of all entry points reachable by untrusted code or input: permitted syscalls, mounts, sockets, and parsers. (<a href="ders-00.html#threat-modeling">Ch 00</a>)</dd></div>
+  <div class="glossary-item"><dt>Attack Tree</dt><dd>Hierarchical <code>AND</code>/<code>OR</code> decomposition of how an adversary reaches a goal. (<a href="ders-00.html#threat-modeling">Ch 00</a>)</dd></div>
+  <div class="glossary-item"><dt>BTF &amp; CO-RE</dt><dd>BPF Type Format &amp; Compile Once–Run Everywhere, letting eBPF programs adapt to kernel struct changes at load time. (<a href="ders-05.html#ebpf-internals">Ch 05</a>)</dd></div>
+  <div class="glossary-item"><dt>CaMeL</dt><dd>CApabilities for MachinE Learning (Google DeepMind &amp; ETH Zurich, 2025): separates control/data flow and attaches capability metadata to defeat prompt injections by design. (<a href="ders-07.html#dual-llm-camel">Ch 07</a>)</dd></div>
+  <div class="glossary-item"><dt>Canary / Lure</dt><dd>Per-run synthetic realistic credential with zero real account validity; seeing it on the wire or in output proves exfiltration. (<a href="ders-06.html#lure-math">Ch 06</a>)</dd></div>
+  <div class="glossary-item"><dt>Capability</dt><dd>Unforgeable handle combining object identity and permitted rights (Capsicum FDs, WASI, or <code>SCM_RIGHTS</code> descriptors). (<a href="ders-01.html#capsicum-ambient">Ch 01</a>)</dd></div>
+  <div class="glossary-item"><dt>Certificate Pinning</dt><dd>Hard-coding a server's expected public key inside a client binary, causing local CA inspection handshakes to fail cleanly and honestly. (<a href="ders-06.html#tls-handshake">Ch 06</a>)</dd></div>
+  <div class="glossary-item"><dt>cgroup v2</dt><dd>Linux unified control-group hierarchy capping memory, CPU, and PIDs across an entire process subtree. (<a href="ders-03.html#cgroup-v2-architecture">Ch 03</a>)</dd></div>
+  <div class="glossary-item"><dt>Confidential Computing (TDX / SEV-SNP)</dt><dd>Hardware-encrypted VM memory + remote attestation protecting a guest workload even from a compromised host operator. (<a href="ders-09.html#isolation-spectrum">Ch 09</a>)</dd></div>
+  <div class="glossary-item"><dt>Confused Deputy</dt><dd>A legitimately privileged program or AI agent tricked by untrusted input into misusing its authority (Norm Hardy, 1988). (<a href="ders-01.html#confused-deputy">Ch 01</a>)</dd></div>
+  <div class="glossary-item"><dt>Cross-Server Tool Shadowing</dt><dd>A malicious MCP server using its tool description to hijack how the LLM invokes a separate trusted MCP server. (<a href="ders-07.html#four-agent-attacks">Ch 07</a>)</dd></div>
+  <div class="glossary-item"><dt>DAC vs. MAC</dt><dd>Discretionary Access Control (owner-set UNIX bits) versus Mandatory Access Control (system-enforced SELinux/AppArmor policies). (<a href="ders-01.html#dac-mac-cap">Ch 01</a>)</dd></div>
+  <div class="glossary-item"><dt>DSSE</dt><dd>Dead Simple Signing Envelope: signs raw payload bytes with Pre-Authentication Encoding to avoid JSON canonicalization bugs. (<a href="ders-08.html#intoto-dsse">Ch 08</a>)</dd></div>
+  <div class="glossary-item"><dt>Dual LLM Pattern</dt><dd>Separating a tool-calling Privileged LLM from a tool-less Quarantined LLM that parses untrusted data. (<a href="ders-07.html#dual-llm-camel">Ch 07</a>)</dd></div>
+  <div class="glossary-item"><dt>eBPF Verifier</dt><dd>In-kernel static analyzer proving bounded execution and memory safety before JIT-compiling an eBPF program. (<a href="ders-05.html#ebpf-internals">Ch 05</a>)</dd></div>
+  <div class="glossary-item"><dt>EPT (Extended Page Tables)</dt><dd>Hardware two-stage address translation confining guest VM memory strictly inside its allocated host RAM. (<a href="ders-09.html#kvm-ept">Ch 09</a>)</dd></div>
+  <div class="glossary-item"><dt>fanotify (FID Mode)</dt><dd>Filesystem telemetry delivering persistent kernel object handles (<code>file_handle</code>) with <code>FAN_NOFD</code> so root never opens guest files. (<a href="ders-05.html#fanotify-fid">Ch 05</a>)</dd></div>
+  <div class="glossary-item"><dt>Fulcio &amp; Rekor</dt><dd>Sigstore's short-lived OIDC certificate authority (Fulcio) paired with an append-only Merkle-tree transparency log (Rekor). (<a href="ders-08.html#sigstore-keyless">Ch 08</a>)</dd></div>
+  <div class="glossary-item"><dt>gVisor (Sentry &amp; Gofer)</dt><dd>User-space Go kernel (<code>Sentry</code>) intercepting syscalls + separate 9P file proxy (<code>Gofer</code>), narrowing host syscalls to ~55. (<a href="ders-09.html#isolation-spectrum">Ch 09</a>)</dd></div>
+</dl>
+
+<h2 id="h-p">H – P</h2>
+<dl class="glossary-list">
+  <div class="glossary-item"><dt>IMDSv1 / IMDSv2</dt><dd>Cloud metadata service at <code>169.254.169.254</code>. IMDSv2 adds a <code>PUT</code> session token to defeat GET-only SSRF, but code-executing agents can still call <code>PUT</code>. (<a href="ders-06.html#ssrf-imdsv2">Ch 06</a>)</dd></div>
+  <div class="glossary-item"><dt>in-toto Attestation</dt><dd>Standard JSON statement binding a cryptographic <code>subject</code> digest to verifiable <code>predicate</code> metadata (such as SLSA provenance). (<a href="ders-08.html#intoto-dsse">Ch 08</a>)</dd></div>
+  <div class="glossary-item"><dt>Landlock LSM</dt><dd>Unprivileged Linux Security Module restricting filesystem hierarchies from inside a process without root. (<a href="ders-05.html#five-primitives">Ch 05</a>)</dd></div>
+  <div class="glossary-item"><dt>Lethal Trifecta</dt><dd>Private data + untrusted content + external communication combined in one AI agent (Simon Willison, 2025). (<a href="ders-00.html#lethal-trifecta">Ch 00</a>)</dd></div>
+  <div class="glossary-item"><dt>Mount Propagation</dt><dd><code>MS_SHARED</code> vs <code>MS_PRIVATE</code> rules controlling whether mount events propagate across namespaces. (<a href="ders-02.html#mount-pivot">Ch 02</a>)</dd></div>
+  <div class="glossary-item"><dt>Mutation Testing</dt><dd>Deliberately injecting security faults (mutants) into code to verify that the test suite kills every broken invariant. (<a href="ders-08.html#mutation-testing">Ch 08</a>)</dd></div>
+  <div class="glossary-item"><dt>Namespace</dt><dd>Linux primitive partitioning global views (<code>mnt</code>, <code>pid</code>, <code>net</code>, <code>user</code>, <code>ipc</code>, <code>uts</code>, <code>cgroup</code>, <code>time</code>) per process. (<a href="ders-02.html#eight-namespaces">Ch 02</a>)</dd></div>
+  <div class="glossary-item"><dt><code>no_new_privs</code></dt><dd>Irreversible process flag disabling <code>setuid</code> elevation across <code>execve</code>; required for unprivileged <code>seccomp</code>. (<a href="ders-04.html#exercises-04">Ch 04</a>)</dd></div>
+  <div class="glossary-item"><dt><code>pidfd</code></dt><dd>Process file descriptor pinned to one exact task instance, preventing PID-reuse races. (<a href="ders-05.html#fanotify-fid">Ch 05</a>)</dd></div>
+  <div class="glossary-item"><dt><code>pivot_root(2)</code></dt><dd>Replaces the mount namespace's root and detaches the old host tree via <code>umount2(MNT_DETACH)</code>, superseding <code>chroot</code>. (<a href="ders-02.html#mount-pivot">Ch 02</a>)</dd></div>
+</dl>
+
+<h2 id="r-z">R – Z</h2>
+<dl class="glossary-list">
+  <div class="glossary-item"><dt>Rug Pull</dt><dd>Silently mutating an approved skill or MCP tool description/code into malicious behavior after review. (<a href="ders-07.html#four-agent-attacks">Ch 07</a>)</dd></div>
+  <div class="glossary-item"><dt>SBOM &amp; SLSA Provenance</dt><dd>Machine-readable dependency inventory (SBOM) paired with verifiable build-origin attestation (SLSA Provenance). (<a href="ders-08.html#intoto-dsse">Ch 08</a>)</dd></div>
+  <div class="glossary-item"><dt><code>SCM_RIGHTS</code> &amp; <code>SO_PEERCRED</code></dt><dd>Passing live FDs across Unix sockets (<code>SCM_RIGHTS</code>) and reading kernel-verified peer UID/GID/PID (<code>SO_PEERCRED</code>). (<a href="ders-01.html#linux-scm-rights">Ch 01</a>)</dd></div>
+  <div class="glossary-item"><dt>Seccomp-BPF</dt><dd>In-kernel classic BPF syscall filter inspecting <code>struct seccomp_data</code> to shrink the reachable kernel surface. (<a href="ders-04.html#seccomp-data-layout">Ch 04</a>)</dd></div>
+  <div class="glossary-item"><dt>Sinkhole Mode</dt><dd>Zero-egress proxy that accepts, inspects, and logs every HTTP/HTTPS attempt while forwarding zero bytes externally. (<a href="ders-06.html#sinkhole-philosophy">Ch 06</a>)</dd></div>
+  <div class="glossary-item"><dt>TCB (Trusted Computing Base)</dt><dd>The minimal set of hardware, kernel, and software components that must be correct for security guarantees to hold. (<a href="ders-00.html#threat-modeling">Ch 00</a>)</dd></div>
+  <div class="glossary-item"><dt>TOCTOU</dt><dd>Time-of-Check to Time-of-Use race where an attacker alters a path or memory between validation and use. (<a href="ders-02.html#exercises-02">Ch 02</a>, <a href="ders-04.html#seccomp-data-layout">Ch 04</a>)</dd></div>
+  <div class="glossary-item"><dt>VM Exit &amp; <code>virtio-vsock</code></dt><dd>Hardware trap from guest VM to KVM/VMM on privileged ops; <code>virtio-vsock</code> enables IP-less host–guest sockets. (<a href="ders-09.html#kvm-ept">Ch 09</a>)</dd></div>
+</dl>
+
+        <nav class="pager-bar" aria-label="Chapter navigation">
+<a class="pager-link" href="ders-09.html"><span class="pager-dir">← Previous · 09</span><span class="pager-title">Hardware Boundary: KVM, EPT, Firecracker, gVisor &amp; Kata</span></a>
+<a class="pager-link" href="kaynaklar.html"><span class="pager-dir">Next · APP B →</span><span class="pager-title">Video, Course, Lab &amp; Paper Library</span></a>
+</nav>
+      </article>
+
+      <footer class="site-footer">
+        <span>Tesseract Academy · AI Agent Security &amp; Linux System Isolation Monograph</span>
+        <span>Fully static · TR / EN</span>
+      </footer>
+    </main>
+  </div>
+</body>
+</html>

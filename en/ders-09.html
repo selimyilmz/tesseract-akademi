@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#F3EFE6">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Tesseract">
+  <title>Hardware Boundary: KVM, EPT, Firecracker, gVisor &amp; Kata Containers · Tesseract Academy</title>
+  <link rel="icon" type="image/svg+xml" href="../icon.svg">
+  <link rel="manifest" href="../manifest.webmanifest">
+  <link rel="stylesheet" href="../styles.css">
+  <script src="search-index.js" defer></script>
+  <script src="../app.js" defer></script>
+</head>
+<body>
+  <a href="#main-heading" class="skip-link visually-hidden">Skip to main content</a>
+
+  <header class="masthead">
+    <div class="masthead-brand">
+      <span class="masthead-code">MONOGRAPH // CHAPTER 09 // HARDWARE BOUNDARY &amp; ISOLATION SPECTRUM (G041)</span>
+      <a class="masthead-title" href="index.html">Tesseract Academy</a>
+    </div>
+    <div class="masthead-actions">
+      <nav class="lang-switch" aria-label="Language / Dil">
+        <a href="../ders-09.html" hreflang="tr">TR</a>
+        <a href="ders-09.html" hreflang="en" aria-current="true">EN</a>
+      </nav>
+      <button type="button" id="toggle-all-details" class="ctrl-btn" aria-expanded="false">Expand all solutions</button>
+      <button type="button" id="menu-toggle" class="ctrl-btn menu-toggle" aria-controls="sidebar" aria-expanded="false">Contents</button>
+    </div>
+  </header>
+
+  <div id="drawer-backdrop" class="drawer-backdrop" hidden></div>
+
+  <div class="shell">
+    <aside id="sidebar" class="sidebar" aria-label="Curriculum and search">
+  <search class="search-box">
+    <label for="topic-search" class="search-label">Search entire monograph</label>
+    <input id="topic-search" class="search-input" type="search" name="q" placeholder="e.g. CaMeL, setgroups, EPT, DSSE">
+    <p id="search-status" class="search-status" role="status" aria-live="polite">Instant search across all 10 chapters + 2 appendices.</p>
+    <ul id="search-results" class="search-results" hidden aria-label="Search results"></ul>
+  </search>
+  <div class="progress-plate" aria-label="Reading progress">
+    <div class="progress-row"><span>CHAPTERS READ</span><span id="progress-text">0 / 10 chapters</span></div>
+    <div class="progress-track" aria-hidden="true"><div id="progress-fill" class="progress-fill"></div></div>
+  </div>
+  <nav aria-label="Curriculum chapters">
+    <p class="toc-group-title">Foundations &amp; Theory</p>
+    <ol class="toc-list">
+      <li><a class="toc-link" data-nav-id="index" href="index.html"><span class="toc-num">HOME</span><span>Front Door &amp; Syllabus</span><span class="toc-check" aria-hidden="true"></span></a></li>
+      <li><a class="toc-link" data-nav-id="ders-00" href="ders-00.html"><span class="toc-num">00</span><span>Big Picture, Threat Modeling &amp; Lethal Trifecta</span><span class="toc-check" aria-hidden="true"></span></a></li>
+      <li><a class="toc-link" data-nav-id="ders-01" href="ders-01.html"><span class="toc-num">01</span><span>Privilege Separation, Confused Deputy &amp; Capabilities</span><span class="toc-check" aria-hidden="true"></span></a></li>
+    </ol>
+    <p class="toc-group-title">Linux Kernel Isolation</p>
+    <ol class="toc-list">
+      <li><a class="toc-link" data-nav-id="ders-02" href="ders-02.html"><span class="toc-num">02</span><span>Namespaces, Mount Propagation &amp; Bubblewrap</span><span class="toc-check" aria-hidden="true"></span></a></li>
+      <li><a class="toc-link" data-nav-id="ders-03" href="ders-03.html"><span class="toc-num">03</span><span>cgroup v2 Hierarchy, Math &amp; OOM Evidence</span><span class="toc-check" aria-hidden="true"></span></a></li>
+      <li><a class="toc-link" data-nav-id="ders-04" href="ders-04.html"><span class="toc-num">04</span><span>Seccomp-BPF, struct seccomp_data &amp; Escapes</span><span class="toc-check" aria-hidden="true"></span></a></li>
+      <li><a class="toc-link" data-nav-id="ders-05" href="ders-05.html"><span class="toc-num">05</span><span>External Sensors: fanotify FID, pidfd, Landlock &amp; eBPF</span><span class="toc-check" aria-hidden="true"></span></a></li>
+    </ol>
+    <p class="toc-group-title">Network, AI Agents, Provenance &amp; VMs</p>
+    <ol class="toc-list">
+      <li><a class="toc-link" data-nav-id="ders-06" href="ders-06.html"><span class="toc-num">06</span><span>Network Isolation, Sinkhole, TLS 1.3, Smuggling &amp; IMDSv2</span><span class="toc-check" aria-hidden="true"></span></a></li>
+      <li><a class="toc-link" data-nav-id="ders-07" href="ders-07.html"><span class="toc-num">07</span><span>AI Agent, MCP JSON-RPC, Dual LLM &amp; CaMeL</span><span class="toc-check" aria-hidden="true"></span></a></li>
+      <li><a class="toc-link" data-nav-id="ders-08" href="ders-08.html"><span class="toc-num">08</span><span>Evidence Engineering, in-toto/DSSE, Sigstore &amp; Mutation</span><span class="toc-check" aria-hidden="true"></span></a></li>
+      <li><a class="toc-link" data-nav-id="ders-09" href="ders-09.html" aria-current="page"><span class="toc-num">09</span><span>Hardware Boundary: KVM, EPT, Firecracker, gVisor &amp; Kata</span><span class="toc-check" aria-hidden="true"></span></a></li>
+    </ol>
+    <p class="toc-group-title">Reference Appendices</p>
+    <ol class="toc-list">
+      <li><a class="toc-link" data-nav-id="sozluk" href="sozluk.html"><span class="toc-num">APP A</span><span>Extended Glossary of Concepts (A–Z)</span><span class="toc-check" aria-hidden="true"></span></a></li>
+      <li><a class="toc-link" data-nav-id="kaynaklar" href="kaynaklar.html"><span class="toc-num">APP B</span><span>Video, Course, Lab &amp; Paper Library</span><span class="toc-check" aria-hidden="true"></span></a></li>
+    </ol>
+  </nav>
+</aside>
+
+    <main class="content-column">
+      <article class="chapter-plate" aria-labelledby="main-heading">
+        <header>
+          <div class="plate-index">
+            <span>CHAPTER 09 // HARDWARE BOUNDARY &amp; ISOLATION SPECTRUM (G041) · ~32 MIN READ</span>
+            <button type="button" class="ctrl-btn" data-mark-done="ders-09" aria-pressed="false">Mark chapter read</button>
+          </div>
+          <h1 id="main-heading" tabindex="-1">Hardware Boundary: KVM, EPT, Firecracker, gVisor &amp; Kata Containers</h1>
+          <p class="chapter-question">Where shared-kernel sandboxing stops: CPU virtualization rings (VT-x/EPT), the /dev/kvm ioctl loop, Firecracker + Jailer, gVisor Sentry/Gofer, and Confidential Computing.</p>
+        </header>
+        
+        <div class="objectives-plate">
+  <div class="callout-label">What You Will Master in This Chapter</div>
+  <ul>
+    <li>Articulate why shared-kernel containers (<code>bwrap</code>) and WSL2 cannot serve as the sole security boundary for unknown third-party code (<code>K008</code>, <code>G041</code>).</li>
+    <li>Trace hardware virtualization mechanics: <code>VMX root / non-root</code>, <code>VM Exit</code>, <code>EPT</code> two-level address translation, and the <code>/dev/kvm</code> <code>ioctl</code> loop.</li>
+    <li>Explain <strong>Firecracker</strong>'s minimal <code>virtio</code> device model, <strong>The Jailer</strong>, and Copy-on-Write <strong>Snapshot &amp; Restore</strong>.</li>
+    <li>Compare the full isolation spectrum: <strong>bwrap · gVisor · Firecracker · Kata · WASM · Intel TDX / AMD SEV-SNP</strong>.</li>
+  </ul>
+</div>
+        <nav class="chapter-toc" aria-label="In this chapter">
+  <p class="chapter-toc-title">Sections in This Chapter</p>
+  <ol>
+    <li><a href="#shared-kernel-limit">1. The Shared-Kernel Limit & Why G041 Is Non-Negotiable</a></li>
+    <li><a href="#kvm-ept">2. Hardware Virtualization: VT-x, EPT & /dev/kvm</a></li>
+    <li><a href="#firecracker">3. Firecracker MicroVM: Minimalism, The Jailer & Snapshots</a></li>
+    <li><a href="#isolation-spectrum">4. The Modern Isolation Spectrum: bwrap vs. gVisor vs. Firecracker vs. Kata vs. WASM</a></li>
+    <li><a href="#exercises-09">5. Worked Review Questions</a></li>
+  </ol>
+</nav>
+        
+<h2 id="shared-kernel-limit">1. The Shared-Kernel Limit &amp; Why <code>G041</code> Is Non-Negotiable</h2>
+<p>
+  Every Linux mechanism in Chapters 02–05 (namespaces, cgroup v2, seccomp, DynamicUser, fanotify) dramatically shrinks risk—yet the sandboxed process still invokes the <strong>same host Linux kernel</strong>. A single memory-corruption 0-day inside an allowed syscall path can grant host kernel execution (container escape). Likewise, <strong>WSL2 is a development environment, never a security boundary</strong> (<code>K008</code>) due to host filesystem bridges and Windows interop. Unknown third-party packages and untrusted Hugging Face models therefore wait for a dedicated VM/microVM worker gate (<code>G041</code>).
+</p>
+
+<h2 id="kvm-ept">2. Hardware Virtualization: VT-x, EPT &amp; <code>/dev/kvm</code></h2>
+<ul>
+  <li><strong>VMX Root vs. Non-Root Mode:</strong> Intel VT-x / AMD-V runs the guest Linux kernel inside hardware-confined non-root mode. Even full guest root cannot execute privileged host instructions directly.</li>
+  <li><strong>VM Exit:</strong> Sensitive guest operations (e.g., virtual disk/network I/O) trap out of the guest into KVM and the user-space VMM; minimizing VM Exits drives performance.</li>
+  <li><strong>EPT (Extended Page Tables):</strong> Hardware two-stage memory translation (<em>Guest Virtual → Guest Physical → Host Physical</em>) guarantees a compromised guest kernel can never address a single byte of host RAM outside its assigned region.</li>
+</ul>
+
+<figure class="specimen-plate">
+  <figcaption id="spec-kvm-ioctl" class="specimen-caption">
+    <span>LINUX KVM API // MINIMAL /dev/kvm MICROVM LIFECYCLE</span>
+    <span class="specimen-tag">1 MICROVM = 1 HOST PROCESS + vCPU THREADS</span>
+  </figcaption>
+  <pre role="region" aria-labelledby="spec-kvm-ioctl" tabindex="0"><code>1. kvm_fd  = open("/dev/kvm", O_RDWR)
+2. vm_fd   = ioctl(kvm_fd, KVM_CREATE_VM, 0)
+3. ioctl(vm_fd, KVM_SET_USER_MEMORY_REGION, &amp;mem)  // Map host RAM into guest EPT
+4. (Load uncompressed Linux kernel image directly into guest RAM — no BIOS!)
+5. vcpu_fd = ioctl(vm_fd, KVM_CREATE_VCPU, 0)
+6. Loop:
+     ioctl(vcpu_fd, KVM_RUN, 0)                    // Guest runs natively on silicon
+     switch (run-&gt;exit_reason) {                   // Handle VM Exit in VMM:
+       case KVM_EXIT_MMIO: handle_virtio();        // virtio-block / virtio-net / virtio-vsock
+       case KVM_EXIT_HLT:  halt_vm();
+     }</code></pre>
+</figure>
+
+<h2 id="firecracker">3. Firecracker MicroVM: Minimalism, The Jailer &amp; Snapshots</h2>
+<figure class="quote-plate">
+  <blockquote lang="en">
+    “With Firecracker, we chose to keep KVM, but entirely replace QEMU to build a new Virtual Machine Monitor (VMM), device model, and API for managing and configuring MicroVMs.”
+  </blockquote>
+  <figcaption>
+    Alexandru Agache et al. (Amazon Web Services) — <cite>Firecracker: Lightweight Virtualization for Serverless Applications</cite>, USENIX NSDI, 2020.
+  </figcaption>
+</figure>
+<ul>
+  <li><strong>5-Device Minimal Model:</strong> Drops QEMU's millions of lines of legacy BIOS/PCI/USB/sound emulation in favor of <code>virtio-block</code>, <code>virtio-net</code>, <code>virtio-vsock</code>, serial console, and minimal reset controller (~100 ms boot, &lt;5 MB memory overhead).</li>
+  <li><strong>The Jailer (Defense in Depth):</strong> Even though Firecracker is written in memory-safe Rust, AWS launches every Firecracker process inside <em>The Jailer</em>—applying <code>chroot</code>, namespaces, dropped capabilities, cgroups, and <code>seccomp</code> to the VMM itself!</li>
+  <li><strong>Snapshot &amp; Restore:</strong> Captures a warm golden microVM's RAM and registers, then clones fresh zero-leftover sandboxes in &lt;30 ms via Copy-on-Write (<code>mmap</code> / <code>userfaultfd</code>).</li>
+</ul>
+
+<h2 id="isolation-spectrum">4. The Modern Isolation Spectrum: bwrap vs. gVisor vs. Firecracker vs. Kata vs. WASM</h2>
+<div class="table-wrapper" tabindex="0" role="region" aria-labelledby="t9-spectrum">
+  <table>
+    <caption id="t9-spectrum">Table 9.1 — Architectural trade-offs across modern code-isolation engines</caption>
+    <thead>
+      <tr>
+        <th scope="col">Architecture</th>
+        <th scope="col">Isolation Boundary</th>
+        <th scope="col">Linux Compatibility</th>
+        <th scope="col">Boot / Overhead</th>
+        <th scope="col">Best Fit</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <th scope="row">bwrap + cgroup v2 + seccomp</th>
+        <td data-label="Boundary">Shared host kernel (narrowed syscall surface).</td>
+        <td data-label="Compatibility">Very high.</td>
+        <td data-label="Boot / Overhead">~5–20 ms / &lt;1 MB.</td>
+        <td data-label="Best Fit">Owned packages, local dev, and inner defense layer inside a VM.</td>
+      </tr>
+      <tr>
+        <th scope="row">gVisor (<code>Sentry + Gofer</code>)</th>
+        <td data-label="Boundary">User-space Go kernel (<code>Sentry</code>) + 9P file proxy (<code>Gofer</code>); ~55 host syscalls.</td>
+        <td data-label="Compatibility">Medium–High (unimplemented syscalls fail).</td>
+        <td data-label="Boot / Overhead">~50–100 ms / ~15–20 MB.</td>
+        <td data-label="Best Fit">High-density container sandboxing where KVM is unavailable.</td>
+      </tr>
+      <tr>
+        <th scope="row">Firecracker MicroVM (+ Jailer)</th>
+        <td data-label="Boundary">Hardware KVM/EPT + dedicated guest kernel + Rust VMM + Jailer.</td>
+        <td data-label="Compatibility">Full Linux kernel.</td>
+        <td data-label="Boot / Overhead">~100 ms (snapshot &lt;30 ms) / ~5 MB.</td>
+        <td data-label="Best Fit"><strong>G041 target:</strong> Untrusted third-party skills, MCP servers, and models.</td>
+      </tr>
+      <tr>
+        <th scope="row">Kata Containers</th>
+        <td data-label="Boundary">Hardware VM wrapped behind standard OCI / Kubernetes pod interfaces.</td>
+        <td data-label="Compatibility">Full.</td>
+        <td data-label="Boot / Overhead">~200–500 ms / ~30+ MB.</td>
+        <td data-label="Best Fit">Drop-in VM isolation for existing Kubernetes fleets.</td>
+      </tr>
+      <tr>
+        <th scope="row">WASM / WASI</th>
+        <td data-label="Boundary">Bytecode sandbox + pure capability security.</td>
+        <td data-label="Compatibility">Low (must compile to WASM).</td>
+        <td data-label="Boot / Overhead">&lt;1 ms / ~1 MB.</td>
+        <td data-label="Best Fit">Embedded plugins; unsuitable for arbitrary Bash/Python coding agents.</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<div class="horizon-plate">
+  <div class="horizon-plate-head">Research Frontier · Confidential Computing (Intel TDX &amp; AMD SEV-SNP)</div>
+  <p>
+    Traditional VMs protect the <em>host from a hostile guest</em>. <strong>Confidential Computing</strong> flips the threat model to protect a <em>sensitive guest from a compromised host or cloud operator</em>: CPU memory controllers encrypt all guest RAM in hardware and provide cryptographic <em>Remote Attestation</em>—a key building block for regulated defense and banking AI agent catalogs.
+  </p>
+</div>
+
+<div class="code-bridge">
+  <div class="code-bridge-head">Bridge to Tesseract (G041 &amp; K008)</div>
+  <div class="file-chips">
+    <span class="file-chip">PROJE.md</span>
+    <span class="file-chip">docs/GUVENLIK_SERTLESTIRME.md</span>
+    <span class="file-chip">docs/YOL_HARITASI.md</span>
+  </div>
+  <p>
+    Adding <code>G041</code> never discards our existing supervisor, <code>bwrap</code>, <code>cgroup v2</code>, <code>seccomp</code>, <code>fanotify</code>, or <code>sinkhole</code>—all of them run <em>inside</em> the disposable VM/microVM worker, stacking four independent walls (<code>bwrap+seccomp</code> → guest kernel → <code>KVM/EPT</code> → host <code>Jailer</code>).
+  </p>
+</div>
+
+<h2 id="exercises-09">5. Worked Review Questions</h2>
+<div class="accordion-group">
+  <details>
+    <summary>Question 9.1 — If Firecracker is written in memory-safe Rust, why still wrap it inside The Jailer?</summary>
+    <div class="details-body">
+      <p>
+        <strong>Answer:</strong> Memory safety does not eliminate logic bugs, <code>unsafe</code> FFI/KVM bugs, or misconfigurations. Defense in Depth assumes even the VMM process could be compromised and confines it with namespaces, <code>chroot</code>, cgroups, and <code>seccomp</code>.
+      </p>
+    </div>
+  </details>
+  <details>
+    <summary>Question 9.2 — On a cloud VM without nested KVM, which works: Firecracker or gVisor, and what is the trade-off?</summary>
+    <div class="details-body">
+      <p>
+        <strong>Answer:</strong> Firecracker requires <code>/dev/kvm</code> and will not boot. gVisor works via its user-space <code>Systrap</code> platform, trading off full syscall compatibility and syscall-heavy throughput.
+      </p>
+    </div>
+  </details>
+  <details>
+    <summary>Question 9.3 — Why is <code>virtio-vsock</code> cleaner than a <code>TAP + TCP/IP</code> bridge for host–guest supervisor control?</summary>
+    <div class="details-body">
+      <p>
+        <strong>Answer:</strong> <code>virtio-vsock</code> provides direct CID+port socket streams without IP addresses, ARP, routing tables, or firewall rules—allowing a microVM to run with zero <code>virtio-net</code> interface while still exchanging commands and evidence with the outer supervisor.
+      </p>
+    </div>
+  </details>
+  <details>
+    <summary>Further Study — Papers, Architecture Guides &amp; Labs</summary>
+    <div class="details-body">
+      <ul class="support-list">
+        <li>
+          <span class="support-kind">Paper + Talk</span>
+          <a href="https://www.usenix.org/conference/nsdi20/presentation/agache" target="_blank" rel="noopener noreferrer">Agache et al. (USENIX NSDI 2020) — Firecracker</a>
+          <span class="support-meta">Primary paper and ~25 min conference talk.</span>
+        </li>
+        <li>
+          <span class="support-kind">Interactive Lab</span>
+          <a href="https://labs.iximiuz.com/" target="_blank" rel="noopener noreferrer">iximiuz Labs — Firecracker &amp; gVisor Playgrounds</a>
+          <span class="support-meta">Hands-on KVM microVM and gVisor exploration in the browser.</span>
+        </li>
+        <li>
+          <span class="support-kind">Architecture Guide</span>
+          <a href="https://gvisor.dev/docs/architecture_guide/security/" target="_blank" rel="noopener noreferrer">gVisor Security Model (Sentry &amp; Gofer)</a>
+          <span class="support-meta">Official user-space kernel design guide.</span>
+        </li>
+      </ul>
+    </div>
+  </details>
+</div>
+
+        <nav class="pager-bar" aria-label="Chapter navigation">
+<a class="pager-link" href="ders-08.html"><span class="pager-dir">← Previous · 08</span><span class="pager-title">Evidence Engineering, in-toto/DSSE, Sigstore &amp; Mutation</span></a>
+<a class="pager-link" href="sozluk.html"><span class="pager-dir">Next · APP A →</span><span class="pager-title">Extended Glossary of Concepts (A–Z)</span></a>
+</nav>
+      </article>
+
+      <footer class="site-footer">
+        <span>Tesseract Academy · AI Agent Security &amp; Linux System Isolation Monograph</span>
+        <span>Fully static · TR / EN</span>
+      </footer>
+    </main>
+  </div>
+</body>
+</html>

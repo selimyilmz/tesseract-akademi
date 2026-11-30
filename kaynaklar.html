@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#F3EFE6">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Tesseract">
+  <title>Video, Kurs, Lab ve Akademik Makale Kütüphanesi · Tesseract Akademi</title>
+  <link rel="icon" type="image/svg+xml" href="icon.svg">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="styles.css">
+  <script src="search-index.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <a href="#main-heading" class="skip-link visually-hidden">Ana içeriğe atla</a>
+
+  <header class="masthead">
+    <div class="masthead-brand">
+      <span class="masthead-code">MONOGRAPH // EK B // DOĞRULANMIŞ KAYNAK KÜTÜPHANESİ</span>
+      <a class="masthead-title" href="index.html">Tesseract Akademi</a>
+    </div>
+    <div class="masthead-actions">
+      <nav class="lang-switch" aria-label="Language / Dil">
+        <a href="kaynaklar.html" hreflang="tr" aria-current="true">TR</a>
+        <a href="en/kaynaklar.html" hreflang="en">EN</a>
+      </nav>
+      <button type="button" id="toggle-all-details" class="ctrl-btn" aria-expanded="false">Tüm çözümleri aç</button>
+      <button type="button" id="menu-toggle" class="ctrl-btn menu-toggle" aria-controls="sidebar" aria-expanded="false">İçindekiler</button>
+    </div>
+  </header>
+
+  <div id="drawer-backdrop" class="drawer-backdrop" hidden></div>
+
+  <div class="shell">
+    <aside id="sidebar" class="sidebar" aria-label="Müfredat ve arama">
+  <search class="search-box">
+    <label for="topic-search" class="search-label">Tüm kitapta ara</label>
+    <input id="topic-search" class="search-input" type="search" name="q" placeholder="Örn: CaMeL, setgroups, EPT, DSSE">
+    <p id="search-status" class="search-status" role="status" aria-live="polite">Tüm 10 ders + 2 ek içinde anlık arama.</p>
+    <ul id="search-results" class="search-results" hidden aria-label="Arama sonuçları"></ul>
+  </search>
+  <div class="progress-plate" aria-label="Okuma ilerlemesi">
+    <div class="progress-row"><span>OKUNAN DERSLER</span><span id="progress-text">0 / 10 ders</span></div>
+    <div class="progress-track" aria-hidden="true"><div id="progress-fill" class="progress-fill"></div></div>
+  </div>
+  <nav aria-label="Müfredat bölümleri">
+    <p class="toc-group-title">Başlangıç &amp; Kuram</p>
+    <ol class="toc-list">
+      <li><a class="toc-link" data-nav-id="index" href="index.html"><span class="toc-num">GİRİŞ</span><span>Ana Kapı &amp; Müfredat</span><span class="toc-check" aria-hidden="true"></span></a></li>
+      <li><a class="toc-link" data-nav-id="ders-00" href="ders-00.html"><span class="toc-num">00</span><span>Büyük Resim, Tehdit Modeli ve Ölümcül Üçlü</span><span class="toc-check" aria-hidden="true"></span></a></li>
+      <li><a class="toc-link" data-nav-id="ders-01" href="ders-01.html"><span class="toc-num">01</span><span>Yetki Ayrımı, Confused Deputy ve Capability</span><span class="toc-check" aria-hidden="true"></span></a></li>
+    </ol>
+    <p class="toc-group-title">Linux Çekirdek İzolasyonu</p>
+    <ol class="toc-list">
+      <li><a class="toc-link" data-nav-id="ders-02" href="ders-02.html"><span class="toc-num">02</span><span>Namespaces, Mount Propagation ve Bubblewrap</span><span class="toc-check" aria-hidden="true"></span></a></li>
+      <li><a class="toc-link" data-nav-id="ders-03" href="ders-03.html"><span class="toc-num">03</span><span>cgroup v2 Hiyerarşisi, Matematik ve OOM Kanıtı</span><span class="toc-check" aria-hidden="true"></span></a></li>
+      <li><a class="toc-link" data-nav-id="ders-04" href="ders-04.html"><span class="toc-num">04</span><span>Seccomp-BPF, struct seccomp_data ve Kaçışlar</span><span class="toc-check" aria-hidden="true"></span></a></li>
+      <li><a class="toc-link" data-nav-id="ders-05" href="ders-05.html"><span class="toc-num">05</span><span>Dış Sensörler: fanotify FID, pidfd, Landlock ve eBPF</span><span class="toc-check" aria-hidden="true"></span></a></li>
+    </ol>
+    <p class="toc-group-title">Ağ, AI Ajanlar, Kanıt &amp; VM</p>
+    <ol class="toc-list">
+      <li><a class="toc-link" data-nav-id="ders-06" href="ders-06.html"><span class="toc-num">06</span><span>Ağ Yalıtımı, Sinkhole, TLS 1.3, Smuggling ve IMDSv2</span><span class="toc-check" aria-hidden="true"></span></a></li>
+      <li><a class="toc-link" data-nav-id="ders-07" href="ders-07.html"><span class="toc-num">07</span><span>AI Ajan, MCP JSON-RPC, Dual LLM ve CaMeL</span><span class="toc-check" aria-hidden="true"></span></a></li>
+      <li><a class="toc-link" data-nav-id="ders-08" href="ders-08.html"><span class="toc-num">08</span><span>Kanıt Mühendisliği, in-toto/DSSE, Sigstore ve Mutasyon</span><span class="toc-check" aria-hidden="true"></span></a></li>
+      <li><a class="toc-link" data-nav-id="ders-09" href="ders-09.html"><span class="toc-num">09</span><span>Donanım Sınırı: KVM, EPT, Firecracker, gVisor ve Kata</span><span class="toc-check" aria-hidden="true"></span></a></li>
+    </ol>
+    <p class="toc-group-title">Başvuru Ekleri</p>
+    <ol class="toc-list">
+      <li><a class="toc-link" data-nav-id="sozluk" href="sozluk.html"><span class="toc-num">EK A</span><span>Genişletilmiş Kavramlar Sözlüğü (A–Z)</span><span class="toc-check" aria-hidden="true"></span></a></li>
+      <li><a class="toc-link" data-nav-id="kaynaklar" href="kaynaklar.html" aria-current="page"><span class="toc-num">EK B</span><span>Video, Kurs, Lab ve Akademik Kütüphane</span><span class="toc-check" aria-hidden="true"></span></a></li>
+    </ol>
+  </nav>
+</aside>
+
+    <main class="content-column">
+      <article class="hero-plate" aria-labelledby="main-heading">
+        <header>
+          <div class="plate-index">
+            <span>EK B // DOĞRULANMIŞ KAYNAK KÜTÜPHANESİ · 20+ SEÇİLMİŞ KAYNAK</span>
+            <span class="stamp stamp-proven">STATİK · ÇEVRİMDIŞI</span>
+          </div>
+          <h1 id="main-heading" tabindex="-1">Video, Kurs, Lab ve Akademik Makale Kütüphanesi</h1>
+          <p class="chapter-question">Bir konuyu projeyle eş zamanlı daha da derinleştirmek istediğinde doğrudan açabileceğin doğrulanmış birincil kaynaklar.</p>
+        </header>
+        
+        
+        
+        
+<h2 id="video-ve-kurslar">1. Video Eğitimleri, Üniversite Dersleri ve Ücretsiz Kurslar</h2>
+<div class="table-wrapper" tabindex="0" role="region" aria-labelledby="t-res-courses">
+  <table>
+    <caption id="t-res-courses">Tablo B.1 — Ücretsiz video dersleri, çevrimiçi kurslar ve etkileşimli laboratuvarlar</caption>
+    <thead>
+      <tr>
+        <th scope="col">Kaynak</th>
+        <th scope="col">Biçim &amp; Ücret</th>
+        <th scope="col">İlgili Ders</th>
+        <th scope="col">Neyi En İyi Öğretir?</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <th scope="row"><a href="https://css.csail.mit.edu/6.858/" target="_blank" rel="noopener noreferrer">MIT 6.858 — Computer Systems Security</a></th>
+        <td data-label="Biçim">Üniversite Dersi · Ücretsiz</td>
+        <td data-label="İlgili Ders"><a href="ders-01.html">Ders 01</a></td>
+        <td data-label="Neyi Öğretir?">OKWS yetki ayrımı, Capsicum capability modeli ve Native Client sandboxing kuramı.</td>
+      </tr>
+      <tr>
+        <th scope="row"><a href="https://www.youtube.com/results?search_query=Michael+Kerrisk+seccomp+namespaces" target="_blank" rel="noopener noreferrer">Michael Kerrisk — NDC / Core C++ Konuşmaları</a></th>
+        <td data-label="Biçim">YouTube Video · Ücretsiz</td>
+        <td data-label="İlgili Ders"><a href="ders-02.html">02</a>, <a href="ders-04.html">04</a></td>
+        <td data-label="Neyi Öğretir?"><code>user_namespaces</code>, 100 satırda Linux container ve <code>seccomp</code> çekirdek sınırları.</td>
+      </tr>
+      <tr>
+        <th scope="row"><a href="https://pwn.college/" target="_blank" rel="noopener noreferrer">pwn.college — Sandboxing &amp; Kernel Security</a></th>
+        <td data-label="Biçim">Video + CTF Lab · Ücretsiz</td>
+        <td data-label="İlgili Ders"><a href="ders-02.html">02</a>, <a href="ders-04.html">04</a></td>
+        <td data-label="Neyi Öğretir?"><code>chroot</code> ve <code>seccomp</code> kaçışları; saldırgan gözüyle filtre testi.</td>
+      </tr>
+      <tr>
+        <th scope="row"><a href="https://labs.iximiuz.com/" target="_blank" rel="noopener noreferrer">iximiuz Labs (Containers, Networking, Firecracker, gVisor)</a></th>
+        <td data-label="Biçim">Tarayıcı Lab · Ücretsiz / Pro</td>
+        <td data-label="İlgili Ders"><a href="ders-02.html">02</a>, <a href="ders-03.html">03</a>, <a href="ders-06.html">06</a>, <a href="ders-09.html">09</a></td>
+        <td data-label="Neyi Öğretir?">Gerçek Linux VM'lerde sıfırdan namespace, cgroup v2, network namespace ve Firecracker pratiği.</td>
+      </tr>
+      <tr>
+        <th scope="row"><a href="https://isovalent.com/labs/" target="_blank" rel="noopener noreferrer">Liz Rice &amp; Isovalent Labs — eBPF / Tetragon</a></th>
+        <td data-label="Biçim">Video + Lab · Ücretsiz</td>
+        <td data-label="İlgili Ders"><a href="ders-02.html">02</a>, <a href="ders-05.html">05</a></td>
+        <td data-label="Neyi Öğretir?"><em>Containers from Scratch</em>, eBPF verifier ve çekirdek içi Tetragon güvenlik politikaları.</td>
+      </tr>
+      <tr>
+        <th scope="row"><a href="https://portswigger.net/web-security/ssrf" target="_blank" rel="noopener noreferrer">PortSwigger Web Security Academy — SSRF &amp; HTTP Smuggling</a></th>
+        <td data-label="Biçim">Etkileşimli Lab · Ücretsiz</td>
+        <td data-label="İlgili Ders"><a href="ders-06.html">Ders 06</a></td>
+        <td data-label="Neyi Öğretir?">Bulut metadata (<code>169.254.169.254</code>) SSRF ve HTTP Request Smuggling mekanikleri.</td>
+      </tr>
+      <tr>
+        <th scope="row"><a href="https://tls13.xargs.org/" target="_blank" rel="noopener noreferrer">The Illustrated TLS 1.3 Connection</a></th>
+        <td data-label="Biçim">Görsel İnceleme · Ücretsiz</td>
+        <td data-label="İlgili Ders"><a href="ders-06.html">Ders 06</a></td>
+        <td data-label="Neyi Öğretir?">TLS 1.3 el sıkışmasının bayt-bayt anatomisi (ClientHello, SNI, sertifika, anahtar değişimi).</td>
+      </tr>
+      <tr>
+        <th scope="row"><a href="https://www.deeplearning.ai/short-courses/red-teaming-llm-applications/" target="_blank" rel="noopener noreferrer">DeepLearning.AI — Red Teaming LLM Applications &amp; MCP</a></th>
+        <td data-label="Biçim">Kısa Video Kursu · Ücretsiz</td>
+        <td data-label="İlgili Ders"><a href="ders-07.html">Ders 07</a></td>
+        <td data-label="Neyi Öğretir?">LLM uygulama zafiyet taraması ve Anthropic MCP protokol mimarisi.</td>
+      </tr>
+      <tr>
+        <th scope="row"><a href="https://training.linuxfoundation.org/training/securing-your-software-supply-chain-with-sigstore-lfs182/" target="_blank" rel="noopener noreferrer">Linux Foundation / OpenSSF — LFEL1007 &amp; LFS182 (Sigstore)</a></th>
+        <td data-label="Biçim">Online Kurs · Ücretsiz</td>
+        <td data-label="İlgili Ders"><a href="ders-08.html">Ders 08</a></td>
+        <td data-label="Neyi Öğretir?">SBOM, SLSA Provenance, Cosign, Fulcio OIDC ve Rekor şeffaflık günlükleri.</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<h2 id="akademik-makaleler">2. Temel Akademik Makaleler ve Birincil Şartnameler</h2>
+<div class="table-wrapper" tabindex="0" role="region" aria-labelledby="t-res-papers">
+  <table>
+    <caption id="t-res-papers">Tablo B.2 — Derslerde alıntılanan birincil akademik makaleler ve çekirdek belgeleri</caption>
+    <thead>
+      <tr>
+        <th scope="col">Makale / Standart</th>
+        <th scope="col">Yazar &amp; Yıl</th>
+        <th scope="col">İlgili Ders</th>
+        <th scope="col">Temel Katkısı</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <th scope="row"><em>The Protection of Information in Computer Systems</em></th>
+        <td data-label="Yazar &amp; Yıl">Saltzer &amp; Schroeder (IEEE, 1975)</td>
+        <td data-label="İlgili Ders"><a href="ders-01.html">Ders 01</a></td>
+        <td data-label="Temel Katkısı">Least Privilege, Complete Mediation, Fail-Safe Defaults ve Economy of Mechanism ilkeleri.</td>
+      </tr>
+      <tr>
+        <th scope="row"><a href="http://www.cap-lore.com/CapTheory/ConfusedDeputy.html" target="_blank" rel="noopener noreferrer"><em>The Confused Deputy</em></a></th>
+        <td data-label="Yazar &amp; Yıl">Norm Hardy (ACM SIGOPS, 1988)</td>
+        <td data-label="İlgili Ders"><a href="ders-01.html">01</a>, <a href="ders-07.html">07</a></td>
+        <td data-label="Temel Katkısı">Ortam yetkisi yüzünden yetkili bir vekilin güvenilmeyen girdiyle istismar edilmesi.</td>
+      </tr>
+      <tr>
+        <th scope="row"><a href="https://www.usenix.org/conference/usenixsecurity10/capsicum-practical-capabilities-unix" target="_blank" rel="noopener noreferrer"><em>Capsicum: Practical Capabilities for UNIX</em></a></th>
+        <td data-label="Yazar &amp; Yıl">Watson et al. (USENIX Security, 2010)</td>
+        <td data-label="İlgili Ders"><a href="ders-01.html">Ders 01</a></td>
+        <td data-label="Temel Katkısı">POSIX işletim sistemlerinde pratik capability tabanlı sandboxing.</td>
+      </tr>
+      <tr>
+        <th scope="row"><a href="https://www.usenix.org/conference/nsdi20/presentation/agache" target="_blank" rel="noopener noreferrer"><em>Firecracker: Lightweight Virtualization for Serverless Applications</em></a></th>
+        <td data-label="Yazar &amp; Yıl">Agache et al. (AWS · USENIX NSDI, 2020)</td>
+        <td data-label="İlgili Ders"><a href="ders-09.html">Ders 09</a></td>
+        <td data-label="Temel Katkısı">KVM + minimal virtio aygıt modeli + Jailer ile milisaniye ölçekli microVM güvenliği.</td>
+      </tr>
+      <tr>
+        <th scope="row"><a href="https://arxiv.org/abs/2503.18813" target="_blank" rel="noopener noreferrer"><em>Defeating Prompt Injections by Design (CaMeL)</em></a></th>
+        <td data-label="Yazar &amp; Yıl">Debenedetti et al. (Google DeepMind &amp; ETH Zurich, 2025)</td>
+        <td data-label="İlgili Ders"><a href="ders-07.html">Ders 07</a></td>
+        <td data-label="Temel Katkısı">Kontrol/veri akışı ayrımı ve capability etiketleriyle tasarım gereği istem enjeksiyonu savunması.</td>
+      </tr>
+      <tr>
+        <th scope="row"><a href="https://simonwillison.net/2025/Jun/16/the-lethal-trifecta/" target="_blank" rel="noopener noreferrer"><em>The Lethal Trifecta for AI Agents</em></a></th>
+        <td data-label="Yazar &amp; Yıl">Simon Willison (2025)</td>
+        <td data-label="İlgili Ders"><a href="ders-00.html">Ders 00</a></td>
+        <td data-label="Temel Katkısı">Özel veri + güvenilmeyen içerik + dış iletişim üçgeninin mimari analizi.</td>
+      </tr>
+      <tr>
+        <th scope="row"><a href="https://docs.kernel.org/" target="_blank" rel="noopener noreferrer">Linux Kernel Documentation (<code>cgroup-v2</code>, <code>seccomp_filter</code>, <code>fanotify(7)</code>)</a></th>
+        <td data-label="Yazar &amp; Yıl">Linux Kernel Community</td>
+        <td data-label="İlgili Ders"><a href="ders-02.html">02</a>–<a href="ders-05.html">05</a></td>
+        <td data-label="Temel Katkısı">Tüm çekirdek arayüzlerinin en yetkili birincil belgeleri.</td>
+      </tr>
+      <tr>
+        <th scope="row"><a href="https://github.com/in-toto/attestation" target="_blank" rel="noopener noreferrer">in-toto Attestation, DSSE &amp; SLSA v1 Specification</a></th>
+        <td data-label="Yazar &amp; Yıl">OpenSSF / CNCF</td>
+        <td data-label="İlgili Ders"><a href="ders-08.html">Ders 08</a></td>
+        <td data-label="Temel Katkısı">İmzalı kanıt ve tedarik zinciri köken doğrulama standartları.</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+        <nav class="pager-bar" aria-label="Bölüm geçişi">
+<a class="pager-link" href="sozluk.html"><span class="pager-dir">← Önceki · EK A</span><span class="pager-title">Genişletilmiş Kavramlar Sözlüğü (A–Z)</span></a>
+</nav>
+      </article>
+
+      <footer class="site-footer">
+        <span>Tesseract Akademi · AI Ajan Güvenliği ve Linux Sistem İzolasyonu Ders Kitabı</span>
+        <span>Tamamen statik · TR / EN</span>
+      </footer>
+    </main>
+  </div>
+</body>
+</html>

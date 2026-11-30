@@ -1,0 +1,17 @@
+{
+  "name": "Tesseract Akademi — AI Agent Security & Linux Isolation",
+  "short_name": "Tesseract",
+  "description": "Bilingual (TR/EN) academic monograph on AI agent security, Linux sandboxing, supply chain provenance, and microVM isolation.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#F3EFE6",
+  "theme_color": "#F3EFE6",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

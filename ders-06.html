@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#F3EFE6">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Tesseract">
+  <title>Ağ Yalıtımı, Sinkhole, TLS 1.2/1.3, HTTP Smuggling ve IMDSv1/v2 · Tesseract Akademi</title>
+  <link rel="icon" type="image/svg+xml" href="icon.svg">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="styles.css">
+  <script src="search-index.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <a href="#main-heading" class="skip-link visually-hidden">Ana içeriğe atla</a>
+
+  <header class="masthead">
+    <div class="masthead-brand">
+      <span class="masthead-code">MONOGRAPH // DERS 06 // AĞ YALITIMI, TLS VE BULUT TUZAKLARI</span>
+      <a class="masthead-title" href="index.html">Tesseract Akademi</a>
+    </div>
+    <div class="masthead-actions">
+      <nav class="lang-switch" aria-label="Language / Dil">
+        <a href="ders-06.html" hreflang="tr" aria-current="true">TR</a>
+        <a href="en/ders-06.html" hreflang="en">EN</a>
+      </nav>
+      <button type="button" id="toggle-all-details" class="ctrl-btn" aria-expanded="false">Tüm çözümleri aç</button>
+      <button type="button" id="menu-toggle" class="ctrl-btn menu-toggle" aria-controls="sidebar" aria-expanded="false">İçindekiler</button>
+    </div>
+  </header>
+
+  <div id="drawer-backdrop" class="drawer-backdrop" hidden></div>
+
+  <div class="shell">
+    <aside id="sidebar" class="sidebar" aria-label="Müfredat ve arama">
+  <search class="search-box">
+    <label for="topic-search" class="search-label">Tüm kitapta ara</label>
+    <input id="topic-search" class="search-input" type="search" name="q" placeholder="Örn: CaMeL, setgroups, EPT, DSSE">
+    <p id="search-status" class="search-status" role="status" aria-live="polite">Tüm 10 ders + 2 ek içinde anlık arama.</p>
+    <ul id="search-results" class="search-results" hidden aria-label="Arama sonuçları"></ul>
+  </search>
+  <div class="progress-plate" aria-label="Okuma ilerlemesi">
+    <div class="progress-row"><span>OKUNAN DERSLER</span><span id="progress-text">0 / 10 ders</span></div>
+    <div class="progress-track" aria-hidden="true"><div id="progress-fill" class="progress-fill"></div></div>
+  </div>
+  <nav aria-label="Müfredat bölümleri">
+    <p class="toc-group-title">Başlangıç &amp; Kuram</p>
+    <ol class="toc-list">
+      <li><a class="toc-link" data-nav-id="index" href="index.html"><span class="toc-num">GİRİŞ</span><span>Ana Kapı &amp; Müfredat</span><span class="toc-check" aria-hidden="true"></span></a></li>
+      <li><a class="toc-link" data-nav-id="ders-00" href="ders-00.html"><span class="toc-num">00</span><span>Büyük Resim, Tehdit Modeli ve Ölümcül Üçlü</span><span class="toc-check" aria-hidden="true"></span></a></li>
+      <li><a class="toc-link" data-nav-id="ders-01" href="ders-01.html"><span class="toc-num">01</span><span>Yetki Ayrımı, Confused Deputy ve Capability</span><span class="toc-check" aria-hidden="true"></span></a></li>
+    </ol>
+    <p class="toc-group-title">Linux Çekirdek İzolasyonu</p>
+    <ol class="toc-list">
+      <li><a class="toc-link" data-nav-id="ders-02" href="ders-02.html"><span class="toc-num">02</span><span>Namespaces, Mount Propagation ve Bubblewrap</span><span class="toc-check" aria-hidden="true"></span></a></li>
+      <li><a class="toc-link" data-nav-id="ders-03" href="ders-03.html"><span class="toc-num">03</span><span>cgroup v2 Hiyerarşisi, Matematik ve OOM Kanıtı</span><span class="toc-check" aria-hidden="true"></span></a></li>
+      <li><a class="toc-link" data-nav-id="ders-04" href="ders-04.html"><span class="toc-num">04</span><span>Seccomp-BPF, struct seccomp_data ve Kaçışlar</span><span class="toc-check" aria-hidden="true"></span></a></li>
+      <li><a class="toc-link" data-nav-id="ders-05" href="ders-05.html"><span class="toc-num">05</span><span>Dış Sensörler: fanotify FID, pidfd, Landlock ve eBPF</span><span class="toc-check" aria-hidden="true"></span></a></li>
+    </ol>
+    <p class="toc-group-title">Ağ, AI Ajanlar, Kanıt &amp; VM</p>
+    <ol class="toc-list">
+      <li><a class="toc-link" data-nav-id="ders-06" href="ders-06.html" aria-current="page"><span class="toc-num">06</span><span>Ağ Yalıtımı, Sinkhole, TLS 1.3, Smuggling ve IMDSv2</span><span class="toc-check" aria-hidden="true"></span></a></li>
+      <li><a class="toc-link" data-nav-id="ders-07" href="ders-07.html"><span class="toc-num">07</span><span>AI Ajan, MCP JSON-RPC, Dual LLM ve CaMeL</span><span class="toc-check" aria-hidden="true"></span></a></li>
+      <li><a class="toc-link" data-nav-id="ders-08" href="ders-08.html"><span class="toc-num">08</span><span>Kanıt Mühendisliği, in-toto/DSSE, Sigstore ve Mutasyon</span><span class="toc-check" aria-hidden="true"></span></a></li>
+      <li><a class="toc-link" data-nav-id="ders-09" href="ders-09.html"><span class="toc-num">09</span><span>Donanım Sınırı: KVM, EPT, Firecracker, gVisor ve Kata</span><span class="toc-check" aria-hidden="true"></span></a></li>
+    </ol>
+    <p class="toc-group-title">Başvuru Ekleri</p>
+    <ol class="toc-list">
+      <li><a class="toc-link" data-nav-id="sozluk" href="sozluk.html"><span class="toc-num">EK A</span><span>Genişletilmiş Kavramlar Sözlüğü (A–Z)</span><span class="toc-check" aria-hidden="true"></span></a></li>
+      <li><a class="toc-link" data-nav-id="kaynaklar" href="kaynaklar.html"><span class="toc-num">EK B</span><span>Video, Kurs, Lab ve Akademik Kütüphane</span><span class="toc-check" aria-hidden="true"></span></a></li>
+    </ol>
+  </nav>
+</aside>
+
+    <main class="content-column">
+      <article class="chapter-plate" aria-labelledby="main-heading">
+        <header>
+          <div class="plate-index">
+            <span>DERS 06 // AĞ YALITIMI, TLS VE BULUT TUZAKLARI · ~30 DK OKUMA</span>
+            <button type="button" class="ctrl-btn" data-mark-done="ders-06" aria-pressed="false">Dersi okundu işaretle</button>
+          </div>
+          <h1 id="main-heading" tabindex="-1">Ağ Yalıtımı, Sinkhole, TLS 1.2/1.3, HTTP Smuggling ve IMDSv1/v2</h1>
+          <p class="chapter-question">Şifreli HTTPS tünelleri dışarıya tek bayt çıkarmadan nasıl incelenir; HTTP Smuggling, SNI uyuşmazlığı, sertifika sabitleme ve AWS 169.254.169.254 SSRF mekaniği nasıl çalışır?</p>
+        </header>
+        
+        <div class="objectives-plate">
+  <div class="callout-label">Bu Dersi Bitirdiğinde Kazanacağın Yetkinlikler</div>
+  <ul>
+    <li>Ağsız kafes (<code>--unshare-net</code>) + loopback köprüsü + Unix soketiyle dış çukur kipi (<em>sinkhole</em>) mimarisini çizebilmek.</li>
+    <li>HTTP <code>CONNECT</code> tünelini ve TLS 1.2/1.3 el sıkışmasını (<code>ClientHello</code>, <code>SNI</code>, <code>ALPN</code>, X.509 zincir doğrulaması) adım adım izleyebilmek.</li>
+    <li>HTTP Request Smuggling / <code>CONNECT</code> early-data saldırılarının vekil sunucuları nasıl kandırdığını ve <code>bounded_server</code> kurallarının bunu nasıl kapattığını anlayabilmek.</li>
+    <li>AWS <strong>IMDSv1 vs. IMDSv2</strong> (<code>169.254.169.254</code>) farkını ve gerçekçi canary/tuzak tarama matematiğini (base64 3-hizalama, hex, URL-decode) açıklayabilmek.</li>
+  </ul>
+</div>
+        <nav class="chapter-toc" aria-label="Bu dersteki başlıklar">
+  <p class="chapter-toc-title">Bu Dersteki Bölümler</p>
+  <ol>
+    <li><a href="#ag-ve-cukur">1. Neden Sadece "Ağı Kesmek" Yetmez: Çukur Kipi (Sinkhole) Felsefesi</a></li>
+    <li><a href="#tls-el-sikismasi">2. CONNECT Tüneli ve TLS 1.2/1.3 El Sıkışmasının Anatomisi</a></li>
+    <li><a href="#smuggling-ve-kotalar">3. HTTP Request Smuggling ve Yavaş İstemci (Slowloris) Saldırıları</a></li>
+    <li><a href="#ssrf-imdsv2">4. SSRF ve Bulut Metadata Servisi: AWS IMDSv1 vs. IMDSv2 ( 169.254.169.254 )</a></li>
+    <li><a href="#tuzak-matematigi">5. Gerçekçi Tuzak (Canary) Mühendisliği ve Base64 3-Hizalama Problemi</a></li>
+    <li><a href="#calisma-sorulari-06">6. Akademik Çalışma Soruları</a></li>
+  </ol>
+</nav>
+        
+<h2 id="ag-ve-cukur">1. Neden Sadece "Ağı Kesmek" Yetmez: Çukur Kipi (Sinkhole) Felsefesi</h2>
+<p>
+  <code>bwrap --unshare-all</code> yeni ve boş bir network namespace kurar; içeride yalnız <code>lo (127.0.0.1)</code> vardır. Bir program <code>https://saldirgan.example/cal</code> adresine doğrudan bağlanmaya kalkarsa çekirdekten anında <code>ENETUNREACH</code> alır. Çalışma anında bu mükemmel bir kalkandır — ama <strong>kurulum öncesi inceleme (patlatma)</strong> aşamasında eksik bir hikâye bırakır: programın <em>hangi adrese</em>, <em>hangi HTTP başlıklarıyla</em> ve <em>hangi çalıntı veriyi</em> göndermeye çalıştığını göremezsin.
+</p>
+<p>
+  <strong>Çukur kipi (Sinkhole — <code>K027</code>)</strong> ikisini birden başarır: kafesin içinde hâlâ dış internet rotası yoktur, ancak <code>HTTP_PROXY</code> / <code>HTTPS_PROXY</code> yerel <code>127.0.0.1:8789</code> köprüsüne, köprü de Unix soketi üzerinden dışarıdaki <strong>kendisi de dış IP soketlerine kapalı</strong> sinkhole servisine bağlanır. Her istek kabul edilip tam içeriğiyle incelenir, sabit yanıt verilir ve <strong>dış dünyaya tek bir bayt bile iletilmez</strong>.
+</p>
+
+<h2 id="tls-el-sikismasi">2. <code>CONNECT</code> Tüneli ve TLS 1.2/1.3 El Sıkışmasının Anatomisi</h2>
+<p>
+  Bir istemci HTTP vekili üzerinden <code>https://api.example.com/upload</code> adresine giderken iki katmanlı bir protokol konuşur:
+</p>
+
+<figure class="specimen-plate">
+  <figcaption id="spec-tls-flow" class="specimen-caption">
+    <span>PROTOKOL AKIŞI // HTTP CONNECT + SUNUCU-TARAFLI TLS DENETİMİ (N4)</span>
+    <span class="specimen-tag">CA ÖZEL ANAHTARI KAFESE HİÇ GİRMEZ</span>
+  </figcaption>
+  <pre role="region" aria-labelledby="spec-tls-flow" tabindex="0"><code>1. İstemci -&gt; Sinkhole (Düz TCP/HTTP):
+   CONNECT api.example.com:443 HTTP/1.1
+   Host: api.example.com:443
+   (Not: İstemci 200 yanıtını beklemeden ek bayt yollarsa -&gt; connect_early_data RET!)
+
+2. Sinkhole -&gt; Root CA İmzalayıcı (Servis kanalı, sınırlı havuz):
+   "api.example.com için kısa ömürlü yaprak (leaf) sertifika imzala."
+   • Root özel CA anahtarıyla X.509 yaprak sertifikayı imzalayıp döndürür.
+   • Sinkhole bunu os.memfd_create() ile bellekte yükler (diske HİÇ yazmaz!).
+
+3. Sinkhole -&gt; İstemci:
+   HTTP/1.1 200 Connection Established
+
+4. TLS 1.2/1.3 El Sıkışması (Artık aynı soket üzerinde şifreli):
+   • İstemci ClientHello yollar: SNI="api.example.com", ALPN=["http/1.1", "h2"]
+   • Sinkhole sni_callback kontrolü:
+       - DNS hedefi ise SNI == CONNECT host olmalı (aksi -&gt; sni_mismatch, UNRECOGNIZED_NAME!)
+       - IPv4 hedefi ise RFC 6066 gereği SNI BOŞ olmalı!
+   • Sinkhole ALPN olarak yalnız "http/1.1" seçer (HTTP/2 belirsizliğini önler).
+   • İstemci yaprak sertifikayı kafeste yalnız-okunur bağlı işe özel Public CA ile doğrular.
+
+5. Şifreli Tünel İçindeki Asıl İstek:
+   POST /upload HTTP/1.1  |  Host: api.example.com  |  Body: {"key": "AKIA..."}
+   • Sinkhole iç Host başlığının CONNECT hedefiyle eşleştiğini doğrular (inner_host_mismatch).
+   • Başlık, yol, sorgu ve gövde tuzak taramasından geçer -&gt; inner_body bulgusu kayda düşer!</code></pre>
+</figure>
+
+<h3>Sertifika Sabitleme (Certificate Pinning) Sınırı</h3>
+<p>
+  Bazı güvenlik duyarlı uygulamalar işletim sisteminin (veya kafese verdiğimiz geçici CA'nın) sertifika deposuna güvenmek yerine kendi ikili dosyalarının içine belirli bir sunucunun açık anahtar hash'ini (<em>pin</em>) gömer. Bu tür bir istemci bizim geçici CA'mızın imzaladığı yaprak sertifikayı reddeder ve TLS el sıkışması bozulur (<code>tls_handshake_failed</code>). Dürüst mühendislik bunu gizlemez: raporda hedef alan adı kaydedilir, ama içerik kısmında açıkça <em>"TLS el sıkışması başarısız, iç gövde görülemedi"</em> yazar.
+</p>
+
+<h2 id="smuggling-ve-kotalar">3. HTTP Request Smuggling ve Yavaş İstemci (Slowloris) Saldırıları</h2>
+<div class="attack-plate">
+  <div class="attack-plate-head">Saldırganın Gözünden · İki Klasik Proxy / Vekil Atlatma Tekniği</div>
+  <ol>
+    <li><strong>Boru Hattı / İkinci İstek Sızdırma (Smuggling / Pipelining):</strong> İstemci bir HTTP isteğini gönderip bağlantıyı açık tutar, hemen peşinden aynı TCP soketinden ikinci gizli bir istek veya <code>CONNECT</code> 200 yanıtı gelmeden erken veri (<em>early data</em>) pompalar. Eğer vekil sunucu ilk istekten sonra istemci → hedef yönünü kapatmazsa veya başlık/gövde ayrıştırıcısı gevşekse ikinci istek denetimden kaçabilir. Tesseract'ta Faz A1 ve N4 ile düz HTTP'de istek sonrası yalnız hedef → istemci yönü açık kalır; <code>CONNECT</code>'te erken veri anında <code>connect_early_data</code> ile reddedilir.</li>
+    <li><strong>Slowloris / Damla Damla Gönderim:</strong> Kötü niyetli istemci saniyede 1 bayt yollayarak servisin tüm iş parçacıklarını kilitlemeye çalışır. <code>src/bounded_server.py</code> (Faz E3b) eşzamanlı bağlantı limiti, toplam istek bütçesi, başlık/gövde <strong>mutlak süre sınırı</strong> ve gözcü (watchdog) ile bunu keser.</li>
+  </ol>
+</div>
+
+<h2 id="ssrf-imdsv2">4. SSRF ve Bulut Metadata Servisi: AWS IMDSv1 vs. IMDSv2 (<code>169.254.169.254</code>)</h2>
+<p>
+  AWS EC2, GCP ve Azure üzerinde çalışan her sanal makine, yalnızca o makinenin içinden erişilebilen özel bir link-local IP adresine sahiptir: <strong><code>169.254.169.254</code></strong>. Buluttaki uygulamalar IAM rolünün geçici kimlik bilgilerini (Access Key, Secret Key, Session Token) buradan çeker.
+</p>
+<ul>
+  <li><strong>IMDSv1 (Klasik):</strong> Tek bir <code>GET http://169.254.169.254/latest/meta-data/iam/security-credentials/&lt;rol&gt;</code> isteği tüm geçici bulut anahtarlarını düz JSON olarak döndürür. Basit bir SSRF açığı (örneğin bir web sayfası önizleyiciye bu URL'yi vermek) bütün bulut hesabını ele geçirmeye yetiyordu (2019 Capital One ihlalinin ünlü mekanizması).</li>
+  <li><strong>IMDSv2 (Oturum Jetonlu):</strong> Önce özel bir başlıkla <code>PUT /latest/api/token</code> (<code>X-aws-ec2-metadata-token-ttl-seconds: 21600</code>) isteği yapıp bir oturum belirteci almayı, sonra <code>GET</code> isteğinde bu belirteci <code>X-aws-ec2-metadata-token</code> başlığıyla yollamayı zorunlu kılar. Bu önlem yalnızca <code>GET</code> yapabilen klasik web SSRF açıklarını kırar.</li>
+  <li><strong>Peki AI Ajanlarında IMDSv2 Yeterli midir? HAYIR!</strong> Çünkü kod çalıştırabilen (<code>Bash</code> / Python / <code>curl</code>) bir AI ajanı veya zararlı bir skill, <code>PUT</code> isteğini de rahatlıkla yapabilir! İşte bu yüzden Tesseract <code>N6</code> fazında kafes içine sentetik bir bulut metadata dinleyicisi kurar: zararlı bir paket <code>169.254.169.254</code>'ten anahtar çekmeye kalkarsa, sahte ama gerçekçi bir AWS oturum jetonu alır ve onu kullanmaya çalıştığı anda hem metadata isteğinde hem tuzak tarayıcıda yakalanır.</li>
+</ul>
+
+<h2 id="tuzak-matematigi">5. Gerçekçi Tuzak (Canary) Mühendisliği ve Base64 3-Hizalama Problemi</h2>
+<p>
+  <code>src/lures.py</code> dosyasında ince bir kriptografik/kodlama mühendisliği yatar: Diyelim ki tuzak değerimiz <code>AKIA...</code>. Saldırgan bunu yakalanmamak için Base64 kodlayıp gönderebilir. Ama dikkat! Eğer saldırgan <code>"key=" + secret</code> string'ini tek parça hâlinde Base64 kodlarsa, <code>secret</code> değerinin Base64 içindeki bayt hizalaması <strong>3 farklı ofsete (mod 0, mod 1, mod 2)</strong> kayabilir ve ortaya tamamen farklı görünen 3 ayrı Base64 alt-dizisi çıkar!
+</p>
+<p>
+  Bu yüzden kaliteli bir canary tarayıcısı yalnızca <code>base64(secret)</code> aramaz; <code>secret</code>'ı 0, 1 ve 2 bayt kaydırarak oluşan <strong>tüm 3 Base64 hizalamasını</strong> (standart <code>+/</code> ve URL-safe <code>-_</code> dahil), <strong>hex</strong> biçimini, <strong>2 turlu URL-decode (<code>%2F</code> / <code>%252F</code>)</strong> sonucunu ve satır sonu/boşluk eklenerek bölünmüş kopyasını (<code>K050</code>) birlikte tarar. Üstelik tuzak dosyalarının içinde <code>honeypot</code>, <code>fake</code>, <code>test</code>, <code>example</code> gibi ele veren (<code>GIVEAWAYS</code>) hiçbir sözcük bulunmaz; OpenSSH Ed25519 anahtar çifti çevrimdışı gerçek biçimde üretilir ve dosya tarihleri eskitilir (<code>N7</code>).
+</p>
+
+<div class="code-bridge">
+  <div class="code-bridge-head">Tesseract Mimarisiyle Köprü (Faz N2–N7 &amp; G064)</div>
+  <div class="file-chips">
+    <span class="file-chip">src/sinkhole.py</span>
+    <span class="file-chip">src/sinkhole_tls.py</span>
+    <span class="file-chip">src/tls_signer.py</span>
+    <span class="file-chip">src/metadata.py</span>
+    <span class="file-chip">src/lures.py</span>
+  </div>
+  <p>
+    Önemli bir gizlilik/güvenlik detayı (<code>G064</code>): Tuzak değeri sahte bile olsa olay kaydına ve rapora asla ham hâliyle yazılmaz, her zaman <code>[redacted]</code> / belirteç kimliğiyle kaydedilir. Böylece ileride benzer mekanizma daha hassas verilerle çalışsa bile kayıt kanalı kendisi bir sızıntı deposuna dönüşmez.
+  </p>
+</div>
+
+<h2 id="calisma-sorulari-06">6. Akademik Çalışma Soruları</h2>
+<div class="accordion-group">
+  <details>
+    <summary>Soru 6.1 — Neden <code>sinkhole_tls.py</code> yaprak sertifikayı <code>/tmp/leaf.pem</code> dosyasına yazmak yerine <code>os.memfd_create()</code> + <code>/proc/self/fd/N</code> ile yüklüyor?</summary>
+    <div class="details-body">
+      <p>
+        <strong>Çözüm:</strong> Servis birimi salt-okunur bir Wolfi kökünde çalışır ve diske yazma yüzeyi bırakmak istenmez. <code>memfd_create</code> yalnızca o sürecin belleğinde yaşayan, dosya sisteminde adı olmayan bir tanımlayıcı oluşturur; <code>load_cert_chain("/proc/self/fd/N")</code> bittiği anda <code>finally</code> bloğunda kapatılır, diskte hiçbir kalıntı veya yarış penceresi bırakmaz.
+      </p>
+    </div>
+  </details>
+  <details>
+    <summary>Soru 6.2 — İstemci <code>CONNECT bank.example:443</code> dedikten sonra TLS <code>ClientHello</code> içinde <code>SNI = evil.example</code> gönderirse ne yapmalıyız?</summary>
+    <div class="details-body">
+      <p>
+        <strong>Çözüm:</strong> Bağlantı <code>UNRECOGNIZED_NAME</code> uyarısıyla anında reddedilmeli ve <code>sni_mismatch</code> olarak kaydedilmelidir! Bu teknik (domain fronting / SNI spoofing), bir vekilin <code>CONNECT</code> başlığında izinli bir alan adı gösterip TLS katmanında başka bir hedefe tünel kurma hilesidir. Aynı şekilde tünel içindeki HTTP <code>Host</code> başlığı da <code>CONNECT</code> hedefiyle eşleşmezse <code>inner_host_mismatch</code> ile reddedilir.
+      </p>
+    </div>
+  </details>
+  <details>
+    <summary>Soru 6.3 — Bir zararlı paket <code>HTTP_PROXY</code> değişkenini bilerek yok sayıp doğrudan <code>1.1.1.1:443</code> adresine ham TCP soketi açarsa ne olur?</summary>
+    <div class="details-body">
+      <p>
+        <strong>Çözüm:</strong> Kafes <code>--unshare-net</code> içinde olduğu için dış rota yoktur ve çekirdek anında <code>ENETUNREACH</code> döndürerek bağlantıyı engeller (veri çıkamaz). Ancak dürüst sınır şudur: vekil ayarını yok sayan bu bağlantı çukura (sinkhole) uğramadığı için sinkhole kaydında görünmez; bu tür doğrudan <code>connect()</code> denemelerini de kayda almak ilerideki <code>F7</code> eBPF ağ sensörünün görevidir.
+      </p>
+    </div>
+  </details>
+  <details>
+    <summary>Ekstra Destek — Akademi, Lab ve RFC Kaynakları</summary>
+    <div class="details-body">
+      <ul class="support-list">
+        <li>
+          <span class="support-kind">Etkileşimli Lab</span>
+          <a href="https://portswigger.net/web-security/ssrf" target="_blank" rel="noopener noreferrer">PortSwigger Web Security Academy — SSRF &amp; HTTP Request Smuggling</a>
+          <span class="support-meta">Ücretsiz · Hem bulut metadata (<code>169.254.169.254</code>) hem HTTP smuggling mekaniğini bizzat deneyimleme.</span>
+        </li>
+        <li>
+          <span class="support-kind">Görsel Rehber</span>
+          <a href="https://tls13.xargs.org/" target="_blank" rel="noopener noreferrer">The Illustrated TLS 1.3 Connection</a>
+          <span class="support-meta">TLS 1.3 el sıkışmasının her tekil baytını açıklayan olağanüstü etkileşimli kaynak.</span>
+        </li>
+        <li>
+          <span class="support-kind">Etkileşimli Lab</span>
+          <a href="https://labs.iximiuz.com/" target="_blank" rel="noopener noreferrer">iximiuz Labs — Container Networking from Scratch</a>
+          <span class="support-meta">Network namespace, loopback ve yönlendirme tabloları.</span>
+        </li>
+      </ul>
+    </div>
+  </details>
+</div>
+
+        <nav class="pager-bar" aria-label="Bölüm geçişi">
+<a class="pager-link" href="ders-05.html"><span class="pager-dir">← Önceki · 05</span><span class="pager-title">Dış Sensörler: fanotify FID, pidfd, Landlock ve eBPF</span></a>
+<a class="pager-link" href="ders-07.html"><span class="pager-dir">Sonraki · 07 →</span><span class="pager-title">AI Ajan, MCP JSON-RPC, Dual LLM ve CaMeL</span></a>
+</nav>
+      </article>
+
+      <footer class="site-footer">
+        <span>Tesseract Akademi · AI Ajan Güvenliği ve Linux Sistem İzolasyonu Ders Kitabı</span>
+        <span>Tamamen statik · TR / EN</span>
+      </footer>
+    </main>
+  </div>
+</body>
+</html>

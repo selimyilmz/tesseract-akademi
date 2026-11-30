@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#F3EFE6">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Tesseract">
+  <title>Dış Sensörler: fanotify FID, pidfd, Landlock ve eBPF İç Mimarisi · Tesseract Akademi</title>
+  <link rel="icon" type="image/svg+xml" href="icon.svg">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="styles.css">
+  <script src="search-index.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <a href="#main-heading" class="skip-link visually-hidden">Ana içeriğe atla</a>
+
+  <header class="masthead">
+    <div class="masthead-brand">
+      <span class="masthead-code">MONOGRAPH // DERS 05 // ÇEKİRDEK DIŞI GÖZLEM VE SENSÖRLER</span>
+      <a class="masthead-title" href="index.html">Tesseract Akademi</a>
+    </div>
+    <div class="masthead-actions">
+      <nav class="lang-switch" aria-label="Language / Dil">
+        <a href="ders-05.html" hreflang="tr" aria-current="true">TR</a>
+        <a href="en/ders-05.html" hreflang="en">EN</a>
+      </nav>
+      <button type="button" id="toggle-all-details" class="ctrl-btn" aria-expanded="false">Tüm çözümleri aç</button>
+      <button type="button" id="menu-toggle" class="ctrl-btn menu-toggle" aria-controls="sidebar" aria-expanded="false">İçindekiler</button>
+    </div>
+  </header>
+
+  <div id="drawer-backdrop" class="drawer-backdrop" hidden></div>
+
+  <div class="shell">
+    <aside id="sidebar" class="sidebar" aria-label="Müfredat ve arama">
+  <search class="search-box">
+    <label for="topic-search" class="search-label">Tüm kitapta ara</label>
+    <input id="topic-search" class="search-input" type="search" name="q" placeholder="Örn: CaMeL, setgroups, EPT, DSSE">
+    <p id="search-status" class="search-status" role="status" aria-live="polite">Tüm 10 ders + 2 ek içinde anlık arama.</p>
+    <ul id="search-results" class="search-results" hidden aria-label="Arama sonuçları"></ul>
+  </search>
+  <div class="progress-plate" aria-label="Okuma ilerlemesi">
+    <div class="progress-row"><span>OKUNAN DERSLER</span><span id="progress-text">0 / 10 ders</span></div>
+    <div class="progress-track" aria-hidden="true"><div id="progress-fill" class="progress-fill"></div></div>
+  </div>
+  <nav aria-label="Müfredat bölümleri">
+    <p class="toc-group-title">Başlangıç &amp; Kuram</p>
+    <ol class="toc-list">
+      <li><a class="toc-link" data-nav-id="index" href="index.html"><span class="toc-num">GİRİŞ</span><span>Ana Kapı &amp; Müfredat</span><span class="toc-check" aria-hidden="true"></span></a></li>
+      <li><a class="toc-link" data-nav-id="ders-00" href="ders-00.html"><span class="toc-num">00</span><span>Büyük Resim, Tehdit Modeli ve Ölümcül Üçlü</span><span class="toc-check" aria-hidden="true"></span></a></li>
+      <li><a class="toc-link" data-nav-id="ders-01" href="ders-01.html"><span class="toc-num">01</span><span>Yetki Ayrımı, Confused Deputy ve Capability</span><span class="toc-check" aria-hidden="true"></span></a></li>
+    </ol>
+    <p class="toc-group-title">Linux Çekirdek İzolasyonu</p>
+    <ol class="toc-list">
+      <li><a class="toc-link" data-nav-id="ders-02" href="ders-02.html"><span class="toc-num">02</span><span>Namespaces, Mount Propagation ve Bubblewrap</span><span class="toc-check" aria-hidden="true"></span></a></li>
+      <li><a class="toc-link" data-nav-id="ders-03" href="ders-03.html"><span class="toc-num">03</span><span>cgroup v2 Hiyerarşisi, Matematik ve OOM Kanıtı</span><span class="toc-check" aria-hidden="true"></span></a></li>
+      <li><a class="toc-link" data-nav-id="ders-04" href="ders-04.html"><span class="toc-num">04</span><span>Seccomp-BPF, struct seccomp_data ve Kaçışlar</span><span class="toc-check" aria-hidden="true"></span></a></li>
+      <li><a class="toc-link" data-nav-id="ders-05" href="ders-05.html" aria-current="page"><span class="toc-num">05</span><span>Dış Sensörler: fanotify FID, pidfd, Landlock ve eBPF</span><span class="toc-check" aria-hidden="true"></span></a></li>
+    </ol>
+    <p class="toc-group-title">Ağ, AI Ajanlar, Kanıt &amp; VM</p>
+    <ol class="toc-list">
+      <li><a class="toc-link" data-nav-id="ders-06" href="ders-06.html"><span class="toc-num">06</span><span>Ağ Yalıtımı, Sinkhole, TLS 1.3, Smuggling ve IMDSv2</span><span class="toc-check" aria-hidden="true"></span></a></li>
+      <li><a class="toc-link" data-nav-id="ders-07" href="ders-07.html"><span class="toc-num">07</span><span>AI Ajan, MCP JSON-RPC, Dual LLM ve CaMeL</span><span class="toc-check" aria-hidden="true"></span></a></li>
+      <li><a class="toc-link" data-nav-id="ders-08" href="ders-08.html"><span class="toc-num">08</span><span>Kanıt Mühendisliği, in-toto/DSSE, Sigstore ve Mutasyon</span><span class="toc-check" aria-hidden="true"></span></a></li>
+      <li><a class="toc-link" data-nav-id="ders-09" href="ders-09.html"><span class="toc-num">09</span><span>Donanım Sınırı: KVM, EPT, Firecracker, gVisor ve Kata</span><span class="toc-check" aria-hidden="true"></span></a></li>
+    </ol>
+    <p class="toc-group-title">Başvuru Ekleri</p>
+    <ol class="toc-list">
+      <li><a class="toc-link" data-nav-id="sozluk" href="sozluk.html"><span class="toc-num">EK A</span><span>Genişletilmiş Kavramlar Sözlüğü (A–Z)</span><span class="toc-check" aria-hidden="true"></span></a></li>
+      <li><a class="toc-link" data-nav-id="kaynaklar" href="kaynaklar.html"><span class="toc-num">EK B</span><span>Video, Kurs, Lab ve Akademik Kütüphane</span><span class="toc-check" aria-hidden="true"></span></a></li>
+    </ol>
+  </nav>
+</aside>
+
+    <main class="content-column">
+      <article class="chapter-plate" aria-labelledby="main-heading">
+        <header>
+          <div class="plate-index">
+            <span>DERS 05 // ÇEKİRDEK DIŞI GÖZLEM VE SENSÖRLER · ~28 DK OKUMA</span>
+            <button type="button" class="ctrl-btn" data-mark-done="ders-05" aria-pressed="false">Dersi okundu işaretle</button>
+          </div>
+          <h1 id="main-heading" tabindex="-1">Dış Sensörler: fanotify FID, pidfd, Landlock ve eBPF İç Mimarisi</h1>
+          <p class="chapter-question">İzlenen sürecin kendi beyanına güvenmeden çekirdekten kurcalanamaz olay nasıl toplanır; fanotify ikili tamponu nasıl ayrıştırılır ve eBPF doğrulayıcısı (verifier) çekirdeği çökmeden nasıl korur?</p>
+        </header>
+        
+        <div class="objectives-plate">
+  <div class="callout-label">Bu Dersi Bitirdiğinde Kazanacağın Yetkinlikler</div>
+  <ul>
+    <li>Linux'taki beş çekirdek gözlem/kısıt mekanizmasını (<code>inotify</code>, <code>fanotify</code>, <code>Linux Audit</code>, <code>Landlock</code>, <code>eBPF</code>) mimari olarak karşılaştırabilmek.</li>
+    <li><code>fanotify</code> FID kipinin 24 baytlık ikili başlığını, <code>FAN_NOFD</code> güvenlik prensibini ve <code>pidfd</code> ile PID-yeniden-kullanım yarışının önlenmesini anlayabilmek.</li>
+    <li>Olay seli (<em>event flooding</em>) saldırısına karşı bütçe dilimleme (<em>budget partitioning</em>) ve kayıp dürüstlüğü tasarımını açıklayabilmek.</li>
+    <li>eBPF'in iç çalışma boru hattını (bytecode → Verifier → JIT → kprobe/tracepoint/LSM kancaları) ve <code>CO-RE / BTF</code> kavramlarını kavrayabilmek.</li>
+  </ul>
+</div>
+        <nav class="chapter-toc" aria-label="Bu dersteki başlıklar">
+  <p class="chapter-toc-title">Bu Dersteki Bölümler</p>
+  <ol>
+    <li><a href="#bes-mekanizma">1. Linux'ta Gözlem ve Kısıt Mekanizmaları Spektrumu</a></li>
+    <li><a href="#fanotify-fid-pidfd">2. fanotify FID Kipi ve İkili Tamponun Gerçek Yapısı</a></li>
+    <li><a href="#flood-atime">3. Saldırganın Gözünden: İki Klasik Sensör Atlatma Girişimi</a></li>
+    <li><a href="#ebpf-ic-mimarisi">4. Ufuk Açan İleri Perspektif: eBPF İç Mimarisi (Faz F7 ve Ötesi)</a></li>
+    <li><a href="#calisma-sorulari-05">5. Akademik Çalışma Soruları</a></li>
+  </ol>
+</nav>
+        
+<h2 id="bes-mekanizma">1. Linux'ta Gözlem ve Kısıt Mekanizmaları Spektrumu</h2>
+<p>
+  Bir kafesin dışından "içerideki süreç gerçekte hangi dosyayı açtı, hangi programı çalıştırdı, hangi adrese bağlandı?" sorusunu yanıtlamak için Linux çekirdeğinde beş farklı mekanizma vardır. Çoğu proje ilk aklına geleni (ör. <code>inotify</code> veya <code>strace</code>) seçer ve sonradan ciddi güvenlik açıklarına çarpar. Aşağıdaki tablo her mekanizmanın gerçek sınırlarını yan yana koyar:
+</p>
+
+<div class="table-wrapper" tabindex="0" role="region" aria-labelledby="t5-sensors">
+  <table>
+    <caption id="t5-sensors">Tablo 5.1 — Linux dosya ve süreç gözlem/kısıt mekanizmalarının teknik karşılaştırması</caption>
+    <thead>
+      <tr>
+        <th scope="col">Mekanizma</th>
+        <th scope="col">Kapsam &amp; Yetki</th>
+        <th scope="col">Güçlü Yönü</th>
+        <th scope="col">Zayıf Yönü / Kör Nokta</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <th scope="row"><code>inotify</code></th>
+        <td data-label="Kapsam">Tek dizin (özyinelemeli değil) · Normal kullanıcı</td>
+        <td data-label="Güçlü Yönü">Kurulumu basit; root istemez.</td>
+        <td data-label="Zayıf Yönü"><strong>Hangi PID'in yaptığını söylemez!</strong> Alt dizin açılınca yarış (race) doğar; güvenlik sensörü olarak yetersizdir.</td>
+      </tr>
+      <tr>
+        <th scope="row"><code>fanotify</code> (FID)</th>
+        <td data-label="Kapsam">Tüm bağlama noktası (mount) veya dosya sistemi · <code>CAP_SYS_ADMIN</code></td>
+        <td data-label="Güçlü Yönü">PID + <code>pidfd</code> + kalıcı nesne kimliği (<code>file_handle</code>) verir; root dosyayı hiç açmaz (<code>FAN_NOFD</code>); ek derleyici istemez.</td>
+        <td data-label="Zayıf Yönü">Yalnız dosya sistemi olaylarını görür; ağ <code>connect()</code> veya tüm argümanlarıyla <code>execve()</code> görmez.</td>
+      </tr>
+      <tr>
+        <th scope="row"><code>Linux Audit</code></th>
+        <td data-label="Kapsam">Sistem geneli syscall/dosya günlüğü · Root</td>
+        <td data-label="Güçlü Yönü">Kurumsal uyumluluk standardı.</td>
+        <td data-label="Zayıf Yönü">WSL2 gibi bazı çekirdeklerde devre dışı (F1 ölçümümüzde WSL'de yok); yüksek gürültü ve metin ayrıştırma maliyeti.</td>
+      </tr>
+      <tr>
+        <th scope="row"><code>Landlock LSM</code></th>
+        <td data-label="Kapsam">Kısıtlama (gözlem değil) · Unprivileged</td>
+        <td data-label="Güçlü Yönü">Root olmadan süreç içi dosya yolu/dizin hiyerarşisi kısıtlar (seccomp'un dosya boşluğunu tamamlar).</td>
+        <td data-label="Zayıf Yönü">Gözlem/olay akışı üretmez; yalnızca erişimi reddeder.</td>
+      </tr>
+      <tr>
+        <th scope="row"><code>eBPF</code></th>
+        <td data-label="Kapsam">Tüm çekirdek (dosya, ağ, süreç, LSM) · <code>CAP_BPF</code>/Root</td>
+        <td data-label="Güçlü Yönü">En yüksek gözlemlenebilirlik ve çekirdek içi düşük gecikmeli engelleme (<code>eBPF LSM</code>).</td>
+        <td data-label="Zayıf Yönü">Çekirdek BTF/sürüm bağımlılığı, karmaşık verifier kuralları ve araç zinciri bakımı.</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<h2 id="fanotify-fid-pidfd">2. <code>fanotify</code> FID Kipi ve İkili Tamponun Gerçek Yapısı</h2>
+<p>
+  Klasik <code>fanotify</code> kipinde çekirdek bir dosya açıldığında root sensöre o dosyanın <strong>açık dosya tanımlayıcısını (<code>fd</code>)</strong> teslim ederdi. Bu güvenlik açısından tehlikelidir: güvenilmeyen bir kafesin içindeki dosya nesnesini root'un açması, kötü niyetli özel dosyalar (FIFO, cihaz düğümü, karmaşık FUSE/overlay düğümleri) karşısında root'u riske sokar.
+</p>
+<p>
+  Linux 5.1+ ile gelen <strong><code>FAN_REPORT_FID | FAN_REPORT_DFID_NAME | FAN_REPORT_PIDFD</code></strong> kipi bu sorunu kökten çözer. Çekirdek sensöre <code>fd = -1 (FAN_NOFD)</code> gönderir; bunun yerine her olay kaydının peşine yapısal ek bilgi kayıtları (<em>info records</em>) ekler:
+</p>
+
+<figure class="specimen-plate">
+  <figcaption id="spec-fanotify" class="specimen-caption">
+    <span>İKİLİ YAPI // src/file_sensor.py fanotify FID OLAY AYRIŞTIRMA</span>
+    <span class="specimen-tag">ROOT KAFES DOSYASINI HİÇ AÇMAZ</span>
+  </figcaption>
+  <pre role="region" aria-labelledby="spec-fanotify" tabindex="0"><code>[ 24 Baytlık fanotify_event_metadata (=IBBHQii) ]
+  event_len    (u32) : Bu olayın (ek kayıtlar dahil) toplam bayt uzunluğu
+  vers         (u8)  : 3 (FANOTIFY_METADATA_VERSION)
+  metadata_len (u16) : 24
+  mask         (u64) : FAN_OPEN | FAN_ACCESS | FAN_MODIFY | FAN_RENAME | FAN_Q_OVERFLOW ...
+  fd           (i32) : MUST BE -1 (FAN_NOFD) -&gt; Aksi durumda ayrıştırıcı reddeder!
+  pid          (i32) : Olayı tetikleyen sürecin PID'i
+
+[ Ek Kayıt 1: FAN_EVENT_INFO_TYPE_FID / DFID_NAME ]
+  fsid         (8 B) : Dosya sisteminin çekirdek kimliği (hangi tmpfs?)
+  handle_bytes (u32) : f_handle uzunluğu (MAX_HANDLE_BYTES = 128)
+  handle_type  (i32) : Dosya tanıtıcısı türü
+  f_handle     (N B) : Dosyanın kalıcı çekirdek nesne kimliği (ad değişse bile SABİT!)
+  name         ( )  : İsteğe bağlı gösterim adı (güvenlik kararı ASLA ada değil nesne kimliğine dayanır!)
+
+[ Ek Kayıt 2: FAN_EVENT_INFO_TYPE_PIDFD ]
+  pidfd        (i32) : Süreci sabitleyen dosya tanımlayıcısı (PID reuse yarışını sıfırlar)</code></pre>
+</figure>
+
+<h3><code>pidfd</code> Neden Hayati? (PID Yeniden Kullanım Yarışı)</h3>
+<p>
+  Kısa ömürlü bir zararlı alt süreç (<code>PID 4321</code>) <code>.ssh/id_ed25519</code> dosyasını açıp 2 milisaniye içinde ölebilir. Sensör olayı okuyup <code>/proc/4321</code> içine baktığında, işletim sistemi o <code>4321</code> numarasını çoktan başka bir masum sürece vermiş olabilir! <code>FAN_REPORT_PIDFD</code> ile çekirdek, olayın doğrudan o süreç örneğine kilitli bir <code>pidfd</code> tutamacını verir; böylece olayın gerçekten kafese mi, işçiye mi, yoksa doğrulanamayan bir sürece mi (<code>worker / cage / unverified</code>) ait olduğu kesinleşir.
+</p>
+
+<h2 id="flood-atime">3. Saldırganın Gözünden: İki Klasik Sensör Atlatma Girişimi</h2>
+<div class="attack-plate">
+  <div class="attack-plate-head">Saldırı 1 · <code>atime</code> Geri Alma ve Zaman Damgası Oynama</div>
+  <p>
+    Bazı basit test araçları iş bittikten sonra tuzak dosyanın <code>stat().st_atime</code> değerine bakarak "dosya okunmuş mu?" kontrolü yapar. Faz F1 deneylerimizde bizzat ölçtük: kafesteki program dosyayı okuyup hemen ardından <code>utimensat()</code> ile eski erişim zamanını geri yazabilir (veya <code>O_NOATIME</code> bayrağıyla açabilir).
+  </p>
+  <p>
+    <strong>Üçlü savunmamız:</strong> (1) Dışarıdaki <code>fanotify</code> sensörü <code>open</code>/<code>read</code> anını çekirdekten anında yakalar; (2) <code>seccomp</code> <code>O_NOATIME</code> bayrağını reddeder; (3) İş sonu bütünlük denetimi <code>ctime</code> (çekirdeğin yalnız kendisinin güncelleyebildiği metadata değişim zamanı!), inode numarası ve link sayısındaki oynamayı doğrudan "zaman/nesne oynandı" bulgusu sayar (<code>K-F-12</code>).
+  </p>
+</div>
+
+<div class="attack-plate">
+  <div class="attack-plate-head">Saldırı 2 · Olay Seli (Event Flooding) ile Kanıtı Boğmak</div>
+  <p>
+    Zararlı paket önce gizlice <code>.aws/credentials</code> dosyasını okur, hemen ardından <code>/tmp</code> içinde saniyede 100.000 dosya oluşturup silerek olay kaydı kotasını doldurmaya veya çekirdek kuyruğunu taşırmaya çalışır.
+  </p>
+  <p>
+    <strong>Çözüm (<code>src/file_sensor.py</code>):</strong> Olay kaydı kotası tek bir havuz değildir; <code>MANDATORY_BYTES (3 MiB)</code> (tuzak/hassas nesneler), <code>GENERAL_BYTES (2 MiB)</code> (sıradan <code>/tmp</code> gürültüsü) ve <code>STATE_BYTES (512 KiB)</code> (sensör sağlık/kapanış kayıtları) olarak bölünmüştür. <code>/tmp</code> seli yalnız genel payı doldurur; tuzak kanıtına dokunamaz. Çekirdekten <code>FAN_Q_OVERFLOW</code> gelirse rapor bunu gizlemez, tamlık durumunu düşürür.
+  </p>
+</div>
+
+<h2 id="ebpf-ic-mimarisi">4. Ufuk Açan İleri Perspektif: eBPF İç Mimarisi (Faz F7 ve Ötesi)</h2>
+<div class="horizon-plate">
+  <div class="horizon-plate-head">eBPF Çekirdek İçinde Çökmeden Nasıl Çalışır?</div>
+  <p>
+    Geleneksel Linux çekirdek modülleri (<code>.ko</code>) tek bir null-pointer hatasında bütün makineyi mavi ekrana (<em>kernel panic</em>) düşürür. <strong>eBPF</strong>, kullanıcı alanından çekirdeğe yüklenen programları önce sıkı bir statik analiz motorundan — <strong>eBPF Verifier (Doğrulayıcı)</strong> — geçirir:
+  </p>
+  <ul>
+    <li><strong>Sonlanma garantisi:</strong> Doğrulayıcı programın tüm olası dallarını yürütür (DAG kontrolü); sonsuz döngüye veya sınırlandırılmamış yinelemeye izin vermez.</li>
+    <li><strong>Bellek güvenliği:</strong> Her işaretçi erişimi sınır kontrolüne (bounds check) ve <code>NULL</code> denetimine tabi tutulur; rastgele çekirdek belleğine yazma yasaktır.</li>
+    <li><strong>JIT (Just-In-Time) Derleme:</strong> Doğrulamadan geçen eBPF bayt-kodu doğrudan işlemcinin yerli x86_64/ARM64 makine koduna çevrilir — yani neredeyse sıfır gecikmeyle çalışır.</li>
+    <li><strong>BTF &amp; CO-RE (Compile Once – Run Everywhere):</strong> Çekirdek veri yapılarının sürüm farklarını çalışma anında otomatik uyarlar; her çekirdek sürümünde yeniden C derleme derdini bitirir.</li>
+  </ul>
+  <p>
+    <strong>Hangi kancaya ne bağlanır?</strong> Gözlem için kararlı <code>tracepoint</code> (ör. <code>syscalls/sys_enter_execve</code>, <code>sys_enter_connect</code>), dinamik çekirdek fonksiyonları için <code>kprobe</code>, <em>çekirdek içinde doğrudan erişimi engellemek</em> için ise <strong><code>BPF_PROG_TYPE_LSM</code></strong> (Linux Security Modules — Cilium Tetragon'un kullandığı mimari) tercih edilir. İlerideki <code>F7</code> aşamasında eBPF devreye alındığında, vekil ayarını yok sayıp doğrudan ham TCP/UDP <code>connect()</code> deneyen bağlantılar ve tüm alt süreç argümanları da dış gözlem düzlemine girecektir.
+  </p>
+</div>
+
+<div class="code-bridge">
+  <div class="code-bridge-head">Tesseract Mimarisiyle Köprü (Faz F &amp; N7)</div>
+  <div class="file-chips">
+    <span class="file-chip">src/file_sensor.py</span>
+    <span class="file-chip">docs/F_TASARIM.md</span>
+    <span class="file-chip">docs/N7_DESIGN.md</span>
+  </div>
+  <p>
+    Sensörümüz iki katmanlı tasarlanmıştır: üstteki saf Python ayrıştırıcı ve defter (<code>parse_events</code>, <code>Ledger</code>) Windows'ta bile birim testleriyle doğrulanır; alttaki Linux bölümü yalnız işe özel <code>tmpfs</code>'leri işaretler ve kayda kendisi yazmaz (tek yazar ilkesi: ana akış <code>EventLog</code>'a yazar). Sensör başlatılamazsa kafes hiç açılmaz (<code>K-F-10</code>).
+  </p>
+</div>
+
+<h2 id="calisma-sorulari-05">5. Akademik Çalışma Soruları</h2>
+<div class="accordion-group">
+  <details>
+    <summary>Soru 5.1 — Bir süreç <code>.ssh/id_ed25519</code> dosyasını açtıktan sonra adını <code>/tmp/not.txt</code> olarak değiştirse (<code>rename</code>), <code>fanotify</code> FID sensörü bunu nasıl yine tuzak olarak tanır?</summary>
+    <div class="details-body">
+      <p>
+        <strong>Çözüm:</strong> Sensör kararlarını metinsel dosya adına değil, iş başlamadan önce ölçtüğü kalıcı nesne anahtarına (<code>fsid + handle_type + f_handle</code>) bağlar. Dosyanın adı veya konumu aynı dosya sistemi içinde değişse bile alttaki inode/file handle değişmediği için sensör olayı yine aynı tuzak nesnesine bağlar.
+      </p>
+    </div>
+  </details>
+  <details>
+    <summary>Soru 5.2 — <code>Landlock LSM</code> varken neden hâlâ <code>fanotify</code> veya <code>eBPF</code>'e ihtiyaç duyarız?</summary>
+    <div class="details-body">
+      <p>
+        <strong>Çözüm:</strong> Landlock bir <em>kısıtlama (enforcement)</em> mekanizmasıdır; yetkisiz dosya erişimini reddeder ama "hangi süreç, hangi sırayla, hangi izinli veya tuzak dosyaya dokundu?" sorusunun olay günlüğünü üretmez. Dinamik patlatma laboratuvarında tuzak dosyasının okunmasına izin verip bunu kanıtlamak (gözlemlemek) için <code>fanotify</code> / <code>eBPF</code> şarttır.
+      </p>
+    </div>
+  </details>
+  <details>
+    <summary>Soru 5.3 — Neden <code>kprobe</code> yerine mümkün olduğunca <code>tracepoint</code> veya <code>LSM</code> kancaları tercih edilir?</summary>
+    <div class="details-body">
+      <p>
+        <strong>Çözüm:</strong> <code>kprobe</code> çekirdeğin iç fonksiyon isimlerine tutunur; bu fonksiyonlar çekirdek sürümü yükseldikçe yeniden adlandırılabilir veya inline edilebilir. <code>tracepoint</code> ve <code>LSM</code> kancaları ise kararlı çekirdek arayüzleridir; üstelik <code>LSM</code> kancaları TOCTOU yarışından sonra, çekirdeğin kendi nesne yapıları (<code>struct file</code>, <code>struct inode</code>) üzerinde çalıştığı için kullanıcı belleğinden kopyalama yarışına karşı doğal olarak bağışıktır.
+      </p>
+    </div>
+  </details>
+  <details>
+    <summary>Ekstra Destek — Video, Lab ve Birincil Kaynaklar</summary>
+    <div class="details-body">
+      <ul class="support-list">
+        <li>
+          <span class="support-kind">Video · YouTube</span>
+          <a href="https://www.youtube.com/results?search_query=Liz+Rice+Tutorial+Getting+Started+with+eBPF" target="_blank" rel="noopener noreferrer">Liz Rice — Tutorial: Getting Started with eBPF</a>
+          <span class="support-meta">Verifier, JIT, BTF ve eBPF güvenlik programlarının en berrak anlatımı.</span>
+        </li>
+        <li>
+          <span class="support-kind">Etkileşimli Lab</span>
+          <a href="https://isovalent.com/labs/" target="_blank" rel="noopener noreferrer">Isovalent Labs — eBPF &amp; Cilium Tetragon</a>
+          <span class="support-meta">Ücretsiz tarayıcı içi çekirdek laboratuvarları.</span>
+        </li>
+        <li>
+          <span class="support-kind">Man Page</span>
+          <a href="https://man7.org/linux/man-pages/man7/fanotify.7.html" target="_blank" rel="noopener noreferrer">fanotify(7) &amp; pidfd_open(2) — Linux Manual Pages</a>
+          <span class="support-meta">FID bilgi kayıtları ve süreç sabitleme belgeleri.</span>
+        </li>
+      </ul>
+    </div>
+  </details>
+</div>
+
+        <nav class="pager-bar" aria-label="Bölüm geçişi">
+<a class="pager-link" href="ders-04.html"><span class="pager-dir">← Önceki · 04</span><span class="pager-title">Seccomp-BPF, struct seccomp_data ve Kaçışlar</span></a>
+<a class="pager-link" href="ders-06.html"><span class="pager-dir">Sonraki · 06 →</span><span class="pager-title">Ağ Yalıtımı, Sinkhole, TLS 1.3, Smuggling ve IMDSv2</span></a>
+</nav>
+      </article>
+
+      <footer class="site-footer">
+        <span>Tesseract Akademi · AI Ajan Güvenliği ve Linux Sistem İzolasyonu Ders Kitabı</span>
+        <span>Tamamen statik · TR / EN</span>
+      </footer>
+    </main>
+  </div>
+</body>
+</html>
