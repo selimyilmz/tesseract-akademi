@@ -80,7 +80,7 @@
       <article class="hero-plate" aria-labelledby="main-heading">
         <header>
           <div class="plate-index">
-            <span>PLATE 00 // MONOGRAPH FRONT DOOR · 10 CHAPTERS · ~4.5 HRS · 2 APPENDICES</span>
+            <span>PLATE 00 // MONOGRAPH FRONT DOOR · 10 GRADUATE CHAPTERS · ~7.5 HRS · 2 APPENDICES</span>
             <span class="stamp stamp-proven">STATIC · OFFLINE</span>
           </div>
           <h1 id="main-heading" tabindex="-1">AI Agent Security &amp; Linux System Isolation</h1>
@@ -143,64 +143,64 @@
 <h2 id="syllabus-directory">Complete Curriculum Directory</h2>
 <div class="syllabus-grid">
   <section class="syllabus-item" aria-labelledby="s-00">
-    <div class="syllabus-head"><span>CHAPTER 00</span><span>~20 MIN</span></div>
+    <div class="syllabus-head"><span>CHAPTER 00</span><span>~45 MIN</span></div>
     <h3 id="s-00"><a href="ders-00.html">Big Picture, Threat Modeling &amp; The Lethal Trifecta</a></h3>
-    <p>Code/data collapse, Lethal Trifecta, STRIDE, Attack Trees, TCB, and the four-stage trust chain.</p>
-    <div class="syllabus-tags">STRIDE · Attack Trees · Lethal Trifecta · TCB</div>
+    <p>Harvard vs Von Neumann, Transformer self-attention, 8-row Lethal Trifecta, 4 Adversary Classes, STRIDE, Rice's Theorem, <code>postmark-mcp</code> &amp; <code>EchoLeak</code>.</p>
+    <div class="syllabus-tags">STRIDE · Lethal Trifecta · Rice · EchoLeak · TCB</div>
   </section>
   <section class="syllabus-item" aria-labelledby="s-01">
-    <div class="syllabus-head"><span>CHAPTER 01</span><span>~25 MIN</span></div>
+    <div class="syllabus-head"><span>CHAPTER 01</span><span>~45 MIN</span></div>
     <h3 id="s-01"><a href="ders-01.html">Privilege Separation, Confused Deputy &amp; Capabilities</a></h3>
-    <p>Saltzer &amp; Schroeder, DAC/MAC, Norm Hardy, Capsicum, <code>DynamicUser</code>, <code>SCM_RIGHTS</code>, <code>SO_PEERCRED</code>.</p>
-    <div class="syllabus-tags">Ambient Authority · Capsicum · Privilege Separation · N2b</div>
+    <p>Lampson Matrix, 8 Saltzer &amp; Schroeder principles, Bell-LaPadula/Biba, Norm Hardy (1988), Capsicum &amp; OKWS, <code>SCM_RIGHTS</code>, <code>SO_PEERCRED</code> &amp; <code>N2b</code>.</p>
+    <div class="syllabus-tags">Lampson · Bell-LaPadula · Capsicum · SCM_RIGHTS · N2b</div>
   </section>
   <section class="syllabus-item" aria-labelledby="s-02">
-    <div class="syllabus-head"><span>CHAPTER 02</span><span>~30 MIN</span></div>
+    <div class="syllabus-head"><span>CHAPTER 02</span><span>~45 MIN</span></div>
     <h3 id="s-02"><a href="ders-02.html">Namespaces, Mount Propagation, pivot_root &amp; Bubblewrap</a></h3>
-    <p>8 namespaces, <code>uid_map</code>, <code>CVE-2014-8989 setgroups</code>, <code>MS_PRIVATE</code>, <code>pivot_root</code>, <code>TIOCSTI</code>, <code>O_NOFOLLOW</code>.</p>
-    <div class="syllabus-tags">userns · CVE-2014-8989 · pivot_root · bwrap · G011</div>
+    <p><code>nsproxy</code> vs <code>user_ns</code>, 8 namespaces, <code>CVE-2014-8989 setgroups</code>, 4 Mount Propagation modes, 7-line <code>chroot</code> escape, <code>pivot_root</code> &amp; <code>TIOCSTI</code>.</p>
+    <div class="syllabus-tags">userns · CVE-2014-8989 · pivot_root · TIOCSTI · bwrap</div>
   </section>
   <section class="syllabus-item" aria-labelledby="s-03">
-    <div class="syllabus-head"><span>CHAPTER 03</span><span>~25 MIN</span></div>
-    <h3 id="s-03"><a href="ders-03.html">cgroup v2 Hierarchy, Resource Math &amp; OOM Evidence</a></h3>
-    <p>No internal processes, <code>memory.high/max</code>, <code>cpu.max</code> math, <code>CollectMode=inactive</code>, PSI, <code>RLIMIT_CORE=1</code>.</p>
-    <div class="syllabus-tags">cgroup v2 · OOM Killer · systemd scope · PSI</div>
+    <div class="syllabus-head"><span>CHAPTER 03</span><span>~40 MIN</span></div>
+    <h3 id="s-03"><a href="ders-03.html">cgroup v2 Hierarchy, Memory/CPU Math &amp; OOM Evidence</a></h3>
+    <p>cgroup v1 writeback failure, No Internal Processes, 5-layer memory accounting, <code>cpu.weight</code> vs <code>cpu.max</code>, <code>CollectMode=inactive</code>, PSI &amp; <code>RLIMIT_CORE=1</code>.</p>
+    <div class="syllabus-tags">cgroup v2 · Page Cache · OOM Group · PSI · RLIMIT_CORE</div>
   </section>
   <section class="syllabus-item" aria-labelledby="s-04">
-    <div class="syllabus-head"><span>CHAPTER 04</span><span>~30 MIN</span></div>
-    <h3 id="s-04"><a href="ders-04.html">Seccomp-BPF, struct seccomp_data &amp; 5 Escapes</a></h3>
-    <p>cBPF bytecode, <code>int 0x80</code>/<code>x32</code> ABI, <code>0x100000004</code> upper-bit spoof, <code>ENOSYS</code> vs <code>EPERM</code>, <code>sealed memfd</code>.</p>
-    <div class="syllabus-tags">seccomp_data · cBPF · 64/32-bit bypass · O_NOATIME</div>
+    <div class="syllabus-head"><span>CHAPTER 04</span><span>~45 MIN</span></div>
+    <h3 id="s-04"><a href="ders-04.html">Seccomp-BPF, struct seccomp_data &amp; 6 Escape Classes</a></h3>
+    <p><code>MSR_LSTAR</code>, 64B <code>seccomp_data</code>, raw cBPF decoding, <code>int 0x80</code>/<code>x32</code>, <code>0x100000004</code> upper-bit bypass, <code>io_uring</code>, <code>USER_NOTIF</code> TOCTOU &amp; <code>sealed memfd</code>.</p>
+    <div class="syllabus-tags">cBPF · 0x100000004 · io_uring · ENOSYS · sealed memfd</div>
   </section>
   <section class="syllabus-item" aria-labelledby="s-05">
-    <div class="syllabus-head"><span>CHAPTER 05</span><span>~28 MIN</span></div>
+    <div class="syllabus-head"><span>CHAPTER 05</span><span>~45 MIN</span></div>
     <h3 id="s-05"><a href="ders-05.html">External Sensors: fanotify FID, pidfd, Landlock &amp; eBPF</a></h3>
-    <p>5 kernel primitives, 24-byte <code>fanotify</code> FID, flood-safe quota partitioning, eBPF Verifier, JIT, and LSM hooks.</p>
-    <div class="syllabus-tags">fanotify FID · pidfd · Landlock · eBPF Verifier · F7</div>
+    <p>5 kernel primitives, 24B <code>fanotify</code> FID + <code>FAN_NOFD</code>, <code>pidfd</code>, K-F-10 budget partitioning, Landlock ABI v1–v5, eBPF Verifier, <code>RINGBUF</code> &amp; <code>BPF_PROG_TYPE_LSM</code>.</p>
+    <div class="syllabus-tags">fanotify FID · pidfd · Landlock · eBPF Verifier · BPF-LSM</div>
   </section>
   <section class="syllabus-item" aria-labelledby="s-06">
-    <div class="syllabus-head"><span>CHAPTER 06</span><span>~30 MIN</span></div>
+    <div class="syllabus-head"><span>CHAPTER 06</span><span>~45 MIN</span></div>
     <h3 id="s-06"><a href="ders-06.html">Network Isolation, Sinkhole, TLS 1.3, Smuggling &amp; IMDSv2</a></h3>
-    <p><code>CONNECT</code> + SNI + <code>memfd_create</code> server TLS, HTTP smuggling, AWS IMDSv1/v2, and 3-alignment Base64 lures.</p>
-    <div class="syllabus-tags">Sinkhole · TLS 1.3 · SNI · IMDSv2 · Lures</div>
+    <p><code>--unshare-net</code> TCB, TLS 1.3 (RFC 8446) + <code>CONNECT==SNI==Host</code>, HTTP <code>CL.TE</code> Smuggling, why IMDSv2 fails against agents, and Base64 mod-3 lure math.</p>
+    <div class="syllabus-tags">TLS 1.3 · CL.TE Smuggling · IMDSv2 · Base64 Mod-3 · Lures</div>
   </section>
   <section class="syllabus-item" aria-labelledby="s-07">
-    <div class="syllabus-head"><span>CHAPTER 07</span><span>~30 MIN</span></div>
-    <h3 id="s-07"><a href="ders-07.html">AI Agent, MCP JSON-RPC 2.0, Dual LLM &amp; CaMeL</a></h3>
-    <p>MCP protocol, Tool Poisoning, Cross-Server Shadowing, Rug Pull, <code>pickle</code> threats, Model Gateway, and DeepMind CaMeL.</p>
-    <div class="syllabus-tags">MCP · Tool Shadowing · Dual LLM · CaMeL · G060</div>
+    <div class="syllabus-head"><span>CHAPTER 07</span><span>~45 MIN</span></div>
+    <h3 id="s-07"><a href="ders-07.html">AI Agent, MCP JSON-RPC 2.0, Pickle RCE, Dual LLM &amp; CaMeL</a></h3>
+    <p>MCP <code>stdio</code> vs OAuth 2.1, Tool Poisoning/Shadowing/Rug Pull, Python <code>pickle</code> VM opcode RCE, Model Gateway, <code>K044</code> differential runs &amp; DeepMind CaMeL.</p>
+    <div class="syllabus-tags">MCP · Pickle VM · Dual LLM · CaMeL · K044</div>
   </section>
   <section class="syllabus-item" aria-labelledby="s-08">
-    <div class="syllabus-head"><span>CHAPTER 08</span><span>~30 MIN</span></div>
+    <div class="syllabus-head"><span>CHAPTER 08</span><span>~45 MIN</span></div>
     <h3 id="s-08"><a href="ders-08.html">Evidence Engineering, in-toto/DSSE, Sigstore &amp; Mutation</a></h3>
-    <p>Hash-chain limits, log suppression, DSSE/in-toto/SLSA, Fulcio OIDC + Rekor Merkle Tree, and Mutation Testing.</p>
-    <div class="syllabus-tags">Hash Chain · DSSE · Sigstore · Rekor · Mutation Testing</div>
+    <p>Hash chain vs Merkle Tree, <code>events.py</code> schema v2, DSSE PAE exact byte format, SLSA L0–L3, Sigstore vs RFC 3161 TSA, <code>SOURCE_DATE_EPOCH</code> &amp; Mutation Testing.</p>
+    <div class="syllabus-tags">DSSE PAE · SLSA L3 · Sigstore · Reproducible · Mutation</div>
   </section>
   <section class="syllabus-item" aria-labelledby="s-09">
-    <div class="syllabus-head"><span>CHAPTER 09</span><span>~32 MIN</span></div>
-    <h3 id="s-09"><a href="ders-09.html">Hardware Boundary: KVM, EPT, Firecracker, gVisor &amp; Kata</a></h3>
-    <p>VT-x/EPT, <code>/dev/kvm</code> ioctl loop, Firecracker + Jailer, gVisor Sentry/Gofer, Kata, WASM, and TDX/SEV-SNP.</p>
-    <div class="syllabus-tags">KVM · EPT · Firecracker · gVisor · G041</div>
+    <div class="syllabus-head"><span>CHAPTER 09</span><span>~45 MIN</span></div>
+    <h3 id="s-09"><a href="ders-09.html">Hardware Boundary: KVM, EPT, Firecracker, gVisor &amp; TDX</a></h3>
+    <p>Intel VT-x/VMCS, 24-access 2D EPT + VPID, <code>/dev/kvm</code> loop, <code>virtio-vsock</code>, Firecracker + <code>userfaultfd</code>/<code>VMGenID</code>, gVisor Sentry/Gofer &amp; Intel TDX / AMD SEV-SNP.</p>
+    <div class="syllabus-tags">VT-x · EPT · virtio-vsock · Firecracker · TDX / SEV-SNP</div>
   </section>
   <section class="syllabus-item" aria-labelledby="s-eka">
     <div class="syllabus-head"><span>APPENDIX A</span><span>REFERENCE</span></div>

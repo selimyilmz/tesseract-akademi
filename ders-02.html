@@ -20,7 +20,7 @@
 
   <header class="masthead">
     <div class="masthead-brand">
-      <span class="masthead-code">MONOGRAPH // DERS 02 // LINUX İZOLASYONU I</span>
+      <span class="masthead-code">MONOGRAPH // DERS 02 // LINUX ÇEKİRDEK İZOLASYONU I</span>
       <a class="masthead-title" href="index.html">Tesseract Akademi</a>
     </div>
     <div class="masthead-actions">
@@ -80,173 +80,147 @@
       <article class="chapter-plate" aria-labelledby="main-heading">
         <header>
           <div class="plate-index">
-            <span>DERS 02 // LINUX İZOLASYONU I · ~30 DK OKUMA</span>
+            <span>DERS 02 // LINUX ÇEKİRDEK İZOLASYONU I · ~45 DK DERİN OKUMA</span>
             <button type="button" class="ctrl-btn" data-mark-done="ders-02" aria-pressed="false">Dersi okundu işaretle</button>
           </div>
           <h1 id="main-heading" tabindex="-1">Namespaces, Mount Propagation, pivot_root ve Bubblewrap İç Mimarisi</h1>
-          <p class="chapter-question">Bir süreç çekirdekte nasıl kendi dünyasına hapsedilir? uid_map, CVE-2014-8989 setgroups açığı, MS_PRIVATE bağ yayılımı, pivot_root dansı ve kurulum yarışları.</p>
+          <p class="chapter-question">Linux çekirdeğinde nsproxy ve 8 ad alanı nasıl çalışır; CVE-2014-8989 setgroups açığı, 4 Mount Propagation modu, gerçek chroot kaçış C kodu, pivot_root dansı, PR_SET_PDEATHSIG tuzağı ve kurulum yarışları.</p>
         </header>
         
         <div class="objectives-plate">
   <div class="callout-label">Bu Dersi Bitirdiğinde Kazanacağın Yetkinlikler</div>
   <ul>
-    <li>8 Linux namespace türünü ve <code>clone(2)</code> / <code>unshare(2)</code> / <code>setns(2)</code> sistem çağrılarının farkını açıklayabilmek.</li>
-    <li>User namespace'te <code>uid_map</code>, <code>gid_map</code> ve <code>CVE-2014-8989</code> yüzünden gelen <code>/proc/[pid]/setgroups</code> kilidini anlayabilmek.</li>
-    <li>Mount propagation (<code>MS_SHARED</code> vs <code>MS_PRIVATE</code>) kavramını ve <code>chroot</code> yerine neden <code>pivot_root(2)</code> kullanıldığını adım adım gösterebilmek.</li>
-    <li>Bubblewrap'in kurulum yüzeyi (<code>CVE-2026-87766</code>) ve <code>--new-session</code> (<code>TIOCSTI</code>) savunmasını gerçek saldırı örnekleriyle değerlendirebilmek.</li>
+    <li><code>struct task_struct → nsproxy</code> yapısını, 8 Linux namespace türünü ve <code>clone(2)</code> / <code>unshare(2)</code> / <code>setns(2)</code> / <code>NS_GET_USERNS</code> semantiğini açıklayabilmek.</li>
+    <li>User namespace'te <code>uid_map</code>/<code>gid_map</code> mekaniğini, <code>CVE-2014-8989</code> negatif grup yetki yükseltmesini ve Ubuntu 24.04 AppArmor kısıtını kanıtlayabilmek.</li>
+    <li>4 <strong>Mount Propagation</strong> modunu (<code>MS_SHARED</code>, <code>MS_PRIVATE</code>, <code>MS_SLAVE</code>, <code>MS_UNBINDABLE</code>), gerçek bir <strong><code>chroot</code> kaçış C kodunu</strong> ve <strong><code>pivot_root(2)</code></strong> 4 adımlı dansını anlatabilmek.</li>
+    <li><code>TIOCSTI</code> terminal enjeksiyonunu, <code>PR_SET_PDEATHSIG</code> iş parçacığı tuzağını, <code>CVE-2026-87766</code> symlink yarışını ve <code>dir_fd + O_NOFOLLOW</code> / <code>openat2(RESOLVE_BENEATH)</code> savunmalarını uygulayabilmek.</li>
   </ul>
 </div>
         <nav class="chapter-toc" aria-label="Bu dersteki başlıklar">
   <p class="chapter-toc-title">Bu Dersteki Bölümler</p>
   <ol>
-    <li><a href="#ns-sekizli">1. Çekirdekte "Container" Yoktur: 8 Linux Namespace Türü</a></li>
-    <li><a href="#userns-setgroups">2. User Namespace, uid_map ve Ünlü CVE-2014-8989 Dersi</a></li>
-    <li><a href="#mount-pivot">3. Mount Propagation ( MS_PRIVATE ) ve pivot_root 'un 4 Adımlı Dansı</a></li>
-    <li><a href="#bwrap-saldiri-yuzeyi">4. Bubblewrap, TIOCSTI ve Kurulum Saldırı Yüzeyi</a></li>
-    <li><a href="#calisma-sorulari-02">5. Akademik Çalışma Soruları</a></li>
+    <li><a href="#ns-sekizli">1. Çekirdekte "Container" Yoktur: nsproxy ve 8 Linux Namespace</a></li>
+    <li><a href="#userns-setgroups">2. User Namespace, uid_map ve CVE-2014-8989 'un Çekirdek İspatı</a></li>
+    <li><a href="#mount-pivot">3. 4 Mount Propagation Modu, Gerçek chroot Kaçışı ve pivot_root</a></li>
+    <li><a href="#kurulum-ve-yasam-dongusu">4. Kurulum Saldırı Yüzeyi: TIOCSTI , PR_SET_PDEATHSIG ve CVE-2026-87766</a></li>
+    <li><a href="#calisma-sorulari-02">5. Kıdemli Mühendis Mimari Denetim Vakaları (Çözümlü)</a></li>
   </ol>
 </nav>
         
-<h2 id="ns-sekizli">1. Çekirdekte "Container" Yoktur: 8 Linux Namespace Türü</h2>
+<h2 id="ns-sekizli">1. Çekirdekte "Container" Yoktur: <code>nsproxy</code> ve 8 Linux Namespace</h2>
 <p>
-  Linux çekirdeğinde her sürecin (<code>struct task_struct</code>) içinde <code>nsproxy</code> adlı bir işaretçi bulunur. Bu yapı, sürecin dünya görüşünü belirleyen ad alanlarını (<em>namespaces</em>) tutar. Bir süreç yeni bir namespace oluşturduğunda (<code>clone()</code> veya <code>unshare()</code> ile) çekirdek yeni bir sanal makine başlatmaz; yalnızca o sürece belirli bir çekirdek tablosunun <strong>yeni ve boş bir örneğini</strong> atar.
+  Linux çekirdeğinde her sürecin betimleyicisi olan <code>struct task_struct</code>, doğrudan bir <code>struct nsproxy *nsproxy</code> işaretçisi taşır. <code>nsproxy</code>, sürecin hangi küresel çekirdek tablolarını göreceğini belirleyen 8 ayrı ad alanını (<em>namespace</em>) işaret eder. Önemli bir çekirdek detayı: <strong>User Namespace</strong> <code>nsproxy</code> içinde değil, doğrudan sürecin kimlik yapısında (<code>struct cred → user_ns</code>) saklanır — çünkü çekirdek her diğer namespace'i oluştururken o namespace'in <em>sahibi olan</em> user namespace'i (<code>owning user_ns</code>) kaydeder ve yetki denetimlerini o sahiplik ağacı üzerinden yapar!
 </p>
 
 <div class="table-wrapper" tabindex="0" role="region" aria-labelledby="t2-ns">
   <table>
-    <caption id="t2-ns">Tablo 2.1 — Linux'taki 8 Namespace türü, bayrakları ve izolasyon etkileri</caption>
+    <caption id="t2-ns">Tablo 2.1 — Linux'taki 8 Namespace, çekirdek bayrakları ve Tesseract kafesindeki durumu</caption>
     <thead>
       <tr>
         <th scope="col">Namespace</th>
-        <th scope="col">clone() Bayrağı</th>
-        <th scope="col">Çekirdekte Ayırdığı Kaynak</th>
-        <th scope="col">Tesseract Kafesindeki Durumu</th>
+        <th scope="col">Bayrak</th>
+        <th scope="col">Çekirdekte Ayırdığı Tablo</th>
+        <th scope="col">İnce Mühendislik Ayrıntısı</th>
       </tr>
     </thead>
     <tbody>
-      <tr>
-        <th scope="row">Mount (<code>mnt</code>)</th>
-        <td data-label="Bayrak"><code>CLONE_NEWNS</code></td>
-        <td data-label="Ayırdığı Kaynak">Bağlama noktaları ve kök dosya sistemi (<code>/</code>).</td>
-        <td data-label="Kafesteki Durumu">Zorunlu; yalnızca pinli Wolfi kökü salt-okunur bağlı.</td>
-      </tr>
-      <tr>
-        <th scope="row">User (<code>user</code>)</th>
-        <td data-label="Bayrak"><code>CLONE_NEWUSER</code></td>
-        <td data-label="Ayırdığı Kaynak">UID/GID eşlemeleri ve capability kümesi.</td>
-        <td data-label="Kafesteki Durumu">Zorunlu (<code>--unshare-user</code>); rootless izolasyon temeli.</td>
-      </tr>
-      <tr>
-        <th scope="row">PID (<code>pid</code>)</th>
-        <td data-label="Bayrak"><code>CLONE_NEWPID</code></td>
-        <td data-label="Ayırdığı Kaynak">Süreç numaraları; ilk çocuk içeride <code>PID 1</code> olur.</td>
-        <td data-label="Kafesteki Durumu">Zorunlu; bwrap PID 1 olarak çocukları toplar (reaping).</td>
-      </tr>
-      <tr>
-        <th scope="row">Network (<code>net</code>)</th>
-        <td data-label="Bayrak"><code>CLONE_NEWNET</code></td>
-        <td data-label="Ayırdığı Kaynak">Ağ arayüzleri, IP/rota tabloları, portlar, netfilter.</td>
-        <td data-label="Kafesteki Durumu">Zorunlu; yalnızca <code>lo</code> var, dış rota yok.</td>
-      </tr>
-      <tr>
-        <th scope="row">IPC (<code>ipc</code>)</th>
-        <td data-label="Bayrak"><code>CLONE_NEWIPC</code></td>
-        <td data-label="Ayırdığı Kaynak">System V IPC ve POSIX mesaj kuyrukları.</td>
-        <td data-label="Kafesteki Durumu">Zorunlu; host paylaşımlı belleğine erişim kapalı.</td>
-      </tr>
-      <tr>
-        <th scope="row">UTS (<code>uts</code>)</th>
-        <td data-label="Bayrak"><code>CLONE_NEWUTS</code></td>
-        <td data-label="Ayırdığı Kaynak">Hostname ve NIS alan adı.</td>
-        <td data-label="Kafesteki Durumu">Zorunlu; host makine adı gizli.</td>
-      </tr>
-      <tr>
-        <th scope="row">Cgroup (<code>cgroup</code>)</th>
-        <td data-label="Bayrak"><code>CLONE_NEWCGROUP</code></td>
-        <td data-label="Ayırdığı Kaynak"><code>/proc/self/cgroup</code> hiyerarşi görünümü.</td>
-        <td data-label="Kafesteki Durumu">Try-kipinde; zaten <code>/proc</code> ve cgroupfs bağlı değil.</td>
-      </tr>
-      <tr>
-        <th scope="row">Time (<code>time</code>)</th>
-        <td data-label="Bayrak"><code>CLONE_NEWTIME</code></td>
-        <td data-label="Ayırdığı Kaynak">Monotonic ve boot saat ofsetleri.</td>
-        <td data-label="Kafesteki Durumu"><code>--unshare-all</code> bunu ayırmaz (ileride Faz P3 saat kaydırma testleri için ilginçtir).</td>
-      </tr>
+      <tr><th scope="row">Mount (<code>mnt</code>)</th><td data-label="Bayrak"><code>CLONE_NEWNS</code></td><td data-label="Tablo">Bağlama noktaları ve kök (<code>/</code>).</td><td data-label="Ayrıntı">İlk namespace olduğu için adı <code>NEWNS</code>'tir; <code>MS_PRIVATE</code> yapılmazsa host'a sızar!</td></tr>
+      <tr><th scope="row">User (<code>user</code>)</th><td data-label="Bayrak"><code>CLONE_NEWUSER</code></td><td data-label="Tablo">UID/GID eşlemeleri ve iç capability kümesi.</td><td data-label="Ayrıntı"><code>struct cred</code> içinde yaşar; hiyerarşik ağaç kurar (max 32 derinlik).</td></tr>
+      <tr><th scope="row">PID (<code>pid</code>)</th><td data-label="Bayrak"><code>CLONE_NEWPID</code></td><td data-label="Tablo">Süreç numaraları ağacı.</td><td data-label="Ayrıntı"><code>unshare(CLONE_NEWPID)</code> mevcut süreci değil, doğacak <em>ilk çocuğu</em> PID 1 yapar!</td></tr>
+      <tr><th scope="row">Network (<code>net</code>)</th><td data-label="Bayrak"><code>CLONE_NEWNET</code></td><td data-label="Tablo">Arayüzler, rotalar, portlar, netfilter, Unix abstract sockets!</td><td data-label="Ayrıntı"><strong>Dikkat:</strong> <code>@abstract</code> Unix soketleri dosya sistemine değil, network namespace'e bağlıdır!</td></tr>
+      <tr><th scope="row">IPC (<code>ipc</code>)</th><td data-label="Bayrak"><code>CLONE_NEWIPC</code></td><td data-label="Tablo">SysV SHM/Sem/Msg + POSIX <code>mqueue</code>.</td><td data-label="Ayrıntı">Host süreçlerinin paylaşımlı belleğine sızmayı keser.</td></tr>
+      <tr><th scope="row">UTS (<code>uts</code>)</th><td data-label="Bayrak"><code>CLONE_NEWUTS</code></td><td data-label="Tablo">Hostname ve NIS domain.</td><td data-label="Ayrıntı">Host kimliğini gizler.</td></tr>
+      <tr><th scope="row">Cgroup (<code>cgroup</code>)</th><td data-label="Bayrak"><code>CLONE_NEWCGROUP</code></td><td data-label="Tablo"><code>/proc/self/cgroup</code> hiyerarşi görünümü.</td><td data-label="Ayrıntı">Yalnız görünümü gizler; gerçek limiti cgroup v2 denetleyicisi uygular.</td></tr>
+      <tr><th scope="row">Time (<code>time</code>)</th><td data-label="Bayrak"><code>CLONE_NEWTIME</code></td><td data-label="Tablo"><code>CLOCK_MONOTONIC</code> &amp; <code>CLOCK_BOOTTIME</code> ofsetleri.</td><td data-label="Ayrıntı"><code>--unshare-all</code> bunu ayırmaz; uyuyan zararlı testleri (Faz P3) için kritik potansiyel taşır.</td></tr>
     </tbody>
   </table>
 </div>
 
-<h3><code>unshare(2)</code>, <code>clone(2)</code> ve <code>setns(2)</code> Farkı</h3>
-<ul>
-  <li><code>clone(2)</code>: Yeni bir çocuk süreç oluştururken onu doğrudan yeni namespace'ler içinde doğurur.</li>
-  <li><code>unshare(2)</code>: Çalışmakta olan mevcut süreci yeni namespace'e taşır. <strong>İnce ayrıntı:</strong> <code>unshare(CLONE_NEWPID)</code> mevcut sürecin kendi PID'ini değiştirmez; <em>bundan sonra yapacağı ilk <code>fork()</code> ile doğacak çocuğu</em> yeni PID namespace'inin <code>PID 1</code>'i yapar!</li>
-  <li><code>setns(2)</code>: Bir dosya tanımlayıcısı (ör. <code>/proc/&lt;pid&gt;/ns/net</code>) aracılığıyla mevcut bir namespace'e sonradan katılır. (Bu yüzden <code>seccomp</code> içinde <code>unshare</code> ve <code>setns</code> kesinlikle yasaktır!)</li>
-</ul>
-
-<h2 id="userns-setgroups">2. User Namespace, <code>uid_map</code> ve Ünlü <code>CVE-2014-8989</code> Dersi</h2>
+<h2 id="userns-setgroups">2. User Namespace, <code>uid_map</code> ve <code>CVE-2014-8989</code>'un Çekirdek İspatı</h2>
 <p>
-  Normalde yeni bir mount veya network namespace açmak <code>CAP_SYS_ADMIN</code> (yani pratikte root) gerektirir. <strong>User Namespace</strong> burada büyülü bir köprü kurar: sıradan bir kullanıcı (<code>UID 1000</code>) <code>CLONE_NEWUSER</code> ile yeni bir user namespace açtığında, o yeni kutunun içinde kendine ait tam bir capability seti kazanır ve diğer namespace'leri (<code>mnt</code>, <code>pid</code>, <code>net</code>) root olmadan kurabilir.
+  Normal bir kullanıcı (<code>UID 1000</code>) <code>CLONE_NEWUSER</code> ile yeni bir user namespace açtığında, o yeni kutunun içinde tüm 40 Linux capability'sine sahip sanal <code>root (UID 0)</code> olur — ancak <strong>host nesnelerine karşı yetkisi sıfır artmıştır!</strong> Çünkü çekirdek <code>capable()</code> yerine <code>ns_capable(target_ns, cap)</code> çağırır: dosya host'un başlangıç user namespace'ine (<code>init_user_ns</code>) aitse, senin iç namespace'teki <code>CAP_SYS_ADMIN</code> yetkin host dosyasına karşı tamamen geçersizdir.
 </p>
 <p>
-  Peki kutunun içindeki <code>UID 0</code> dışarıdaki host dosyalarını silebilir mi? <strong>Hayır!</strong> Çünkü <code>/proc/&lt;pid&gt;/uid_map</code> dosyasında şöyle bir eşleme yapılır: <code>0 1000 1</code> ("içerideki UID 0, dışarıdaki UID 1000'e karşılık gelir, uzunluk 1"). Çekirdek dışarıdaki bir dosyaya erişim denetlerken her zaman <em>host tarafındaki gerçek UID 1000</em> üzerinden izin bakar. Yani içeride kendini root sanan süreç, host'ta yalnızca sıradan kullanıcı 1000 kadar yetkiye sahiptir — <code>bubblewrap</code> kurulumu bittikten sonra da iç capability'lerin tamamını (<code>PR_CAPBSET_DROP</code>) düşürür.
+  <code>/proc/[pid]/uid_map</code> dosyasına tek seferlik (yazıldıktan sonra değiştirilemez!) <code>0 1000 1</code> yazıldığında, içerideki <code>UID 0</code> dışarıdaki <code>UID 1000</code>'e eşlenir (1'den fazla UID eşlemek için <code>/etc/subuid</code> okuyan setuid <code>newuidmap</code> yardımcısı gerekir).
 </p>
 
 <div class="attack-plate">
-  <div class="attack-plate-head">Saldırganın Gözünden · CVE-2014-8989 ("Grup Düşürmek Nasıl Yetki Yükseltir?")</div>
+  <div class="attack-plate-head">Saldırganın Gözünden · CVE-2014-8989 (Grup Düşürmek Nasıl Yetki Yükseltir?)</div>
   <p>
-    Güvenlik mühendisliğinde sezginin bizi nasıl yanıltabileceğinin en ünlü örneği <strong>CVE-2014-8989</strong>'dur. Çoğu geliştirici "bir gruptan çıkmak yetkiyi azaltır, zararlı olamaz" diye düşünür. Yanlış!
+    Güvenlik mühendisliğinde sezgiye değil, çekirdeğin gerçek izin değerlendirme sırasına bakılır. Linux <code>acl_permission_check()</code> fonksiyonu şu sırayla karar verir:
   </p>
   <ol>
-    <li>Bir sistem yöneticisinin <code>gizli.txt</code> dosyasını şöyle kısıtladığını düşün: sahibi <code>root</code>, grubu <code>stajyerler</code>, izinleri <code>0604</code> (sahip okur-yazar, <strong><code>stajyerler</code> grubuna <code>0</code> — hiçbir erişim yok!</strong>, diğer herkes okur). Bu tekniğe <em>negatif grup kısıtı</em> denir.</li>
-    <li><code>stajyerler</code> grubundaki bir kullanıcı normalde bu dosyayı okuyamaz çünkü çekirdek önce grup eşleşmesine bakar ve <code>0</code> görüp reddeder.</li>
-    <li>Linux 3.17 öncesinde bu kullanıcı yeni bir user namespace açıp içeride <code>setgroups(0, NULL)</code> çağırarak kendi ek grup üyeliklerini silebiliyordu! Artık <code>stajyerler</code> grubunda olmadığı için çekirdek "diğer kullanıcılar (other)" bitine (<code>4 = okuma</code>) geçiyor ve kullanıcı yasaklı dosyayı okuyabiliyordu!</li>
+    <li>Süreç dosyanın <strong>sahibi</strong> mi? → Sahip bitlerini uygula ve dur.</li>
+    <li>Süreç dosyanın <strong>grubunda</strong> (birincil GID veya ek gruplar / POSIX ACL) mı? → Grup bitlerini uygula ve dur.</li>
+    <li>Hiçbiri değilse → <strong>Other (diğerleri)</strong> bitlerini uygula!</li>
   </ol>
   <p>
-    <strong>Çekirdeğin kalıcı düzeltmesi:</strong> Bugün yetkisiz bir kullanıcı <code>/proc/[pid]/gid_map</code> yazmadan önce <code>/proc/[pid]/setgroups</code> dosyasına tek yönlü ve geri alınamaz biçimde <code>"deny"</code> yazmak zorundadır. Böylece o user namespace içinde <code>setgroups()</code> çağrısı sonsuza kadar kilitlenir.
+    Şimdi <code>gizli.txt</code> dosyasının <code>root:stajyerler</code> sahipliğinde ve <strong><code>0604</code></strong> (<code>rw----r--</code> — yani <code>stajyerler</code> grubuna <code>0</code>, diğer herkese okuma <code>4</code>!) izinli olduğunu düşün. Linux 3.17.4 öncesi, <code>stajyerler</code> grubundaki bir kullanıcı yeni bir user namespace açıp içeride <code>setgroups(0, NULL)</code> çağırarak kendi ek gruplarını boşaltabiliyordu! Çekirdek artık 2. adımı atlayıp 3. adıma (<code>other = 4</code>) geçiyor ve yasaklı dosyayı okuyordu!
+  </p>
+  <p>
+    <strong>Kalıcı çekirdek kilidi:</strong> Bugün yetkisiz bir kullanıcı <code>/proc/[pid]/gid_map</code> yazmadan önce <code>/proc/[pid]/setgroups</code> içine geri alınamaz biçimde <code>"deny"</code> yazmak zorundadır — aksi hâlde çekirdek <code>gid_map</code> yazımını <code>EPERM</code> ile reddeder.
   </p>
 </div>
 
 <p>
-  <strong>Modern dağıtımlarda AppArmor kısıtı:</strong> User namespace açabilmek aynı zamanda çekirdeğin normalde yalnızca root'un erişebildiği karmaşık alt sistemlerine (<code>netfilter/nftables</code>, <code>overlayfs</code>) erişim yolu açtığı için pek çok yerel çekirdek yetki yükseltme (LPE) istismarında basamak olarak kullanıldı. Bu nedenle Ubuntu 24.04 gibi modern dağıtımlar <code>kernel.apparmor_restrict_unprivileged_userns=1</code> ile yetkisiz userns'i yalnızca AppArmor profili olan araçlara (<code>bwrap</code> gibi) açar. Bu yüzden ortam doğrulamamızda (<code>G010</code>) bu sysctl değerini mutlaka ölçeriz.
+  <strong>Neden Ubuntu 24.04 AppArmor ile userns'i kısıtlıyor?</strong> User namespace host dosyalarını açmaz ama çekirdeğin normalde yalnızca root'un ulaşabildiği <code>netfilter/nftables</code> ve <code>overlayfs</code> kod yollarını yetkisiz kullanıcılara erişilebilir kılar; 2022–2025 arası pek çok Linux yerel yetki yükseltme (LPE) istismarı bu yolu kullandı. Bu yüzden Ubuntu 24.04 <code>kernel.apparmor_restrict_unprivileged_userns=1</code> ile userns'i yalnızca AppArmor profili onaylı araçlara (<code>bwrap</code>) açar — ortam kanıtımızda (<code>G010</code>) bunu mutlaka ölçeriz.
 </p>
 
-<h2 id="mount-pivot">3. Mount Propagation (<code>MS_PRIVATE</code>) ve <code>pivot_root</code>'un 4 Adımlı Dansı</h2>
+<h2 id="mount-pivot">3. 4 Mount Propagation Modu, Gerçek <code>chroot</code> Kaçışı ve <code>pivot_root</code></h2>
 <p>
-  Yeni bir mount namespace açtığında gizli bir tehlike seni bekler: Linux'ta varsayılan olarak pek çok dağıtım kök dosya sistemini <strong><code>MS_SHARED</code> (paylaşımlı yayılım)</strong> olarak bağlar. Eğer yeni mount namespace içinde önce bağ yayılımını <code>mount(NULL, "/", NULL, MS_REC | MS_PRIVATE, NULL)</code> ile <strong><code>MS_PRIVATE</code></strong> yapmazsan, kafes içinde yaptığın bir <code>mount</code> veya <code>umount</code> işlemi ana host'un mount tablosuna sızabilir!
+  <code>systemd</code> kullanan hemen her modern Linux dağıtımı <code>/</code> kökünü <strong><code>MS_SHARED</code></strong> olarak bağlar. Yeni mount namespace açtığında bağlama yayılım (<em>mount propagation</em>) kurallarını bilmezsen, kafes içinde yaptığın bir bağlama veya sökme olayı host'a sıçrayabilir!
 </p>
 
-<h3><code>chroot</code> Neden Bir Güvenlik Sınırı Değildir?</h3>
-<p>
-  Klasik <code>chroot("/kafes")</code> yalnızca sürecin <code>fs-&gt;root</code> işaretçisini değiştirir; mevcut çalışma dizinini (<code>cwd</code>) ve açık dizin dosya tanımlayıcılarını (<code>dir_fd</code>) değiştirmez. Yetkili bir süreç klasik 3 adımlı kaçışı yapabilir: (1) <code>chroot</code> öncesi bir dizin FD'si tut (veya içeride yeni bir alt dizine ikinci bir <code>chroot("alt")</code> yap ki <code>cwd</code> yeni kökün <em>dışında</em> kalsın), (2) <code>chdir("..")</code> döngüsüyle gerçek host köküne kadar tırman, (3) <code>chroot(".")</code> diyerek host kökünü geri al!
-</p>
+<div class="table-wrapper" tabindex="0" role="region" aria-labelledby="t2-prop">
+  <table>
+    <caption id="t2-prop">Tablo 2.2 — Linux'taki 4 Mount Propagation Modu ve Güvenlik Anlamı</caption>
+    <thead>
+      <tr>
+        <th scope="col">Mod</th>
+        <th scope="col">Host → Kafes Yayılımı</th>
+        <th scope="col">Kafes → Host Yayılımı</th>
+        <th scope="col">Kullanım Amacı</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr><th scope="row"><code>MS_SHARED</code></th><td data-label="Host→Kafes">Evet</td><td data-label="Kafes→Host"><strong>Evet (TEHLİKELİ!)</strong></td><td data-label="Amaç">Eşler grubu (peer group): her iki yönde mount/umount paylaşılır.</td></tr>
+      <tr><th scope="row"><code>MS_PRIVATE</code></th><td data-label="Host→Kafes">Hayır</td><td data-label="Kafes→Host"><strong>Hayır (KAFES KURALI)</strong></td><td data-label="Amaç">Tam yalıtım: <code>mount(NULL, "/", NULL, MS_REC | MS_PRIVATE, NULL)</code>.</td></tr>
+      <tr><th scope="row"><code>MS_SLAVE</code></th><td data-label="Host→Kafes">Evet (tek yönlü)</td><td data-label="Kafes→Host">Hayır</td><td data-label="Amaç">Host'un yeni taktığı diskleri görmesi gereken ama host'u etkileyemeyen konteynerler.</td></tr>
+      <tr><th scope="row"><code>MS_UNBINDABLE</code></th><td data-label="Host→Kafes">Hayır</td><td data-label="Kafes→Host">Hayır (+ bind-mount yasak)</td><td data-label="Amaç">Özyinelemeli bind-mount patlamasını (mount explosion) önlemek.</td></tr>
+    </tbody>
+  </table>
+</div>
 
-<h3><code>pivot_root(2)</code> Bunu Nasıl Kökten Çözer?</h3>
+<h3><code>chroot(2)</code> Neden Bir Güvenlik Sınırı Değildir? (Gerçek Kaçış Kodu)</h3>
 <figure class="specimen-plate">
-  <figcaption id="spec-pivot" class="specimen-caption">
-    <span>ÇEKİRDEK AKIŞI // BUBBLEWRAP'İN pivot_root(2) 4 ADIMLI DANSI</span>
-    <span class="specimen-tag">ESKİ KÖK TAMAMEN KOPARILIR</span>
+  <figcaption id="spec-chroot-escape" class="specimen-caption">
+    <span>SALDIRI İSPATI // KLASİK 7 SATIRLIK chroot(2) KAÇIŞI (C)</span>
+    <span class="specimen-tag-alert">CHROOT ESKİ KÖKÜ KOPARMAZ — YALNIZCA İŞARETÇİ DEĞİŞTİRİR</span>
   </figcaption>
-  <pre role="region" aria-labelledby="spec-pivot" tabindex="0"><code>1. Yeni mount namespace içinde tüm ağacı MS_REC | MS_PRIVATE yap (host'a yayılımı kes).
-2. Yeni kök için geçici bir tmpfs oluştur, içine yalnızca izinli --ro-bind (Wolfi) ve /tmp bağla.
-3. pivot_root(new_root, put_old):
-   • Çekirdek sürecin kökünü new_root'a taşır.
-   • Eski host kökünü geçici olarak new_root/put_old altına yerleştirir.
-4. chdir("/") ardından umount2("/put_old", MNT_DETACH):
-   • Eski host kökü mount tablosundan TAMAMEN sökülür.
-   • Artık ".." ile ne kadar yukarı çıkarsan çık host dosya sistemine giden hiçbir yol kalmaz!</code></pre>
+  <pre role="region" aria-labelledby="spec-chroot-escape" tabindex="0"><code>/* chroot içinde CAP_SYS_CHROOT sahibi bir süreç (veya eski açık dir_fd tutan süreç): */
+mkdir("sub", 0755);
+int out_fd = open(".", O_RDONLY);   // 1) Şu anki dizinin FD'sini (yeni kökün DIŞINDA kalacak!) sakla
+chroot("sub");                      // 2) Kökü "sub" içine taşı; ama cwd hâlâ dışarıdaki "."!
+fchdir(out_fd);                     // 3) Çalışma dizinini yeni kökün dışına al
+for (int i = 0; i &lt; 100; i++)       // 4) Yeni kökün dışındayken ".." sınırı işlemez —
+    chdir("..");                    //    gerçek host köküne kadar tırman!
+chroot(".");                        // 5) Gerçek host kökünü yeniden "/" yap -&gt; KAÇIŞ TAMAM!</code></pre>
 </figure>
 
-<h2 id="bwrap-saldiri-yuzeyi">4. Bubblewrap, <code>TIOCSTI</code> ve Kurulum Saldırı Yüzeyi</h2>
+<h3><code>pivot_root(2)</code> Bunu Nasıl Kökten İmkânsız Kılar?</h3>
 <p>
-  Kafesi kurarken iki sinsi tehlikeyi özellikle bilmelisin:
+  <code>bubblewrap</code> yeni mount namespace içinde <code>MS_PRIVATE</code> yaptıktan sonra geçici bir <code>tmpfs</code> kök oluşturur, içine yalnızca kilitli Wolfi kökünü salt-okunur bağlar ve <code>pivot_root(new_root, put_old)</code> çağırır. Bu çağrı eski host kökünü <code>put_old</code> altına taşır; hemen ardından <code>chdir("/")</code> ve <strong><code>umount2("/put_old", MNT_DETACH)</code></strong> ile eski host kökünü mount tablosundan <strong>tamamen söker</strong>. Artık içeride ne kadar <code>..</code> yaparsan yap host dosya ağacına giden tek bir çekirdek düğümü bile kalmamıştır!
 </p>
+
+<h2 id="kurulum-ve-yasam-dongusu">4. Kurulum Saldırı Yüzeyi: <code>TIOCSTI</code>, <code>PR_SET_PDEATHSIG</code> ve <code>CVE-2026-87766</code></h2>
 <ul>
-  <li><strong>Terminal Enjeksiyonu (<code>TIOCSTI</code>) ve <code>--new-session</code>:</strong> Eğer kafes içindeki süreç, onu başlatan kullanıcının kontrol terminalini (TTY) paylaşmaya devam ederse, <code>ioctl(0, TIOCSTI, &amp;ch)</code> çağrısıyla kullanıcının kabuk (bash) girdi kuyruğuna karakter enjekte edebilir! Kafes kapandığı anda kullanıcının host terminalinde <code>rm -rf ~</code> veya zararlı bir komut kendiliğinden çalışır. <code>bwrap --new-session</code> yeni bir oturum (<code>setsid()</code>) açıp eski kontrol terminalinden koparak bunu engeller. (Ayrıca yeni Linux çekirdekleri <code>dev.tty.legacy_tiocsti=0</code> ile bu eski ioctl'yi varsayılan kapatmaya başladı.)</li>
-  <li><strong>Kurulum Sırasındaki Sembolik Bağlantı Yarışları (<code>G011 / CVE-2026-87766</code>):</strong> Kafes henüz kurulurken saldırganın kontrol ettiği bir dosya ağacı üzerinde <code>bwrap</code>'in veya sonuç toplayıcının yol çözümlemesi yapması tehlikelidir. Saldırgan bir dosya yerine <code>/etc/shadow</code>'a işaret eden bir sembolik bağlantı (symlink) koyabilir.</li>
+  <li><strong><code>TIOCSTI</code> Terminal Enjeksiyonu (<code>--new-session</code>):</strong> Kafes süreci başlatanın kontrol terminalini (TTY) paylaşıyorsa <code>ioctl(0, TIOCSTI, &amp;ch)</code> ile host kabuk girdi kuyruğuna doğrudan komut enjekte edebilir. <code>--new-session</code> (<code>setsid()</code>) bunu keser.</li>
+  <li><strong><code>PR_SET_PDEATHSIG</code> (<code>--die-with-parent</code>) İnce Tuzağı:</strong> Çoğu geliştirici <code>PR_SET_PDEATHSIG</code>'in "ebeveyn <em>süreç</em> ölünce" tetiklendiğini sanır. <strong>Yanlış!</strong> Linux'ta bu sinyal, <code>fork()</code> çağrısını yapan <strong>ebeveyn <em>thread</em> (iş parçacığı)</strong> sonlandığında tetiklenir! Eğer çok iş parçacıklı bir Python/Go supervisor'ında kafesi geçici bir worker thread başlatır ve o thread işini bitirip kapanırsa, ana supervisor yaşadığı hâlde kafes anında <code>SIGKILL</code> yer! Bu yüzden kafes başlatma yalnızca ömrü iş boyunca süren kararlı kontrol akışından yapılır.</li>
+  <li><strong>Symlink Kurulum Yarışı (<code>G011 / CVE-2026-87766</code>) &amp; Güvenli Yol Yürüyüşü:</strong> Saldırganın kontrol ettiği bir klasörde yol çözümlemesi yapmak (<code>/paket/alt/dosya</code>) sembolik bağlantı tuzaklarına açıktır. Modern Linux'ta bunun iki altın standardı vardır: (1) <code>openat2(dir_fd, path, {resolve: RESOLVE_BENEATH | RESOLVE_NO_SYMLINKS})</code> veya (2) her yol bileşenini tek tek <code>openat(cur_fd, part, O_NOFOLLOW | O_DIRECTORY)</code> ile yürüyüp sonunda yalnız <code>S_ISREG</code> (sıradan dosya) kabul etmek — <code>src/result_scanner.py</code> (Faz E2) kafes öldükten sonra tam olarak bu ikinci yöntemi uygular.</li>
 </ul>
 
 <div class="code-bridge">
-  <div class="code-bridge-head">Tesseract Mimarisiyle Köprü</div>
+  <div class="code-bridge-head">Tesseract Mimarisiyle Köprü (G011, G042, E2, K030)</div>
   <div class="file-chips">
     <span class="file-chip">src/supervisor.py</span>
     <span class="file-chip">src/isolated_worker.py</span>
@@ -254,62 +228,54 @@
     <span class="file-chip">lab/05-bwrap-kaynak-okumasi.md</span>
   </div>
   <p>
-    Ubuntu Noble'daki eski sistem <code>bwrap 0.9.0-1ubuntu0.3</code> paketi <code>CVE-2026-87766</code> düzeltmesini geri aldığı için, projemizde deterministik kaynak derlemesiyle proje içi <code>bwrap 0.13.1</code> SHA-256 doğrulamalı olarak kullanılır ve host <code>/usr</code> yerine kilitli <strong>Wolfi</strong> kök dosya sistemi bağlanır.
-  </p>
-  <p>
-    Üstelik <code>E2</code> tasarımında şu sert kural zorunlu tutuldu: Host tarafı sonuç toplama işlemi <strong>yalnızca kafes tamamen öldükten sonra</strong> (yarış penceresi sıfırken) başlar ve her dizin adımı <code>openat(dir_fd, name, O_NOFOLLOW | O_DIRECTORY)</code> ile yürünür; yalnızca sıradan dosyalar (<code>S_ISREG</code>) boyut/derinlik sınırıyla okunur; symlink, FIFO, soket veya aygıt dosyaları anında reddedilir.
+    Ubuntu Noble'ın eski <code>bwrap 0.9.0-1ubuntu0.3</code> paketi <code>CVE-2026-87766</code> düzeltmesini uyumluluk nedeniyle geri aldığı için Tesseract, iki kez aynı SHA-256'yı üreten proje içi <strong><code>bwrap 0.13.1</code></strong> kaynak derlemesini ve çevrimdışı doğrulanmış <strong>Wolfi</strong> kökünü kullanır (host <code>/usr</code> fallback'i sıfırdır). F6 kaçış taramasında yakalanan <code>/dev</code> yazılabilirliği de <code>--remount-ro /dev</code> ile kapatılmıştır (<code>K030</code>).
   </p>
 </div>
 
-<h2 id="calisma-sorulari-02">5. Akademik Çalışma Soruları</h2>
+<h2 id="calisma-sorulari-02">5. Kıdemli Mühendis Mimari Denetim Vakaları (Çözümlü)</h2>
 <div class="accordion-group">
   <details>
-    <summary>Soru 2.1 — <code>unshare(CLONE_NEWNS)</code> yaptıktan sonra <code>MS_PRIVATE</code> yapmayı unutursan ne felaket olabilir?</summary>
+    <summary>Vaka 2.1 — Kafesi kurarken <code>--unshare-pid --unshare-mnt --unshare-ipc --unshare-uts</code> verdin ama <code>--unshare-net</code> vermedin; "zaten firewall dışarı giden tüm TCP/UDP paketlerini engelliyor" diyorsun. Host'a yönelik hangi beklenmedik yerel saldırı yüzeyi açık kaldı?</summary>
     <div class="details-body">
       <p>
-        <strong>Çözüm:</strong> Ana sistemdeki bağlamalar varsayılan olarak <code>MS_SHARED</code> ise, yeni mount namespace içinde yaptığın <code>umount</code> veya <code>mount</code> olayları ana host'un mount tablosuna da yayılır. Sonuçta kafesi hazırlarken host'un sistem dizinlerini yanlışlıkla sökebilir veya kafes içine bağlanan geçici dizinleri host'a sızdırabilirsin.
+        <strong>Çözüm:</strong> <strong>Abstract Unix Domain Sockets (<code>@name</code>)!</strong> Dosya sistemindeki Unix soketleri mount namespace ile gizlenir, ancak ilk baytı <code>\0</code> olan <em>abstract</em> Unix soketleri (örneğin bazı D-Bus, X11 veya yerel servis soketleri) dosya sisteminde değil <strong>Network Namespace</strong> içinde yaşar! <code>--unshare-net</code> vermezsen kafes içindeki süreç, <code>/</code> tamamen boş olsa bile host'taki abstract Unix soketlerine ve <code>127.0.0.1</code> üzerinde dinleyen yerel servislere bağlanabilir.
       </p>
     </div>
   </details>
   <details>
-    <summary>Soru 2.2 — Neden sonuç toplama (<code>result_scanner</code>) kafes hâlâ çalışırken değil, kafes öldükten sonra ve <code>O_NOFOLLOW</code> ile yapılır?</summary>
+    <summary>Vaka 2.2 — Bir mühendis <code>unshare(CLONE_NEWUSER | CLONE_NEWPID)</code> çağırdıktan hemen sonra <code>getpid()</code> basıyor ve <code>1</code> yerine <code>18422</code> görüp şaşırıyor. Neden?</summary>
     <div class="details-body">
       <p>
-        <strong>Çözüm:</strong> Kafes hâlâ çalışırken okuma yaparsan <em>TOCTOU yarışı</em> doğar: sen <code>lstat()</code> ile "bu sıradan bir dosya" dediğin milisaniye ile <code>open()</code> yaptığın milisaniye arasında kafesteki program dosyayı silip yerine bir sembolik bağlantı veya FIFO (seni sonsuza kadar kilitleyecek adlandırılmış boru) koyabilir. Kafes öldürülüp cgroup boşaldıktan sonra içeride yarışı değiştirecek hiçbir süreç kalmaz; <code>dir_fd + O_NOFOLLOW</code> da statik symlink tuzaklarını engeller.
+        <strong>Çözüm:</strong> <code>unshare(CLONE_NEWPID)</code> mevcut çalışan sürecin kendi PID'ini değiştirmez (çünkü POSIX programları ve <code>glibc</code> bir sürecin kendi PID'inin yaşamı boyunca sabit kalacağını varsayar!). Bunun yerine sürecin <code>nsproxy-&gt;pid_ns_for_children</code> alanını günceller: bundan sonra yapılan ilk <code>fork()</code> ile doğacak <strong>çocuk süreç</strong> yeni PID namespace'inin <code>PID 1</code>'i olur.
       </p>
     </div>
   </details>
   <details>
-    <summary>Soru 2.3 — User namespace içindeki <code>PID 1</code> sürecine host'tan normal sinyaller (ör. <code>SIGTERM</code>) neden bazen ulaşmaz, ama <code>SIGKILL</code> ulaşır?</summary>
+    <summary>Vaka 2.3 — Çok iş parçacıklı bir supervisor'da kafesi kısa ömürlü bir <code>ThreadPoolExecutor</code> iş parçacığı başlattı ve kafes <code>bwrap --die-with-parent</code> ile çalışıyor. Kafes daha işini bitirmeden 100 ms sonra rastgele ölmeye başladı. Kök neden nedir?</summary>
     <div class="details-body">
       <p>
-        <strong>Çözüm:</strong> Linux'ta herhangi bir PID namespace'inin <code>PID 1</code> (init) süreci, kendisi özel bir sinyal işleyici (signal handler) kaydetmediği sürece gelen <code>SIGTERM</code> / <code>SIGINT</code> gibi sinyallere karşı çekirdek tarafından korunur! Ancak üst (host) PID namespace'inden gönderilen <code>SIGKILL</code> ve <code>SIGSTOP</code> istisnadır ve her zaman etkilidir. <code>bwrap</code>'in kendi <code>PID 1</code> tutması ve <code>--die-with-parent</code> kullanması bu yüzden yaşam döngüsü kontrolünde hayati önem taşır.
+        <strong>Çözüm:</strong> <code>--die-with-parent</code> çekirdekte <code>prctl(PR_SET_PDEATHSIG, SIGKILL)</code> kurar. Linux'ta <code>PDEATHSIG</code> ebeveyn <em>süreç</em> değil, <code>fork()</code>'u yapan <strong>ebeveyn iş parçacığı (thread)</strong> sonlandığında ateşlenir! Havuzdaki o thread görevini bitirip veya yenilenip çıktığında çekirdek kafese anında <code>SIGKILL</code> yollar.
       </p>
     </div>
   </details>
   <details>
-    <summary>Ekstra Destek — Video, Man Page ve Etkileşimli Lablar</summary>
+    <summary>Ekstra Destek — Video, Man Pages ve Etkileşimli Lablar</summary>
     <div class="details-body">
       <ul class="support-list">
         <li>
           <span class="support-kind">Video · YouTube</span>
           <a href="https://www.youtube.com/results?search_query=Michael+Kerrisk+Understanding+Linux+user+namespaces" target="_blank" rel="noopener noreferrer">Michael Kerrisk — Understanding Linux User Namespaces</a>
-          <span class="support-meta">uid_map, gid_map, CVE-2014-8989 setgroups ve rootless container mekaniğinin birincil anlatımı.</span>
-        </li>
-        <li>
-          <span class="support-kind">Video · YouTube</span>
-          <a href="https://www.youtube.com/results?search_query=Liz+Rice+Containers+from+Scratch" target="_blank" rel="noopener noreferrer">Liz Rice — Containers from Scratch</a>
-          <span class="support-meta">Canlı kodlama ile namespace ve rootfs izolasyonunu sıfırdan görmek için.</span>
+          <span class="support-meta">uid_map, CVE-2014-8989 setgroups ve owning user_ns kurallarının birincil anlatımı.</span>
         </li>
         <li>
           <span class="support-kind">Man Page</span>
-          <a href="https://man7.org/linux/man-pages/man7/user_namespaces.7.html" target="_blank" rel="noopener noreferrer">user_namespaces(7) &amp; pivot_root(2) — Linux Manual Pages</a>
-          <span class="support-meta">Çekirdek kurallarının eksiksiz referansı.</span>
+          <a href="https://man7.org/linux/man-pages/man7/mount_namespaces.7.html" target="_blank" rel="noopener noreferrer">mount_namespaces(7) &amp; pivot_root(2)</a>
+          <span class="support-meta">Mount propagation (MS_SHARED/PRIVATE/SLAVE) ve pivot_root dansının eksiksiz referansı.</span>
         </li>
         <li>
           <span class="support-kind">Etkileşimli Lab</span>
           <a href="https://labs.iximiuz.com/" target="_blank" rel="noopener noreferrer">iximiuz Labs — Linux Containers from Scratch</a>
-          <span class="support-meta">Tarayıcı içinde gerçek Linux VM'de <code>unshare</code> ve <code>pivot_root</code> pratiği.</span>
+          <span class="support-meta">Gerçek Linux VM'de <code>unshare</code>, mount propagation ve <code>pivot_root</code> pratiği.</span>
         </li>
       </ul>
     </div>

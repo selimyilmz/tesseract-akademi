@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#F3EFE6">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Tesseract">
-  <title>Donanım Sınırı: KVM, EPT, Firecracker, gVisor ve Kata Containers · Tesseract Akademi</title>
+  <title>Donanım Sınırı: KVM, Intel VT-x/EPT, virtio-vsock, Firecracker, gVisor ve Gizli Hesaplama · Tesseract Akademi</title>
   <link rel="icon" type="image/svg+xml" href="icon.svg">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="stylesheet" href="styles.css">
@@ -20,7 +20,7 @@
 
   <header class="masthead">
     <div class="masthead-brand">
-      <span class="masthead-code">MONOGRAPH // DERS 09 // DONANIM SINIRI VE İZOLASYON SPEKTRUMU (G041)</span>
+      <span class="masthead-code">MONOGRAPH // DERS 09 // DONANIM SINIRI VE MİKRO-VM MİMARİSİ</span>
       <a class="masthead-title" href="index.html">Tesseract Akademi</a>
     </div>
     <div class="masthead-actions">
@@ -80,224 +80,197 @@
       <article class="chapter-plate" aria-labelledby="main-heading">
         <header>
           <div class="plate-index">
-            <span>DERS 09 // DONANIM SINIRI VE İZOLASYON SPEKTRUMU (G041) · ~32 DK OKUMA</span>
+            <span>DERS 09 // DONANIM SINIRI VE MİKRO-VM MİMARİSİ · ~45 DK DERİN OKUMA</span>
             <button type="button" class="ctrl-btn" data-mark-done="ders-09" aria-pressed="false">Dersi okundu işaretle</button>
           </div>
-          <h1 id="main-heading" tabindex="-1">Donanım Sınırı: KVM, EPT, Firecracker, gVisor ve Kata Containers</h1>
-          <p class="chapter-question">Çekirdek paylaşımı sınırı nerede biter; işlemcinin VT-x/EPT donanım duvarı, /dev/kvm ioctl akışı, Firecracker MicroVM ve gVisor Sentry arasındaki gerçek ödünleşimler nelerdir?</p>
+          <h1 id="main-heading" tabindex="-1">Donanım Sınırı: KVM, Intel VT-x/EPT, virtio-vsock, Firecracker, gVisor ve Gizli Hesaplama</h1>
+          <p class="chapter-question">Paylaşımlı Linux çekirdeği TCB sınırı, VT-x VMCS/VM Exit, 24 erişimli 2D EPT sayfa yürüyüşü ve VPID, /dev/kvm ioctl döngüsü, virtio Split Virtqueue, Firecracker + Jailer + userfaultfd anlık görüntüleri, gVisor Sentry ve Intel TDX / AMD SEV-SNP.</p>
         </header>
         
         <div class="objectives-plate">
   <div class="callout-label">Bu Dersi Bitirdiğinde Kazanacağın Yetkinlikler</div>
   <ul>
-    <li>Container / <code>bwrap</code> izolasyonunun paylaşımlı çekirdek sınırını ve WSL2'nin neden güvenlik sınırı sayılmadığını (<code>K008</code>, <code>G041</code>) savunabilmek.</li>
-    <li>CPU donanım sanallaştırmasının (<code>VMX root / non-root</code>, <code>VM Exit</code>, <code>EPT</code> iki katmanlı bellek çevrimi) ve <code>/dev/kvm</code> <code>ioctl</code> yaşam döngüsünün temel işleyişini anlatabilmek.</li>
-    <li><strong>Firecracker MicroVM</strong>'in minimal <code>virtio</code> aygıt modelini, <strong>The Jailer</strong> derinlemesine savunmasını ve <strong>Snapshot &amp; Restore</strong> mekanizmasını açıklayabilmek.</li>
-    <li>Modern izolasyon spektrumunu (<strong>bwrap · gVisor Sentry/Gofer · Kata Containers · Firecracker · WASM · Confidential Computing</strong>) hız, uyumluluk ve güvenlik ekseninde karşılaştırabilmek.</li>
+    <li>Bubblewrap/konteynerlerin paylaştığı ~35M+ satırlık Linux çekirdeği saldırı yüzeyini ve <strong>Intel VT-x (VMX Root vs Non-Root, <code>VMCS</code>, <code>VM Exit</code>)</strong> donanım sınırını açıklayabilmek.</li>
+    <li><strong>EPT (Extended Page Tables)</strong> iki boyutlu sayfa tablosu yürüyüşünü (en kötü durumda 24 bellek erişimi) ve <strong>VPID</strong> ile TLB etiketlemesini hesaplayabilmek.</li>
+    <li><code>/dev/kvm</code> <code>ioctl</code> VMM döngüsünü, <strong><code>virtio</code> Split Virtqueue</strong> (Descriptor / Available / Used) yapısını ve <strong><code>virtio-vsock</code></strong> (CID yönlendirme) ile TCP/IP'siz güvenli konuk↔host iletişimini çizebilmek.</li>
+    <li><strong>Firecracker (NSDI 2020)</strong>, <strong>gVisor (<code>Sentry + Netstack + Gofer/LISAFS</code>)</strong>, <strong>Kata Containers</strong>, <strong>WASM/WASI</strong> ve <strong>Gizli Hesaplama (Intel TDX / AMD SEV-SNP + Uzaktan Doğrulama)</strong> spektrumunu karşılaştırabilmek.</li>
   </ul>
 </div>
         <nav class="chapter-toc" aria-label="Bu dersteki başlıklar">
   <p class="chapter-toc-title">Bu Dersteki Bölümler</p>
   <ol>
-    <li><a href="#neden-donanim-siniri">1. Çekirdek Paylaşımı Sınırı ve G041 Kapısının Nedeni</a></li>
-    <li><a href="#kvm-ept-ioctl">2. İşlemci Düzeyinde Sanallaştırma: VT-x, EPT ve /dev/kvm</a></li>
-    <li><a href="#firecracker-mimarisi">3. Firecracker MicroVM: Minimalizm, virtio , Jailer ve Snapshot</a></li>
-    <li><a href="#izolasyon-spektrumu">4. Ufuk Açan Büyük Karşılaştırma: bwrap vs. gVisor vs. Kata vs. Firecracker vs. WASM</a></li>
-    <li><a href="#calisma-sorulari-09">5. Akademik Çalışma Soruları</a></li>
+    <li><a href="#kvm-ept-ioctl">1. Paylaşımlı Çekirdek Sınırı, Intel VT-x ve 2D EPT Sayfa Yürüyüşü</a></li>
+    <li><a href="#virtio-ve-firecracker">2. virtio Split Virtqueue, virtio-vsock ve Firecracker (NSDI 2020)</a></li>
+    <li><a href="#izolasyon-spektrumu">3. Tam İzolasyon Spektrumu: bwrap vs gVisor vs Kata vs Firecracker vs WASM/WASI</a></li>
+    <li><a href="#gizli-hesaplama">4. Son Sınır: Gizli Hesaplama (Intel TDX & AMD SEV-SNP) ve Uzaktan Doğrulama</a></li>
+    <li><a href="#calisma-sorulari-09">5. Kıdemli Mimari Tasarım Eleştirileri (Çalışılmış Çözümler)</a></li>
   </ol>
 </nav>
         
-<h2 id="neden-donanim-siniri">1. Çekirdek Paylaşımı Sınırı ve <code>G041</code> Kapısının Nedeni</h2>
+<h2 id="kvm-ept-ioctl">1. Paylaşımlı Çekirdek Sınırı, Intel VT-x ve 2D EPT Sayfa Yürüyüşü</h2>
 <p>
-  Ders 02–05 boyunca kurduğumuz <code>bwrap + cgroup v2 + seccomp + DynamicUser + fanotify</code> mimarisi son derece sıkı bir yazılımsal kafestir. Ancak internetten indirilmiş, kaynağını bilmediğimiz, düşmanca yazılmış bir üçüncü taraf MCP sunucusu veya Hugging Face modeli söz konusu olduğunda tek bir gerçek kalır: <strong>Kafesteki süreç hâlâ host makinenin aynı Linux çekirdeğini paylaşmaktadır.</strong>
+  Ders 02–05'te kurduğumuz tüm mekanizmalar — Namespaces, cgroup v2, Seccomp-BPF, Landlock — son derece güçlüdür, ancak tek bir ortak varsayıma dayanır: <strong>Kafesteki ajan ile ana makinedeki supervisor aynı Linux çekirdeğini (~35 milyon satır C kodu) paylaşır!</strong> Eğer saldırgan bir ajan allowed listedeki bir sistem çağrısında (ör. <code>pipe</code>, <code>futex</code>, <code>mmap</code>, <code>netfilter</code>) tek bir 0-gün çekirdek bellek bozulması (<em>DirtyPipe CVE-2022-0847</em> veya <em>DirtyCow</em>) bulursa, Ring 0'a çıkıp tüm namespace ve seccomp sınırlarını tek hamlede yıkar.
 </p>
 <p>
-  İzin vermek zorunda olduğumuz temel sistem çağrılarında (bellek haritalama, dosya sistemi, <code>futex</code>, <code>pipe</code>) bulunabilecek bir çekirdek bellek bozulması (<em>use-after-free</em> veya yarış durumu), saldırganın host çekirdeğinde kod çalıştırıp tüm kafes duvarlarını aşmasına yol açabilir. İşte <code>G041</code> kuralımız bu yüzden dokunulmazdır: <em>Bilinmeyen üçüncü taraf kod, yalnızca kişisel verisiz ve donanımsal olarak ayrılmış bir VM/worker kapısından sonra çalıştırılır.</em>
-</p>
-
-<h2 id="kvm-ept-ioctl">2. İşlemci Düzeyinde Sanallaştırma: VT-x, EPT ve <code>/dev/kvm</code></h2>
-<p>
-  Donanım destekli sanallaştırma (Intel <strong>VT-x</strong> / AMD <strong>AMD-V</strong>), işlemcinin kendisini iki ayrı çalışma kipine ayırır:
+  Çok kiracılı (<em>multi-tenant</em>) bulut ortamlarında veya <em>Sınıf 4 Çekirdek İstismarcısı</em> (Ders 00!) karşısında bu sınırı donanıma indirmek için CPU'nun sanallaştırma uzantıları kullanılır: <strong>Intel VT-x</strong> (AMD tarafında <strong>AMD-V</strong>).
 </p>
 <ul>
-  <li><strong>VMX Root Mode (Host / Hypervisor):</strong> Fiziksel donanıma tam erişimli ana işletim sistemi çekirdeği (KVM burada çalışır).</li>
-  <li><strong>VMX Non-Root Mode (Guest / Konuk VM):</strong> Konuk Linux çekirdeği kendi içinde "Ring 0 (root)" olduğunu sanır; ama aslında donanımın çizdiği kısıtlı misafir kafesindedir.</li>
-  <li><strong>VM Exit (Tuzak Çıkışı):</strong> Konuk çekirdek hassas bir donanım işlemi (örneğin bir sanal diske I/O yazma veya kontrol yazmacına dokunma) yaptığında, CPU otomatik olarak konuğu duraklatıp kontrolü host KVM'ye (ve oradan kullanıcı alanındaki VMM sürecine) devreder. Sanallaştırmadaki performans maliyetinin ana kaynağı bu <code>VM Exit</code> geçişleridir.</li>
-  <li><strong>EPT (Extended Page Tables / AMD NPT):</strong> İki aşamalı donanım bellek çevrimidir: <em>Guest Virtual Address (GVA) → Guest Physical Address (GPA) → Host Physical Address (HPA)</em>. Konuk işletim sistemi kendi sayfa tablolarını ne kadar kurcalarsa kurcalasın, host KVM'nin belirlediği EPT bellek çerçevesinin dışındaki tek bir fiziksel RAM baytına bile dokunamaz!</li>
+  <li><strong>VMX Root vs VMX Non-Root Modu:</strong> VT-x, klasik Ring 0–3 halkalarına dik yeni bir boyut ekler. Ana makine çekirdeği + KVM <strong>VMX Root</strong> modunda, konuk (guest) mikro-VM'in kendi özel Linux çekirdeği ise <strong>VMX Non-Root Ring 0</strong> modunda çalışır! Yani ajanın içinde kendi çekirdeğini tamamen hackleyip root olması bile onu VMX Non-Root kafesinden dışarı çıkaramaz.</li>
+  <li><strong><code>VMCS</code> (Virtual Machine Control Structure) ve <code>VM Exit</code>:</strong> Her sanal çekirdek (vCPU) için bellekte 4 KiB'lık bir <code>VMCS</code> sayfası tutulur. Host <code>VMLAUNCH</code>/<code>VMRESUME</code> ile konuğu çalıştırır; konuk ayrıcalıklı bir donanım işlemi (MMIO cihaz erişimi, <code>CPUID</code>, <code>HLT</code>, izinsiz MSR) yaptığında donanım otomatik olarak <strong><code>VM Exit</code></strong> tetikler (~500–2000 CPU çevrimi) ve kontrolü Host KVM'e / kullanıcı alanındaki VMM'e (Firecracker/QEMU) devreder.</li>
+  <li><strong>2 Boyutlu EPT (Extended Page Tables) Sayfa Yürüyüşü ve VPID:</strong> Konuk içindeki bir program sanal adresi (<strong>GVA</strong> — Guest Virtual Address) okuduğunda, donanım MMU önce konuğun 4 seviyeli sayfa tablosunda <code>GVA → GPA</code> (Guest Physical Address) çevirisi yapar — <em>ancak konuk sayfa tablosunun her bir seviyesinin kendisi de bir GPA'dır!</em> Bu yüzden MMU her adım için ayrıca Host'un 4 seviyeli <strong>EPT</strong> tablosunda <code>GPA → HPA</code> (Host Physical Address) yürüyüşü yapar! En kötü durum TLB ıskalamasında (<em>2D page walk</em>): <code>4 × 4 + 4 + 4 = 24</code> bellek erişimi gerekir! <strong>VPID (Virtual Processor ID)</strong> donanım etiketi sayesinde her <code>VM Exit/Entry</code>'de TLB tamamen boşaltılmaz, böylece performans kaybı tek haneli yüzdelerde tutulur.</li>
 </ul>
 
 <figure class="specimen-plate">
-  <figcaption id="spec-kvm-ioctl" class="specimen-caption">
-    <span>LINUX KVM API // BİR VMM'İN /dev/kvm İLE MİKRO SANAL MAKİNE AÇMA AKIŞI</span>
-    <span class="specimen-tag">HER MICROVM = TEK HOST SÜRECİ + vCPU THREAD'LERİ</span>
+  <figcaption id="spec-kvm-loop" class="specimen-caption">
+    <span>ÇEKİRDEK ARABİRİMİ // /dev/kvm MİNİMAL VMM KONTROL DÖNGÜSÜ (C)</span>
+    <span class="specimen-tag">RING 3 VMM ↔ KVM ↔ VMX NON-ROOT</span>
   </figcaption>
-  <pre role="region" aria-labelledby="spec-kvm-ioctl" tabindex="0"><code>1. kvm_fd  = open("/dev/kvm", O_RDWR)
-2. vm_fd   = ioctl(kvm_fd, KVM_CREATE_VM, 0)           // Yeni boş VM nesnesi oluştur
-3. ioctl(vm_fd, KVM_SET_USER_MEMORY_REGION, &amp;mem)      // Host RAM bloğunu konuk fiziğine (EPT) eşle
-4. (Sıkıştırılmamış Linux kernel ikilisini doğrudan o bellek bölgesine yükle — BIOS yok!)
-5. vcpu_fd = ioctl(vm_fd, KVM_CREATE_VCPU, 0)          // Her sanal CPU = host'ta 1 POSIX thread
-6. Döngü:
-     ioctl(vcpu_fd, KVM_RUN, 0)                        // Konuk CPU donanımda doğrudan koşar!
-     switch (run-&gt;exit_reason) {                       // VM Exit olduğunda VMM devreye girer:
-       case KVM_EXIT_MMIO:  handle_virtio_device();    // virtio-block / virtio-net / virtio-vsock
-       case KVM_EXIT_HLT:   stop_vm();
-     }</code></pre>
+  <pre role="region" aria-labelledby="spec-kvm-loop" tabindex="0"><code>int kvm_fd  = open("/dev/kvm", O_RDWR | O_CLOEXEC);
+int vm_fd   = ioctl(kvm_fd, KVM_CREATE_VM, 0);
+
+/* 1. Konuğa özel RAM (HVA -&gt; GPA) ata (EPT tabloları KVM tarafından kurulur): */
+void *guest_mem = mmap(NULL, 128 &lt;&lt; 20, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0);
+struct kvm_userspace_memory_region region = {
+    .slot = 0, .guest_phys_addr = 0x0, .memory_size = 128 &lt;&lt; 20,
+    .userspace_addr = (__u64)guest_mem,
+};
+ioctl(vm_fd, KVM_SET_USER_MEMORY_REGION, &amp;region);
+
+/* 2. Sanal CPU (vCPU) oluştur ve ortak kvm_run sayfasını eşle: */
+int vcpu_fd = ioctl(vm_fd, KVM_CREATE_VCPU, 0);
+struct kvm_run *run = mmap(NULL, vcpu_mmap_size, PROT_READ|PROT_WRITE, MAP_SHARED, vcpu_fd, 0);
+
+/* 3. Ana yürütme döngüsü: Konuk her VM Exit yaptığında VMM olayı işler! */
+for (;;) {
+    ioctl(vcpu_fd, KVM_RUN, 0);                 // CPU'yu VMX Non-Root'a geçirir
+    switch (run-&gt;exit_reason) {
+        case KVM_EXIT_MMIO:   handle_virtio_mmio(run); break;  // virtio-block / vsock / net
+        case KVM_EXIT_IO:     handle_serial_console(run); break;
+        case KVM_EXIT_HLT:    return 0;                        // Konuk durdu
+    }
+}</code></pre>
 </figure>
 
-<h2 id="firecracker-mimarisi">3. Firecracker MicroVM: Minimalizm, <code>virtio</code>, Jailer ve Snapshot</h2>
+<h2 id="virtio-ve-firecracker">2. <code>virtio</code> Split Virtqueue, <code>virtio-vsock</code> ve Firecracker (NSDI 2020)</h2>
 <p>
-  Klasik QEMU/KVM milyonlarca satır C kodunda BIOS, PCI veri yolları, ses kartları, USB ve disket sürücülerini taklit eder. Bu dev taklit katmanındaki tek bir bellek taşması, saldırganın konuk VM'den host VMM sürecine çıkmasına (<em>VM Escape</em>) neden olabilir. AWS mühendisleri 2018'de Firecracker'ı Rust ile sıfırdan yazarak bu saldırı yüzeyini budadı:
+  Geleneksel QEMU, 1990'lardan kalma yüzlerce karmaşık donanım cihazını (IDE disk, floppy, USB, SoundBlaster, PS/2, PCI köprüleri) milyonlarca satır C koduyla taklit eder; bu yüzden geçmişte pek çok kritik <em>VM Escape</em> açığı (ör. VENOM floppy CVE-2015-3456) CPU sanallaştırmasında değil, QEMU cihaz emülatöründe çıkmıştır!
+</p>
+<p>
+  <strong>Parasanallaştırma (<code>virtio</code> Split Virtqueue):</strong> Konuk çekirdek bir VM içinde olduğunu bilir ve sanal disk/ağ donanımı taklit etmek yerine VMM ile <strong>paylaşımlı bellek üzerindeki üç halka</strong> üzerinden konuşur:
+</p>
+<ol>
+  <li><strong>Descriptor Table:</strong> Veri tamponlarının konuk fiziksel adresleri (GPA) ve uzunlukları.</li>
+  <li><strong>Available Ring:</strong> Konuğun VMM'e <em>"şu tamponları işle"</em> diye bıraktığı indeksler.</li>
+  <li><strong>Used Ring:</strong> VMM'in <em>"işlem bitti"</em> diye geri bıraktığı indeksler (tek bir <code>eventfd / ioeventfd</code> bildirimiyle binlerce paket toplu işlenebilir — çok az <code>VM Exit</code>!).</li>
+</ol>
+<p>
+  <strong><code>virtio-vsock</code> (CID Yönlendirme):</strong> AI ajan izolasyonu için paha biçilmez bir ilkedir! Konuk mikro-VM içinde <strong>hiç IP adresi, ağ kartı veya TCP/IP yığını kurmadan</strong>, doğrudan <code>AF_VSOCK</code> soketiyle Host (<code>CID = 2</code>) ↔ Guest (<code>CID &gt;= 3</code>) arasında akış bağlantısı kurulur. Yani Tesseract'ın <strong>Model Gateway</strong> ve <strong>Sinkhole</strong> köprüsü, gelecekte mikro-VM içine sıfır L3 ağ saldırı yüzeyiyle taşınabilir!
 </p>
 
-<figure class="quote-plate">
-  <blockquote lang="en">
-    “With Firecracker, we chose to keep KVM, but entirely replace QEMU to build a new Virtual Machine Monitor (VMM), device model, and API for managing and configuring MicroVMs.”
-  </blockquote>
-  <figcaption>
-    Alexandru Agache et al. (Amazon Web Services) — <cite>Firecracker: Lightweight Virtualization for Serverless Applications</cite>, USENIX NSDI, 2020.
-  </figcaption>
-</figure>
-
+<h3>2.1. AWS Firecracker (Agache et al., USENIX NSDI 2020), Jailer ve <code>userfaultfd</code> Anlık Görüntüleri</h3>
 <ul>
-  <li><strong>Yalnızca 5 Sanal Aygıt:</strong> <code>virtio-block</code> (disk), <code>virtio-net</code> (ağ), <code>virtio-vsock</code> (IP yığını olmadan host-guest soket iletişimi), seri konsol ve minimal sıfırlama denetleyicisi. Aygıtlar eski PCI yerine basit <code>virtio-mmio</code> ve paylaşımlı bellek halka tamponları (<code>virtqueue</code>) kullanır.</li>
-  <li><strong>The Jailer (VMM'i de Kafeslemek):</strong> Firecracker Rust ile bellek-güvenli yazılmış olsa bile AWS yine de ona körü körüne güvenmez! <strong>Jailer</strong> süreci, Firecracker'ı başlatmadan önce onu kendi <code>chroot</code>'una, ayrı Linux namespace'lerine, sıfırlanmış capability'lere, <code>cgroup</code> limitlerine ve dar bir <code>seccomp</code> filtresine hapseder.</li>
-  <li><strong>Snapshot &amp; Restore (&lt;30 ms):</strong> Önceden açılmış temiz bir microVM'in tüm belleği ve CPU yazmaçları anlık görüntü (snapshot) olarak diske alınır. Her yeni ajan işi geldiğinde <code>mmap</code> / <code>userfaultfd</code> Copy-on-Write ile sıfır kalıntılı tertemiz bir microVM onlarca milisaniyede ayağa kalkar.</li>
+  <li><strong>Minimal Rust VMM (~50k satır):</strong> Bellek-güvenli Rust ile yazılmıştır; yalnızca 4 temel virtio cihazı (<code>net</code>, <code>block</code>, <code>vsock</code>, <code>balloon</code> + seri konsol) destekler. ~125 ms soğuk açılış ve VM başına &lt;5 MiB bellek yüküyle AWS Lambda ve Fargate'i çalıştırır.</li>
+  <li><strong>Jailer (Savunma Derinliği):</strong> Firecracker VMM sürecinin <em>kendisi</em> de bir VM kaçışına karşı <strong><code>chroot</code> + Namespaces + cgroup v2 + Seccomp-BPF</strong> kafesine konur — yani Ders 02–04'te öğrendiğin her şey Firecracker çağında da yok olmaz, VMM'i saran ikinci kalkan olur!</li>
+  <li><strong><code>userfaultfd</code> Copy-on-Write Anlık Görüntüleri (~5 ms açılış):</strong> Önceden ısıtılmış (Python + kütüphaneler yüklü) bir mikro-VM'in bellek dosyası dondurulur; yeni iş geldiğinde tüm 256 MiB RAM kopyalanmaz, <code>userfaultfd</code> ile yalnızca dokunulan 4 KiB sayfalar anında yüklenir! <strong>Kritik Kriptografik Tuzak (Snapshot Cloning Bug):</strong> Aynı anlık görüntüden iki VM klonlanırsa ikisinin de çekirdek rastgele sayı üreteci (PRNG) <strong>birebir aynı durumda başlar</strong> ve aynı TLS nonce / oturum anahtarını üretebilir! Bu yüzden Linux'ta <code>VMGenID</code> donanım kesmesi ile klonlama anında çekirdek entropisi zorunlu olarak yeniden tohumlanır (<em>reseed</em>).</li>
 </ul>
 
-<h2 id="izolasyon-spektrumu">4. Ufuk Açan Büyük Karşılaştırma: bwrap vs. gVisor vs. Kata vs. Firecracker vs. WASM</h2>
-<p>
-  Bir sistem güvenliği mimarı olarak "tek en iyi sandbox hangisi?" sorusunun cevabı yoktur; her tasarım <strong>güvenlik sınırı, sistem çağrısı uyumluluğu ve yoğunluk/hız</strong> üçgeninde farklı bir noktada durur. Özellikle Google'ın geliştirdiği <strong>gVisor (<code>Sentry + Gofer</code>)</strong> ile <strong>Firecracker</strong> farkını bilmek sektörde seni hemen bir üst lige taşır:
-</p>
-<ul>
-  <li><strong>gVisor nasıl çalışır?</strong> Ayrı bir Linux çekirdeği açmaz; bunun yerine bellek-güvenli <strong>Go</strong> ile yazılmış kullanıcı alanı çekirdeği olan <strong>Sentry</strong>'yi sürecin önüne koyar. Uygulamanın tüm sistem çağrılarını (Systrap veya KVM platformuyla) yakalayıp Go içinde taklit eder; dosya işlemlerini <strong>9P</strong> protokolüyle ayrı düşük yetkili <strong>Gofer</strong> sürecine delege eder. Host Linux çekirdeğine yalnız ~55 çok dar seccomp-filtreli çağrı iner. Avantajı: container-yerel ve hafif. Dezavantajı: Sentry'de yazılmamış karmaşık Linux çağrıları başarısız olabilir ve yoğun syscall yapan işlerde hız düşer.</li>
-  <li><strong>Kata Containers nasıl çalışır?</strong> Kubernetes / OCI container standardını koruyup her pod'u arka planda gerçek bir hafif VM (QEMU, Cloud Hypervisor veya Firecracker) içine sarar.</li>
-  <li><strong>WASM / WASI:</strong> Bellek güvenliği ve capability modelini derleme/çalışma zamanı düzeyinde milisaniye-altı açılışla verir; ancak rastgele Python/Node/Bash/C ikilisi çalıştıran genel amaçlı AI ajanlarını olduğu gibi içine koyamazsın.</li>
-</ul>
+<h2 id="izolasyon-spektrumu">3. Tam İzolasyon Spektrumu: bwrap vs gVisor vs Kata vs Firecracker vs WASM/WASI</h2>
 
-<div class="table-wrapper" tabindex="0" role="region" aria-labelledby="t9-spectrum">
+<div class="table-wrapper" tabindex="0">
   <table>
-    <caption id="t9-spectrum">Tablo 9.1 — Modern Kod İzolasyon Mimarilerinin Derin Karşılaştırması</caption>
+    <caption>Tablo 9.1 — Modern Sandbox ve Sanallaştırma Mimarilerinin Kıyaslaması</caption>
     <thead>
       <tr>
-        <th scope="col">Mimari</th>
-        <th scope="col">Güvenlik Sınırı</th>
-        <th scope="col">Linux Uyumluluğu</th>
-        <th scope="col">Açılış / Bellek</th>
-        <th scope="col">Ne Zaman Seçilir?</th>
+        <th scope="col">Teknoloji</th>
+        <th scope="col">Çekirdek / Sınır</th>
+        <th scope="col">Açılış &amp; Bellek</th>
+        <th scope="col">İç Mimari ve Saldırı Yüzeyi</th>
+        <th scope="col">En Doğru Kullanım Alanı</th>
       </tr>
     </thead>
     <tbody>
       <tr>
-        <th scope="row">bwrap + cgroup v2 + seccomp</th>
-        <td data-label="Güvenlik Sınırı">Paylaşımlı host çekirdeği (daraltılmış syscall yüzeyi).</td>
-        <td data-label="Uyumluluk">Çok yüksek (gerçek çekirdek).</td>
-        <td data-label="Açılış / Bellek">~5–20 ms / &lt;1 MB.</td>
-        <td data-label="Ne Zaman Seçilir?">Kendi paketlerimiz, yerel geliştirme ve VM içi ikinci zırh katmanı.</td>
+        <td data-label="Teknoloji"><strong>Bubblewrap + cgroup v2 + Seccomp</strong> (Tesseract çekirdeği)</td>
+        <td data-label="Çekirdek / Sınır">Paylaşımlı Host Çekirdeği (Namespaces + Seccomp)</td>
+        <td data-label="Açılış &amp; Bellek">~5–15 ms · ~1–2 MiB</td>
+        <td data-label="İç Mimari ve Saldırı Yüzeyi">Rootless, sıfır daemon, nested VM gerekmez (WSL2/CI/laptop uyumlu); saldırı yüzeyi izinli host syscall'ları.</td>
+        <td data-label="En Doğru Kullanım Alanı">Yerel geliştirici makinesi, CI, WSL2, hızlı paket/ajan denetimi, VMM Jailer.</td>
       </tr>
       <tr>
-        <th scope="row">gVisor (<code>Sentry + Gofer</code>)</th>
-        <td data-label="Güvenlik Sınırı">Go ile yazılmış kullanıcı alanı çekirdeği (~55 host syscall).</td>
-        <td data-label="Uyumluluk">Orta–Yüksek (bazı özel syscall'lar eksik).</td>
-        <td data-label="Açılış / Bellek">~50–100 ms / ~15–20 MB.</td>
-        <td data-label="Ne Zaman Seçilir?">KVM bulunmayan bulut düğümlerinde yüksek yoğunluklu container izolasyonu.</td>
+        <td data-label="Teknoloji"><strong>gVisor (<code>runsc</code>)</strong></td>
+        <td data-label="Çekirdek / Sınır">Kullanıcı Alanı Çekirdeği (<strong><code>Sentry</code></strong>, Go)</td>
+        <td data-label="Açılış &amp; Bellek">~50–100 ms · ~15–25 MiB</td>
+        <td data-label="İç Mimari ve Saldırı Yüzeyi">Uygulama syscall'larını <code>Systrap</code>/<code>KVM</code> ile yakalayıp Go ile yazılmış <code>Sentry</code>'de işler; ağ için <code>Netstack</code>, dosya için <code>Gofer (LISAFS/9P)</code>. Host çekirdeğine yalnızca ~50 temel syscall iner; yoğun dosya I/O'sunda yavaşlar.</td>
+        <td data-label="En Doğru Kullanım Alanı">KVM (nested virt) olmayan bulut düğümlerinde yüksek syscall izolasyonu (Cloud Run / GKE Sandbox).</td>
       </tr>
       <tr>
-        <th scope="row">Firecracker MicroVM (+ Jailer)</th>
-        <td data-label="Güvenlik Sınırı">CPU donanım (KVM/EPT) + ayrı konuk çekirdeği + Rust VMM + Jailer.</td>
-        <td data-label="Uyumluluk">Tam (gerçek Linux çekirdeği).</td>
-        <td data-label="Açılış / Bellek">~100 ms (snapshot &lt;30 ms) / ~5 MB.</td>
-        <td data-label="Ne Zaman Seçilir?"><strong>G041 hedefi:</strong> Bilinmeyen üçüncü taraf skill, MCP ve model patlatma!</td>
+        <td data-label="Teknoloji"><strong>Firecracker Mikro-VM</strong></td>
+        <td data-label="Çekirdek / Sınır">Donanım VT-x/EPT + Ayrı Konuk Çekirdeği</td>
+        <td data-label="Açılış &amp; Bellek">~125 ms (~5 ms snapshot) · &lt;5 MiB VMM</td>
+        <td data-label="İç Mimari ve Saldırı Yüzeyi">Minimal Rust VMM + 4 virtio cihazı + Jailer; donanım izolasyonu + tam Linux uyumu (<code>/dev/kvm</code> gerektirir).</td>
+        <td data-label="En Doğru Kullanım Alanı">Çok kiracılı bulut (AWS Lambda), güvenilmez kod + yüksek riskli AI ajan üretimi.</td>
       </tr>
       <tr>
-        <th scope="row">Kata Containers</th>
-        <td data-label="Güvenlik Sınırı">Hardware VM (QEMU / Cloud Hypervisor / Firecracker) + OCI uyumlu.</td>
-        <td data-label="Uyumluluk">Tam.</td>
-        <td data-label="Açılış / Bellek">~200–500 ms / ~30+ MB.</td>
-        <td data-label="Ne Zaman Seçilir?">Mevcut Kubernetes kümelerinde standart pod'ları VM duvarına almak.</td>
+        <td data-label="Teknoloji"><strong>Kata Containers</strong></td>
+        <td data-label="Çekirdek / Sınır">Donanım VT-x/EPT + OCI/CRI Uyumlu VM</td>
+        <td data-label="Açılış &amp; Bellek">~150–400 ms · ~30–60 MiB</td>
+        <td data-label="İç Mimari ve Saldırı Yüzeyi">QEMU / Cloud Hypervisor / Firecracker üzerinde standart OCI konteyner imajlarını doğrudan VM olarak koşar (<code>virtio-fs</code>).</td>
+        <td data-label="En Doğru Kullanım Alanı">Mevcut Kubernetes (CRI) kümelerinde drop-in donanım izolasyonu.</td>
       </tr>
       <tr>
-        <th scope="row">WASM / WASI</th>
-        <td data-label="Güvenlik Sınırı">Dil/bayt-kod sanal makinesi + saf capability modeli.</td>
-        <td data-label="Uyumluluk">Düşük (WASM'a derlenebilir kod şart).</td>
-        <td data-label="Açılış / Bellek">&lt;1 ms / ~1 MB.</td>
-        <td data-label="Ne Zaman Seçilir?">Hafif eklenti motorları; genel amaçlı Bash/Python ajanları için uygun değil.</td>
+        <td data-label="Teknoloji"><strong>WebAssembly (WASM / WASI)</strong></td>
+        <td data-label="Çekirdek / Sınır">Dil/Derleyici Yazılım Hata İzolasyonu (SFI)</td>
+        <td data-label="Açılış &amp; Bellek">&lt;1 ms · &lt;1 MiB</td>
+        <td data-label="İç Mimari ve Saldırı Yüzeyi">Doğrusal bellek sınır kontrolü + saf Capability (WASI); ancak standart Linux ikililerini (Python C-ext, git, gcc) doğrudan çalıştıramaz.</td>
+        <td data-label="En Doğru Kullanım Alanı">Uç sunucu eklentileri (Cloudflare Workers), saf veri dönüştürücü mikro-araçlar.</td>
       </tr>
     </tbody>
   </table>
 </div>
 
-<div class="horizon-plate">
-  <div class="horizon-plate-head">Ufuk Açan Gelecek · Confidential Computing (Intel TDX &amp; AMD SEV-SNP)</div>
-  <p>
-    Bugüne kadar hep "konuk (guest) kötü niyetliyse host'u nasıl koruruz?" sorusunu sorduk. <strong>Confidential Computing (Gizli Hesaplama)</strong> soruyu tersine çevirir: <em>"Peki bulut sağlayıcının kendi host yöneticisi veya hypervisor'ı ele geçirildiyse, içeride çalışan hassas kurumsal ajanı ve verisini host'tan nasıl koruruz?"</em> AMD SEV-SNP ve Intel TDX, VM'in tüm RAM'ini işlemcinin kendi bellek denetleyicisinde donanımsal anahtarla şifreler ve uzaktan kriptografik doğrulama (<em>Remote Attestation</em>) sunar. Savunma, bankacılık ve regüle kurumsal AI ajan kataloglarının bir sonraki büyük sınırı budur.
-  </p>
-</div>
+<h2 id="gizli-hesaplama">4. Son Sınır: Gizli Hesaplama (Intel TDX &amp; AMD SEV-SNP) ve Uzaktan Doğrulama</h2>
+<p>
+  KVM ve Firecracker, <em>konuk ajanın host'a zarar vermesini</em> engeller. Peki tam tersi durumda — bulut sağlayıcının kendi Host OS'i veya root yöneticisi ele geçirilirse ve VM içindeki AI model ağırlıklarını veya kullanıcı sırlarını RAM'den okumaya kalkarsa?
+</p>
+<p>
+  <strong>Gizli Hesaplama (Confidential Computing — Intel TDX / AMD SEV-SNP)</strong>, <strong>Host OS'i ve Hypervisor'ı bile Güvenilen Hesaplama Tabanının (TCB) dışına atar!</strong>
+</p>
+<ul>
+  <li><strong>Donanım Bellek Şifrelemesi:</strong> CPU bellek denetleyicisi her gizli VM için ayrı bir donanım AES-XTS anahtarı üretir; Host root yöneticisi <code>/dev/mem</code> veya KVM üzerinden konuğun RAM sayfalarını okumaya kalktığında yalnızca anlamsız şifreli baytlar görür (AMD SEV-SNP ayrıca RMP — <em>Reverse Map Table</em> ile Host'un konuk sayfalarını yer değiştirmesini / replay saldırısını da engeller).</li>
+  <li><strong>Uzaktan Doğrulama (Remote Attestation):</strong> Konuk VM açılırken CPU donanımı konuk çekirdeğinin + initrd'sinin kriptografik ölçümünü (SHA-384) hesaplar ve yalnızca işlemci silikonunun içine gömülü donanım anahtarıyla imzalar (<em>Quote / Attestation Report</em>). Uzaktaki anahtar kasası (KMS) önce bu donanım imzasını doğrular, ancak ölçüm beklenen temiz imaja uyuyorsa API anahtarlarını veya gizli model ağırlıklarını doğrudan şifreli TLS tüneliyle gizli VM'in içine bırakır!</li>
+</ul>
 
 <div class="code-bridge">
-  <div class="code-bridge-head">Tesseract Mimarisiyle Köprü (G041 &amp; K008)</div>
-  <div class="file-chips">
-    <span class="file-chip">PROJE.md</span>
-    <span class="file-chip">docs/GUVENLIK_SERTLESTIRME.md</span>
-    <span class="file-chip">docs/YOL_HARITASI.md</span>
-  </div>
+  <div class="code-bridge-head">Tesseract Köprüsü: Neden Bugün Bubblewrap, Yarın Opsiyonel Mikro-VM?</div>
+  <div class="file-chips"><span class="file-chip">K008</span><span class="file-chip">Temiz Arka Uç Soyutlaması</span></div>
   <p>
-    <code>G041</code> kapısı devreye girdiğinde bugün yazdığımız hiçbir çekirdek bileşen (<code>supervisor</code>, <code>bwrap</code>, <code>cgroup v2</code>, <code>seccomp</code>, <code>fanotify</code>, <code>sinkhole</code>, <code>events</code>) çöpe gitmez. Hepsi kişisel verisiz bir VM/microVM işçi düğümünün <em>içinde</em> çalışmaya devam eder — böylece tek bir sınıra değil, <strong>iç içe geçmiş dört bağımsız duvara</strong> (<code>bwrap+seccomp</code> → konuk çekirdek → <code>KVM/EPT</code> → host <code>Jailer</code>) dayanan derinlemesine savunma elde edilir.
+    Tesseract (<code>K008</code>) bugün yerel geliştirici makineleri, WSL2 ve standart CI ortamlarında (nested KVM olmadan!) sıfır daemon ile çalışabilmek için <strong>Bubblewrap + cgroup v2 + Seccomp + Dış Sensör + Sinkhole</strong> çekirdeğini kullanır. Ancak mimarinin üst katmanı (Supervisor, Model Gateway, Yemler, Olay Hash Zinciri, Kanıt Raporu) arka uçtan soyutlandığı için, çok kiracılı sunucu dağıtımlarında aynı üst katman doğrudan <strong>Firecracker + <code>virtio-vsock</code></strong> arka ucuna bağlanacak şekilde tasarlanmıştır!
   </p>
 </div>
 
-<h2 id="calisma-sorulari-09">5. Akademik Çalışma Soruları</h2>
+<h2 id="calisma-sorulari-09">5. Kıdemli Mimari Tasarım Eleştirileri (Çalışılmış Çözümler)</h2>
+
 <div class="accordion-group">
-  <details>
-    <summary>Soru 9.1 — Firecracker Rust ile bellek-güvenli yazıldığı hâlde neden ayrıca "The Jailer" ile <code>chroot + namespaces + seccomp</code> içine hapsediliyor?</summary>
+<details>
+    <summary>ELEŞTİRİ 9.1 — Bir bulut mühendisi "Ajanları artık Firecracker mikro-VM içinde çalıştırıyoruz, o zaman <code>Jailer</code> (Seccomp/namespaces/chroot) kurmaya ve <code>virtio</code> cihazlarını kısmaya gerek kalmadı" diyor. Bu varsayımın hangi saldırı senaryosunda çöktüğünü açıklayın.</summary>
     <div class="details-body">
-      <p>
-        <strong>Çözüm:</strong> Bellek güvenliği mantık hatalarını veya <code>unsafe</code> bloklardaki/KVM etkileşimindeki açıkları sıfıra indirmez. Derinlemesine savunma (<em>Defense in Depth</em>) ilkesi gereği, VMM sürecinin kendisi bile potansiyel olarak ele geçirilebilir bir katman sayılır; Jailer, olası bir VMM açığında saldırganın host dosya sistemine ve diğer microVM'lere sıçramasını önler.
-      </p>
-    </div>
-  </details>
-  <details>
-    <summary>Soru 9.2 — KVM desteği olmayan (örneğin iç içe sanallaştırmanın kapalı olduğu) bir bulut sunucusunda Firecracker ile gVisor arasında hangisi çalışır ve hangi ödünleşimle?</summary>
+    <p><strong>Hypervisor / VMM Kaçışı (Guest → Host Ring 3):</strong> CPU'nun VT-x/EPT sınırı, konuğun doğrudan Host çekirdeğine zıplamasını engeller; ancak konuk her <code>virtio</code> MMIO/DMA işleminde Host kullanıcı alanında çalışan VMM sürecine (Firecracker/QEMU) güvenilmez baytlar gönderir! Eğer VMM içindeki bir cihaz işleyicisinde (ör. ağ/disk ayrıştırıcısı) bellek hatası veya mantık açığı varsa, saldırgan VMM sürecini ele geçirip Host Ring 3'te kod çalıştırır. İşte tam bu anda <strong>Jailer</strong>'ın kurduğu <code>chroot + namespaces + cgroup v2 + Seccomp</code> kafesi, ele geçirilen VMM sürecinin Host diskine, ağına veya diğer kiracı VM'lerine dokunmasını engeller (<em>defense-in-depth</em>).</p>
+  </div>
+</details>
+
+<details>
+    <summary>ELEŞTİRİ 9.2 — Bir platform Firecracker <code>userfaultfd</code> anlık görüntüleriyle saniyede 200 AI ajan VM'i klonlayıp 5 ms'de ayağa kaldırıyor. Kısa süre sonra iki farklı kiracının VM'lerinin aynı AES-GCM nonce değerini ürettiği ve şifrelemenin kırıldığı fark ediliyor. Kök neden nedir ve nasıl düzeltilir?</summary>
     <div class="details-body">
-      <p>
-        <strong>Çözüm:</strong> Firecracker mutlaka <code>/dev/kvm</code> (donanım sanallaştırması) gerektirir, o sunucuda hiç çalışmaz. gVisor ise KVM olmadan <code>Systrap</code> platformuyla tamamen kullanıcı alanında çalışabilir; ödünleşimi ise bazı niş Linux sistem çağrılarında uyumluluk eksikliği ve yoğun I/O / syscall işlerinde daha yüksek CPU maliyetidir.
-      </p>
-    </div>
-  </details>
-  <details>
-    <summary>Soru 9.3 — Neden Firecracker'da <code>virtio-vsock</code>, geleneksel bir <code>TAP + TCP/IP</code> köprüsüne göre host–guest kontrol kanalı için daha temiz ve güvenlidir?</summary>
+    <p><strong>Anlık Görüntü PRNG Klonlama Kusuru (Snapshot State Reuse):</strong> Tüm 200 VM birebir aynı dondurulmuş RAM görüntüsünden (aynı çekirdek <code>crng</code> durumu ve aynı kullanıcı-alanı OpenSSL/Python <code>random</code> belleği) devam ettiği için, ilk birkaç milisaniyede aynı "rastgele" baytları üretirler! AES-GCM'de aynı anahtar + aynı nonce kullanımı kimlik doğrulama anahtarını ve düz metni anında ifşa eder. <strong>Çözüm:</strong> (1) Hypervisor her klonlanan VM'e benzersiz bir <strong><code>VMGenID</code></strong> (Virtual Machine Generation ID) ACPI kesmesi ve <code>virtio-rng</code> entropisi enjekte eder; (2) Konuk çekirdek (Linux 5.18+) <code>VMGenID</code> değişimini gördüğü anda çekirdek RNG'sini yeniden tohumlar ve kullanıcı alanı kütüphanelerine (OpenSSL/glibc <code>getrandom</code>) <code>MADV_WIPEONFORK</code> benzeri yeniden-tohumlama sinyali verir.</p>
+  </div>
+</details>
+
+<details>
+    <summary>ELEŞTİRİ 9.3 — gVisor (<code>runsc</code>) neden ağır dosya sistemi iş yüklerinde (ör. <code>npm install</code> veya büyük git derlemeleri) hem Bubblewrap'ten hem de Firecracker'dan belirgin biçimde daha yavaştır?</summary>
     <div class="details-body">
-      <p>
-        <strong>Çözüm:</strong> <code>virtio-vsock</code>, host ile microVM arasında IP adresi, ARP, yönlendirme tablosu veya iptables karmaşası olmadan doğrudan CID (Context ID) + port üzerinden soket iletişimi kurar. Böylece microVM tamamen ağsız (hatta <code>virtio-net</code> aygıtı bile bağlanmadan!) başlatılabilirken, denetçi (supervisor) yine de güvenle komut ve kanıt alışverişi yapabilir.
-      </p>
-    </div>
-  </details>
-  <details>
-    <summary>Ekstra Destek — Akademik Makale, Tasarım Belgeleri ve Lablar</summary>
-    <div class="details-body">
-      <ul class="support-list">
-        <li>
-          <span class="support-kind">Makale + Video</span>
-          <a href="https://www.usenix.org/conference/nsdi20/presentation/agache" target="_blank" rel="noopener noreferrer">Agache et al. (USENIX NSDI 2020) — Firecracker: Lightweight Virtualization for Serverless Applications</a>
-          <span class="support-meta">~25 dk sunum videosu + 14 sayfa makale · MicroVM mimarisinin başyapıtı.</span>
-        </li>
-        <li>
-          <span class="support-kind">Etkileşimli Lab</span>
-          <a href="https://labs.iximiuz.com/" target="_blank" rel="noopener noreferrer">iximiuz Labs — Firecracker &amp; MicroVMs / gVisor Playgrounds</a>
-          <span class="support-meta">Tarayıcı içinde gerçek KVM üzerinde Firecracker ve gVisor karşılaştırma pratiği.</span>
-        </li>
-        <li>
-          <span class="support-kind">Resmî Mimari</span>
-          <a href="https://gvisor.dev/docs/architecture_guide/security/" target="_blank" rel="noopener noreferrer">gVisor Architecture &amp; Security Model (Sentry &amp; Gofer)</a>
-          <span class="support-meta">Kullanıcı alanı çekirdek izolasyonunun birincil tasarım belgesi.</span>
-        </li>
-        <li>
-          <span class="support-kind">Tasarım Belgesi</span>
-          <a href="https://github.com/firecracker-microvm/firecracker/blob/main/docs/design.md" target="_blank" rel="noopener noreferrer">Firecracker Design &amp; Threat Model (Jailer)</a>
-          <span class="support-meta">VMM tehdit modeli ve minimal aygıt listesi.</span>
-        </li>
-      </ul>
-    </div>
-  </details>
+    <p>Çünkü gVisor'da uygulamanın yaptığı her <code>openat</code>, <code>stat</code> ve <code>read</code> sistem çağrısı önce <code>Sentry</code> kullanıcı-alanı çekirdeğine yönlendirilir, ardından <code>Sentry</code>'nin kendisi doğrudan diske dokunamadığı için bu isteği IPC üzerinden ayrı bir süreç olan <strong><code>Gofer</code></strong> dosya vekiline (<code>LISAFS/9P</code> protokolüyle) serileştirip gönderir ve yanıtı bekler! <code>npm install</code> gibi on binlerce küçük <code>stat/open/write</code> yapan iş yüklerinde bu çift bağlam geçişi + IPC serileştirme maliyeti katlanır. Buna karşılık Firecracker doğrudan <code>virtio-block</code> DMA ile kendi konuk Linux VFS sayfa önbelleğini, Bubblewrap ise doğrudan Host Linux VFS'ini kullanır.</p>
+  </div>
+</details>
 </div>
 
         <nav class="pager-bar" aria-label="Bölüm geçişi">

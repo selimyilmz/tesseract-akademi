@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#F3EFE6">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Tesseract">
-  <title>Yetki Ayrımı, Confused Deputy ve Capability Düşüncesi · Tesseract Akademi</title>
+  <title>Yetki Ayrımı, Lampson Matrisi, Confused Deputy ve Capability Kuramı · Tesseract Akademi</title>
   <link rel="icon" type="image/svg+xml" href="icon.svg">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="stylesheet" href="styles.css">
@@ -20,7 +20,7 @@
 
   <header class="masthead">
     <div class="masthead-brand">
-      <span class="masthead-code">MONOGRAPH // DERS 01 // KORUMA MİMARİLERİ VE CAPABILITY KURAMI</span>
+      <span class="masthead-code">MONOGRAPH // DERS 01 // KORUMA MİMARİLERİ, BİLGİ AKIŞI VE CAPABILITY KURAMI</span>
       <a class="masthead-title" href="index.html">Tesseract Akademi</a>
     </div>
     <div class="masthead-actions">
@@ -80,44 +80,89 @@
       <article class="chapter-plate" aria-labelledby="main-heading">
         <header>
           <div class="plate-index">
-            <span>DERS 01 // KORUMA MİMARİLERİ VE CAPABILITY KURAMI · ~25 DK OKUMA</span>
+            <span>DERS 01 // KORUMA MİMARİLERİ, BİLGİ AKIŞI VE CAPABILITY KURAMI · ~45 DK DERİN OKUMA</span>
             <button type="button" class="ctrl-btn" data-mark-done="ders-01" aria-pressed="false">Dersi okundu işaretle</button>
           </div>
-          <h1 id="main-heading" tabindex="-1">Yetki Ayrımı, Confused Deputy ve Capability Düşüncesi</h1>
-          <p class="chapter-question">Klasik UNIX erişim modeli neden modern uygulamaları ve AI ajanlarını korumakta zorlanır; 1975'ten Capsicum'a uzanan koruma kuramı bize nasıl bir mimari emreder?</p>
+          <h1 id="main-heading" tabindex="-1">Yetki Ayrımı, Lampson Matrisi, Confused Deputy ve Capability Kuramı</h1>
+          <p class="chapter-question">ACL ile Capability arasındaki matematiksel ikilik nedir; Bell-LaPadula bilgi akışı kuramı AI ajanlarına nasıl uygulanır, Norm Hardy (1988) ve Capsicum bize neyi ispatladı, Linux'ta SCM_RIGHTS + SO_PEERCRED nasıl çalışır?</p>
         </header>
         
         <div class="objectives-plate">
   <div class="callout-label">Bu Dersi Bitirdiğinde Kazanacağın Yetkinlikler</div>
   <ul>
-    <li>Saltzer &amp; Schroeder'in (1975) temel güvenlik tasarım ilkelerini (Least Privilege, Complete Mediation, Fail-Safe Defaults, Economy of Mechanism) gerçek kod kararlarına bağlayabilmek.</li>
-    <li>DAC (İsteğe Bağlı Erişim Kontrolü), MAC (Zorunlu Erişim Kontrolü) ve Capability-Based Security arasındaki yapısal farkı ayırt edebilmek.</li>
-    <li>Norm Hardy'nin (1988) <em>Confused Deputy</em> hikâyesini ve <em>Ambient Authority</em> problemini AI ajanlarına uyarlayabilmek.</li>
-    <li>Linux'ta pratik yetki ayrımının <code>DynamicUser</code>, <code>SCM_RIGHTS</code> ve <code>SO_PEERCRED</code> ile nasıl inşa edildiğini anlatabilmek.</li>
+    <li>Butler Lampson'ın <strong>Erişim Kontrol Matrisi (1971)</strong> üzerinden ACL (sütun) ile Capability (satır) arasındaki yapısal ikiliği gösterebilmek.</li>
+    <li>Saltzer &amp; Schroeder'in (1975) <strong>8 güvenlik tasarım ilkesinin tamamını</strong> gerçek sistem kararlarına bağlayabilmek.</li>
+    <li><strong>Bell-LaPadula</strong> (gizlilik) ve <strong>Biba</strong> (bütünlük) kafes modellerinin modern AI ajanlarındaki <em>taint tracking</em> (leke takibi) ve CaMeL savunmalarının kuramsal atası olduğunu kanıtlayabilmek.</li>
+    <li><strong>Ambient Authority</strong>, <strong>Confused Deputy</strong> (Norm Hardy, 1988), <strong>Capsicum</strong> (Watson et al., 2010) ve <strong>OKWS</strong> (Krohn, 2004) mimarilerini inceleyip Linux'taki <code>DynamicUser</code>, <code>SCM_RIGHTS</code>, <code>SO_PEERCRED</code> ve <code>N2b</code> izolasyonunu satır satır çözümleyebilmek.</li>
   </ul>
 </div>
         <nav class="chapter-toc" aria-label="Bu dersteki başlıklar">
   <p class="chapter-toc-title">Bu Dersteki Bölümler</p>
   <ol>
-    <li><a href="#saltzer-schroeder">1. Sistem Güvenliğinin Anayasası: Saltzer & Schroeder (1975)</a></li>
-    <li><a href="#dac-mac-cap">2. Üç Erişim Kontrol Paradigması: DAC, MAC ve Capability</a></li>
-    <li><a href="#confused-deputy">3. Norm Hardy (1988): Şaşkın Vekil (The Confused Deputy) Hikâyesi</a></li>
-    <li><a href="#capsicum-ambient">4. Capsicum ve Ambient Authority'yi Yok Etmek</a></li>
-    <li><a href="#linux-scm-rights">5. Linux'ta Pratik Capability Aktarımı: SCM_RIGHTS ve SO_PEERCRED</a></li>
-    <li><a href="#calisma-sorulari-01">6. Akademik Çalışma Soruları</a></li>
+    <li><a href="#lampson-matrisi">1. Erişim Kontrolünün Matematiği: Lampson Matrisi (1971) — ACL vs. Capability</a></li>
+    <li><a href="#saltzer-schroeder">2. Saltzer & Schroeder'in (1975) 8 Altın Tasarım İlkesi</a></li>
+    <li><a href="#dac-mac-cap">3. DAC, MAC ve Bilgi Akışı Kafesleri: Bell-LaPadula & Biba</a></li>
+    <li><a href="#confused-deputy">4. Norm Hardy (1988) ve Capsicum (2010): Şaşkın Vekilin Anatomisi</a></li>
+    <li><a href="#linux-scm-rights">5. Linux'ta Pratik Yetki Ayrımı: SCM_RIGHTS , SO_PEERCRED ve N2b</a></li>
+    <li><a href="#mimari-denetim-01">6. Kıdemli Mühendis Mimari Denetim Vakaları (Çözümlü)</a></li>
   </ol>
 </nav>
         
-<h2 id="saltzer-schroeder">1. Sistem Güvenliğinin Anayasası: Saltzer &amp; Schroeder (1975)</h2>
+<h2 id="lampson-matrisi">1. Erişim Kontrolünün Matematiği: Lampson Matrisi (1971) — ACL vs. Capability</h2>
 <p>
-  1975 yılında MIT'den Jerome Saltzer ve Michael Schroeder, bilgisayar sistemlerinde bilgi koruma üzerine tarihin en çok atıf alan makalesini yayımladı. Yarım yüzyıl sonra bile iyi bir sistem güvenlik mimarisi ile "yama üstüne yama" bir sistem arasındaki farkı onların koyduğu ilkeler belirler. En kritik dört ilke şunlardır:
+  İşletim sistemi güvenliğindeki hemen her mekanizma, Butler Lampson'ın 1971'de tanımladığı tek bir soyut tabloya indirgenir: <strong>Erişim Kontrol Matrisi (Access Control Matrix)</strong>. Bu matriste her satır bir <strong>özneyi (Subject — kullanıcı veya süreç)</strong>, her sütun bir <strong>nesneyi (Object — dosya, soket, bellek sayfası, API)</strong>, kesişim hücresi ise o öznenin o nesne üzerindeki yetkilerini (<code>R, W, X, Connect</code>) gösterir.
+</p>
+
+<div class="table-wrapper" tabindex="0" role="region" aria-labelledby="t1-lampson">
+  <table>
+    <caption id="t1-lampson">Tablo 1.1 — Lampson Erişim Matrisi: Sütun bazlı saklama (ACL) ile Satır bazlı saklama (Capability) ikiliği</caption>
+    <thead>
+      <tr>
+        <th scope="col">Özne (Satır = Capability List) / Nesne (Sütun = ACL)</th>
+        <th scope="col"><code>/girdi/rapor.pdf</code></th>
+        <th scope="col"><code>~/.ssh/id_ed25519</code></th>
+        <th scope="col"><code>gateway.sock</code></th>
+        <th scope="col"><code>events.jsonl</code></th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <th scope="row">Root Denetçi (Supervisor)</th>
+        <td data-label="rapor.pdf"><code>R, W</code></td>
+        <td data-label="id_ed25519">— (gerçek yok)</td>
+        <td data-label="gateway.sock"><code>Create, Pass</code></td>
+        <td data-label="events.jsonl"><code>R, W (Tek Yazar)</code></td>
+      </tr>
+      <tr>
+        <th scope="row">Servis Birimi (<code>DynamicUser S</code>)</th>
+        <td data-label="rapor.pdf">—</td>
+        <td data-label="id_ed25519">—</td>
+        <td data-label="gateway.sock"><code>Accept (FD via SCM_RIGHTS)</code></td>
+        <td data-label="events.jsonl">— (yalnız P1 mesajı)</td>
+      </tr>
+      <tr>
+        <th scope="row">İşçi / Kafes (<code>DynamicUser W</code>)</th>
+        <td data-label="rapor.pdf"><code>R (ro-bind)</code></td>
+        <td data-label="id_ed25519"><code>R (yalnız sahte tuzak)</code></td>
+        <td data-label="gateway.sock"><code>Connect (köprü)</code></td>
+        <td data-label="events.jsonl">— (görünmez)</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<p>
+  Büyük sistemlerde milyonlarca dosya ve binlerce süreç olduğu için bu dev seyrek matris doğrudan saklanamaz; iki farklı kesit alınır:
 </p>
 <ul>
-  <li><strong>En Az Yetki (Least Privilege):</strong> Her program ve kullanıcı, görevini tamamlamak için gereken en dar yetki kümesiyle çalışmalıdır. Fazla yetki, bir hata veya saldırı anındaki etki yarıçapını (<em>blast radius</em>) doğrudan büyütür.</li>
-  <li><strong>Tam Aracılık (Complete Mediation):</strong> Her nesneye yapılan her erişim yetki açısından denetlenmelidir. "İlk seferde baktık, önbellekte temiz görünüyordu" yaklaşımı <em>TOCTOU</em> ve yetki iptali açıklarına yol açar.</li>
-  <li><strong>Güvenli Varsayılanlar (Fail-Safe Defaults):</strong> Erişim kararları <em>izin yokluğuna değil, açık iznin varlığına</em> dayanmalıdır. Bir kural eksikse veya sensör/kayıt arızalanırsa sistem açık değil, <strong>kapalı</strong> kalır (<em>fail-closed</em>).</li>
-  <li><strong>Mekanizma Ekonomisi (Economy of Mechanism):</strong> Güvenlik mekanizması olabildiğince basit ve küçük tutulmalıdır; karmaşıklık güvenliğin en büyük düşmanıdır (Firecracker'ın QEMU'yu atması veya <code>src/sinkhole_tls.py</code>'nin yalnızca sunucu TLS'i yapması gibi).</li>
+  <li><strong>Sütun bazlı kesit — ACL (Access Control List):</strong> Her nesne kendi üzerinde "bana kimler erişebilir?" listesini tutar (UNIX dosya izinleri, NTFS ACL). <em>Avantajı:</em> "Bu gizli dosyaya kimler erişebilir?" sorusunu tek bakışta yanıtlarsın; erişimi iptal etmek (revocation) kolaydır. <em>Ölümcül kusuru:</em> Süreç bir nesneyi <strong>küresel yol adıyla</strong> istediği ve kontrol yalnız sürecin kimliğine (UID) baktığı için <strong>Ambient Authority (Ortam Yetkisi)</strong> ve <strong>Confused Deputy</strong> doğurur!</li>
+  <li><strong>Satır bazlı kesit — Capability List (C-List):</strong> Her süreç kendi elinde "benim erişebileceğim nesne tutamakları (anahtarlar)" listesini taşır (örneğin bir sürecin açık dosya tanımlayıcısı tablosu <code>fd[0..N]</code>!). <em>Avantajı:</em> Bir süreç elinde tutamağı olmayan nesneyi <em>adını bilse bile</em> isteyemez; şaşkın vekil problemi mimari olarak ortadan kalkar! <em>Zorluğu:</em> Verilmiş bir yeteneği sonradan geri almak (revocation) ve "bu dosyaya şu an kimin tutamağı var?" sorusunu yanıtlamak için dolaylı tablo (indirection) gerekir.</li>
 </ul>
+
+<h2 id="saltzer-schroeder">2. Saltzer &amp; Schroeder'in (1975) 8 Altın Tasarım İlkesi</h2>
+<p>
+  Önceki özetlerde genellikle yalnız 2–3 ilke anılır; oysa Saltzer &amp; Schroeder'in 1975 IEEE makalesindeki <strong>8 ilkenin tamamı</strong> bugün hâlâ her sistem güvenliği tasarım incelemesinin kontrol listesidir:
+</p>
 
 <figure class="quote-plate">
   <blockquote lang="en">
@@ -129,51 +174,45 @@
   </figcaption>
 </figure>
 
-<h2 id="dac-mac-cap">2. Üç Erişim Kontrol Paradigması: DAC, MAC ve Capability</h2>
-<p>
-  İşletim sistemleri bir sürecin bir nesneye (dosya, soket, bellek) erişip erişemeyeceğine tarihsel olarak üç farklı modelle karar vermiştir:
-</p>
-
-<div class="table-wrapper" tabindex="0" role="region" aria-labelledby="t1-models">
+<div class="table-wrapper" tabindex="0" role="region" aria-labelledby="t1-eight">
   <table>
-    <caption id="t1-models">Tablo 1.1 — DAC, MAC ve Capability tabanlı erişim kontrol modellerinin karşılaştırması</caption>
+    <caption id="t1-eight">Tablo 1.2 — Saltzer &amp; Schroeder'in 8 ilkesi ve Tesseract'taki somut uygulama karşılığı</caption>
     <thead>
       <tr>
-        <th scope="col">Model</th>
-        <th scope="col">Nasıl Karar Verir?</th>
-        <th scope="col">Somut Örnek</th>
-        <th scope="col">Güçlü ve Zayıf Yönü</th>
+        <th scope="col">#</th>
+        <th scope="col">İlke</th>
+        <th scope="col">Özü</th>
+        <th scope="col">Tesseract'taki Somut Karşılık</th>
       </tr>
     </thead>
     <tbody>
-      <tr>
-        <th scope="row">DAC (Discretionary Access Control)</th>
-        <td data-label="Nasıl Karar Verir?">Nesnenin sahibi (UID/GID) kimin okuyup yazacağını belirler (<code>chmod 0600</code>).</td>
-        <td data-label="Somut Örnek">Standart Linux/UNIX dosya izinleri.</td>
-        <td data-label="Güçlü ve Zayıf Yönü">Basittir; ama aynı kullanıcıyla çalışan tüm programlar birbirinin tüm dosyalarına erişir (<em>Ambient Authority</em>).</td>
-      </tr>
-      <tr>
-        <th scope="row">MAC (Mandatory Access Control)</th>
-        <td data-label="Nasıl Karar Verir?">Sistem yöneticisinin koyduğu merkezi politika etiketleri; kullanıcı bunu gevşetemez.</td>
-        <td data-label="Somut Örnek">SELinux, AppArmor (ör. Ubuntu'da userns kısıtı).</td>
-        <td data-label="Güçlü ve Zayıf Yönü">Kullanıcı içi koruma sağlar; ancak politika yazımı karmaşıktır ve küresel yol isimlerine bağımlı kalabilir.</td>
-      </tr>
-      <tr>
-        <th scope="row">Capability-Based Security</th>
-        <td data-label="Nasıl Karar Verir?">Erişim için genel kimlik değil, nesneye bağlı devredilemez bir anahtar/tutamak (capability) gerekir.</td>
-        <td data-label="Somut Örnek">FreeBSD Capsicum, WASI, Linux <code>SCM_RIGHTS</code> FD aktarımı.</td>
-        <td data-label="Güçlü ve Zayıf Yönü">Ortam yetkisini ve şaşkın vekili mimari olarak ortadan kaldırır; ama klasik POSIX uygulamalarını uyarlamak gerekir.</td>
-      </tr>
+      <tr><th scope="row">1</th><td data-label="İlke"><strong>Economy of Mechanism</strong></td><td data-label="Özü">Güvenlik çekirdeği olabildiğince küçük ve basit olsun.</td><td data-label="Karşılık"><code>sinkhole_tls.py</code> yalnız sunucu TLS yapar; Firecracker QEMU'yu atar.</td></tr>
+      <tr><th scope="row">2</th><td data-label="İlke"><strong>Fail-Safe Defaults</strong></td><td data-label="Özü">İzin yokluğu değil açık izin gerekir; hatada kapalı kal (<em>fail-closed</em>).</td><td data-label="Karşılık">Sensör veya olay kaydı arızalanırsa kafes hiç başlamaz; ağ/seccomp varsayılan <code>EPERM</code>.</td></tr>
+      <tr><th scope="row">3</th><td data-label="İlke"><strong>Complete Mediation</strong></td><td data-label="Özü">Her erişimi her seferinde denetle; önbellek/ilk izne güvenme.</td><td data-label="Karşılık">Geçit her HTTP isteğinde host + tuzak + kota kontrolü yapar; <code>verify_service</code> canlı ölçer.</td></tr>
+      <tr><th scope="row">4</th><td data-label="İlke"><strong>Open Design</strong></td><td data-label="Özü">Güvenlik, algoritmanın veya tasarımın gizliliğine değil anahtar/sınır sağlamlığına dayanır.</td><td data-label="Karşılık">Tüm seccomp profilleri ve tasarım belgeleri açık; güvenlik gizli kurala değil çekirdeğe dayanır.</td></tr>
+      <tr><th scope="row">5</th><td data-label="İlke"><strong>Separation of Privilege</strong></td><td data-label="Özü">Kritik işlem tek bir anahtara/koşula değil iki bağımsız onaya bağlı olsun.</td><td data-label="Karşılık">Hem <code>SO_PEERCRED</code> (UID) hem işe özel gizli jeton; hem dış supervisor hem iç yardımcı cgroup kontrolü.</td></tr>
+      <tr><th scope="row">6</th><td data-label="İlke"><strong>Least Privilege</strong></td><td data-label="Özü">Her bileşen yalnız işine yetecek kadar hak taşısın.</td><td data-label="Karşılık">Üçlü yetki ayrımı: Root Denetçi ≠ Servis UID ≠ İşçi UID; gerçek API anahtarı kafese girmez.</td></tr>
+      <tr><th scope="row">7</th><td data-label="İlke"><strong>Least Common Mechanism</strong></td><td data-label="Özü">Farklı güvenlik düzeyindeki süreçler arasında paylaşılan mekanizmayı en aza indir.</td><td data-label="Karşılık"><code>PrivateIPC</code>, ayrı <code>/tmp</code>/<code>/dev/shm</code>, eşzamanlı 2 işte 4 ayrı geçici UID.</td></tr>
+      <tr><th scope="row">8</th><td data-label="İlke"><strong>Psychological Acceptability</strong></td><td data-label="Özü">Güvenlik kullanılmaz kadar zorsa kullanıcılar onu kapatıp etrafından dolaşır!</td><td data-label="Karşılık">Tek komutlu CLI (<code>scripts/ajan.py</code>), sade rapor okuyucu ve gözlenen/uygulanan ayrımı.</td></tr>
     </tbody>
   </table>
 </div>
 
-<h2 id="confused-deputy">3. Norm Hardy (1988): Şaşkın Vekil (The Confused Deputy) Hikâyesi</h2>
+<h2 id="dac-mac-cap">3. DAC, MAC ve Bilgi Akışı Kafesleri: Bell-LaPadula &amp; Biba</h2>
 <p>
-  1970'lerin sonunda Tymshare adlı zaman-paylaşımlı sistem şirketinde çalışan Norm Hardy, güvenlik tarihine geçen bir olay yaşadı. Sistemde kullanıcıların çalıştırabildiği bir Fortran derleyicisi vardı. Derleyicinin ayrıca istatistik yazabilmek için özel yetkiyle erişebildiği bir sistem faturalama dosyası (<code>SYSX/BILL</code>) bulunuyordu.
+  Klasik UNIX erişim kontrolü <strong>DAC (Discretionary Access Control)</strong>'tır: dosyanın sahibi <code>chmod</code> ile kime izin vereceğini seçer. Ancak DAC'ın kritik bir zaafı vardır: eğer <em>Ahmet</em> gizli bir dosyayı okuyup içeriğini yeni bir dosyaya kopyalar ve <code>chmod 644</code> yaparsa, DAC bu bilgi sızıntısını durduramaz!
 </p>
 <p>
-  Bir gün bir kullanıcı derleyiciye şu parametreyi verdi: <em>"Hata çıktısını <code>SYSX/BILL</code> dosyasına yaz."</em> Derleyici şunu hiç sorgulamadı: "Bu dosyaya yazma yetkisini <em>kullanıcının</em> hakkıyla mı kullanıyorum, yoksa kendi <em>istatistik yazma</em> yetkimle mi?" İşletim sistemi sadece derleyicinin kimliğine baktı, yetkiyi onayladı ve kullanıcı derleyiciyi kandırarak şirketin faturalama dosyasını sildi!
+  Askerî ve yüksek güvenceli sistemlerde bunu çözmek için <strong>MAC (Mandatory Access Control — Zorunlu Erişim Kontrolü)</strong> ve iki matematiksel <strong>Bilgi Akışı (Information Flow)</strong> modeli geliştirildi. Bunları bilmek sana Ders 07'deki <strong>CaMeL</strong> ve <strong>taint tracking (<code>K044</code>)</strong> kavramlarını kristal netliğinde anlama gücü verir:
+</p>
+<ul>
+  <li><strong>Bell-LaPadula Modeli (1973 — Gizlilik / Confidentiality):</strong> İki kurala dayanır: <em>"No Read Up"</em> (düşük yetkili süreç yüksek gizlilikli veriyi okuyamaz) ve <em>"No Write Down"</em> (gizli veriyi okumuş bir süreç artık daha düşük gizlilikli / halka açık bir kanala yazamaz!). <strong>AI Ajan tercümesi:</strong> Bir ajan özel <code>~/.ssh</code> veya şirket belgesini (Yüksek Gizlilik) okuduğu anda, artık dış internete (Düşük Gizlilik) yazma hakkı kesilmelidir — tam olarak Bell-LaPadula'nın <em>*-property (No Write Down)</em> kuralı!</li>
+  <li><strong>Biba Modeli (1977 — Bütünlük / Integrity):</strong> Bell-LaPadula'nın tam tersidir: <em>"No Read Down"</em> (yüksek güvenilirlikli bir karar mekanizması, güvenilmeyen düşük bütünlüklü bir kaynaktan talimat okuyamaz!) ve <em>"No Write Up"</em> (güvenilmeyen veri yüksek bütünlüklü kontrol düzlemine yazamaz). <strong>AI Ajan tercümesi:</strong> Dış web sayfası (Düşük Bütünlük), ajanın araç çağırma kontrol akışını (Yüksek Bütünlük) belirleyemez — Google DeepMind'ın 2025 <strong>CaMeL</strong> mimarisi aslında Biba + Capability birleşiminin LLM'lere uyarlanmış hâlidir!</li>
+</ul>
+
+<h2 id="confused-deputy">4. Norm Hardy (1988) ve Capsicum (2010): Şaşkın Vekilin Anatomisi</h2>
+<p>
+  1970'lerin sonunda Tymshare şirketinde bir Fortran derleyicisi, derleme istatistiklerini <code>SYSX/BILL</code> adlı sistem faturalama dosyasına yazma yetkisine sahipti. Bir kullanıcı derleyiciye çıktı dosyası olarak <code>SYSX/BILL</code> adını verdi. İşletim sistemi <em>"derleyicinin bu dosyaya yazma yetkisi var mı?"</em> diye sordu — vardı! Ama <em>"derleyici bu yetkiyi kullanıcının verdiği parametre için mi kullanıyor?"</em> diye sormadı ve kullanıcının girdisi derleyiciyi kandırarak faturalama dosyasını sildirdi.
 </p>
 
 <figure class="quote-plate">
@@ -183,111 +222,107 @@
   <figcaption>
     Norman Hardy — <cite>The Confused Deputy: (or why capabilities might have been invented)</cite>, ACM SIGOPS Operating Systems Review, 1988.
   </figcaption>
-  <p class="quote-note">
-    <strong>AI Ajanlarına doğrudan bağlantı:</strong> 1988'deki Fortran derleyicisinin yerine bugünkü AI ajanını, kullanıcının verdiği dosya adının yerine dışarıdan okunan web sayfasındaki dolaylı istem enjeksiyonunu koy. Ajanın e-posta gönderme veya dosya okuma yetkisi vardır; dışarıdan gelen metin onu "şaşkın vekil"e çevirir ve kendi yetkisini saldırganın hedefine harcatır!
-  </p>
 </figure>
 
-<h2 id="capsicum-ambient">4. Capsicum ve Ambient Authority'yi Yok Etmek</h2>
 <p>
-  MIT 6.858 (<em>Computer Systems Security</em>) dersinin en önemli oturumlarından biri, Robert Watson ve ekibinin USENIX Security 2010'da sunduğu <strong>Capsicum</strong> çalışmasıdır. Yazarlar modern tarayıcıların ve yardımcı araçların neden sürekli delindiğini tek kavramla açıklar: <strong>Ambient Authority (Ortam Yetkisi)</strong>.
+  <strong>Capability bu problemi nasıl tek hamlede çözer?</strong> Derleyici artık dosya adlarını string olarak alıp kendi ortam yetkisiyle <code>open()</code> yapmaz. Bunun yerine iki ayrı <strong>capability (açık FD)</strong> alır: (1) Sistem yöneticisinin verdiği <code>stats_fd</code>, (2) Kullanıcının kendi yetkisiyle açıp derleyiciye devrettiği <code>user_output_fd</code>. Kullanıcı <code>SYSX/BILL</code> dosyasını kendi yetkisiyle açamayacağı için geçerli bir <code>user_output_fd</code> üretemez; derleyici de istatistikleri yalnız <code>stats_fd</code>'ye, derleme çıktısını yalnız <code>user_output_fd</code>'ye yazar. <strong>Yetki ile niyet (designation) aynı tutamakta birleştiği an şaşkın vekil matematiksel olarak imkânsız hâle gelir!</strong>
 </p>
 
+<h3 id="capsicum-ambient">Capsicum ve OKWS: Ortam Yetkisini Kökten Kaldırmak</h3>
 <figure class="quote-plate">
   <blockquote lang="en">
-    “For instance, a modern web browser must parse HTML, scripting languages, images and video from many untrusted sources, but also has full access to the user's home directory (this privilege is known as ambient authority).”
+    “Unfortunately, self-compartmentalizing code is very difficult to write, as contemporary commodity operating systems are firmly engrained with the notion of ambient authority: applications running with the full authority of the user who launched them.”
   </blockquote>
   <figcaption>
-    Robert N. M. Watson, Jonathan Anderson, Ben Laurie &amp; Kris Kennaway — <cite>Capsicum: Practical Capabilities for UNIX</cite>, USENIX Security 2010.
+    Robert N. M. Watson, Jonathan Anderson, Ben Laurie &amp; Kris Kennaway — <cite>Capsicum: Practical Capabilities for UNIX</cite>, USENIX Security 2010 (MIT 6.858).
   </figcaption>
 </figure>
 
 <p>
-  Capsicum'un çözümü radikal derecede zariftir: Bir süreç <code>cap_enter()</code> çağırarak <em>yetenek kipine</em> girer. O andan sonra süreç küresel dosya sisteminde <code>open("/etc/passwd")</code> veya <code>connect()</code> çağıramaz — çünkü küresel ad uzayı (global namespace) tamamen kapanmıştır. Süreç yalnızca önceden kendisine verilmiş <strong>dosya tanımlayıcısı yeteneklerini</strong> (örneğin yalnızca <code>openat(dir_fd, ...)</code> ile tek bir alt dizini veya önceden açılmış bir soketi) kullanabilir.
+  FreeBSD <strong>Capsicum</strong> bunu gerçek bir POSIX çekirdeğine uyguladı: <code>cap_enter()</code> çağrısı süreci geri dönüşsüz olarak <em>capability mode</em>'a sokar. Artık <code>open("/etc/passwd")</code> çekirdekten <code>ECAPMODE</code> alır; süreç yalnızca kendisine önceden verilmiş dizin FD'leri üzerinden <code>openat(dir_fd, "alt/dosya")</code> (ve <code>..</code> ile üst dizine çıkmayı engelleyen <code>O_BENEATH</code> benzeri sınırlarla) ve <code>cap_rights_limit(fd, CAP_READ)</code> ile daraltılmış haklarla yaşar.
 </p>
 <p>
-  Aynı MIT 6.858 dersinde incelenen <strong>OKWS (Open Knowledge Web System)</strong> ise bu ilkeyi sunucu mimarisine taşır: tek bir monolitik web sunucusu yerine, her biri ayrı düşük yetkili kullanıcıda çalışan, kendi dar dizinine hapsedilmiş ve birbirleriyle yalnız önceden açılmış sınırlı IPC soketleriyle konuşan küçük servislere bölünme (<strong>Privilege Separation — Yetki Ayrımı</strong>).
+  MIT 6.858'in eşlik eden dersi olan <strong>OKWS (Maxwell Krohn, USENIX ATC 2004)</strong> ise bunun sunucu mimarisi karşılığıdır: tek parça bir web sunucusu yerine ayrı bir <em>launcher</em> (başlatıcı), ayrı bir <em>dispatcher</em> (ağ dinleyici), ayrı düşük yetkili ve kendi <code>chroot</code>'una kapalı <em>servis süreçleri</em> ve ayrı bir <em>veritabanı vekili</em>. Her süreç yalnızca önceden açılmış sınırlı IPC soketleriyle konuşur — bir servis delinse bile saldırgan ne diskteki anahtarlara ne başka servisin belleğine ulaşabilir.
 </p>
 
-<h2 id="linux-scm-rights">5. Linux'ta Pratik Capability Aktarımı: <code>SCM_RIGHTS</code> ve <code>SO_PEERCRED</code></h2>
+<h2 id="linux-scm-rights">5. Linux'ta Pratik Yetki Ayrımı: <code>SCM_RIGHTS</code>, <code>SO_PEERCRED</code> ve <code>N2b</code></h2>
 <p>
-  Linux çekirdeğinde Capsicum yoktur (Linux'taki <code>capabilities(7)</code> farklı bir şeydir; <code>CAP_NET_BIND_SERVICE</code> gibi root yetkilerini 40 parçaya böler, nesne bazlı yetenek değildir). Ancak Linux'ta yetki ayrımını ve nesne bazlı capability disiplinini kurmanın çok güçlü bir yolu vardır:
+  Linux'ta Capsicum yoktur (Linux'taki <code>capabilities(7)</code> yalnızca root'u ~40 küresel parçaya böler; <strong>nesne bazlı yetenek değildir</strong>!). Ancak OKWS + Capsicum disiplinini Linux'ta çok sağlam biçimde inşa edebiliriz. İşte çekirdek düzeyindeki üç yapı taşı:
 </p>
-<ol>
-  <li><strong>Ayrı geçici kullanıcılar (<code>systemd DynamicUser=yes</code>):</strong> Her iş için sistemde kalıcı hesabı olmayan, benzersiz geçici bir UID/GID üretilir. İşçi süreci ile servis süreci bile farklı UID'lerde çalışır.</li>
-  <li><strong>Dosyasız soket devri (<code>SCM_RIGHTS</code>):</strong> Bir dinleyici soket (listener socket) dosya sisteminde <code>/tmp/gateway.sock</code> gibi bir yolda herkese açık bırakılmaz. Denetçi soketi açar ve <code>sendmsg()</code> sistem çağrısının yardımcı kontrol mesajı (<code>SCM_RIGHTS</code>) üzerinden açık <strong>dosya tanımlayıcısını (FD)</strong> doğrudan servis sürecine devreder. Tıpkı bir capability gibi: o FD elinde yoksa sokete ulaşamazsın!</li>
-  <li><strong>Çekirdek onaylı kimlik (<code>SO_PEERCRED</code>):</strong> Unix domain soketine bir istemci bağlandığında, servis süreci istemcinin "ben şu işim" demesine inanmaz; <code>getsockopt(fd, SOL_SOCKET, SO_PEERCRED)</code> ile doğrudan Linux çekirdeğinden karşı tarafın taklit edilemez <code>(pid, uid, gid)</code> üçlüsünü sorar.</li>
-</ol>
 
 <figure class="specimen-plate">
-  <figcaption id="spec-privsep" class="specimen-caption">
-    <span>MİMARİ // TESSERACT ÜÇLÜ YETKİ AYRIMI (FAZ E4 &amp; N2b)</span>
-    <span class="specimen-tag">HER SINIRDA AYRI UID VE ÖLÇÜM</span>
+  <figcaption id="spec-scm-ucred" class="specimen-caption">
+    <span>LINUX ÇEKİRDEK IPC // SCM_RIGHTS FD DEVRİ VE SO_PEERCRED KİMLİK DOĞRULAMA</span>
+    <span class="specimen-tag">KULLANICI ALANI TAKLİT EDEMEZ</span>
   </figcaption>
-  <pre role="region" aria-labelledby="spec-privsep" tabindex="0"><code>[ 1. ROOT DENETÇİ (Supervisor / Root Store) ]
-  • /var/lib/ajan-guvenligi deposu, hash zincirli olay kaydı, geçici CA özel anahtarı
-  • fanotify dış dosya sensörü, birim doğrulama (verify_service)
-        │
-        ├── SCM_RIGHTS (dinleyici FD) + P1 kontrol kanalı
-        ▼
-[ 2. SERVİS BİRİMİ (DynamicUser S · Wolfi Kökü · PrivateIPC · IP Soketi Yok) ]
-  • Model geçidi, sahte posta servisi, ağ çukuru (sinkhole) + sunucu TLS
-  • Host /etc, /usr, /boot altındaki olası Unix soketlerini GÖREMEZ (N2b / G065)
-        ▲
-        │  SO_PEERCRED doğrulamalı + işe özel tek kullanımlık jeton
-        │
-[ 3. İŞÇİ / KAFES (DynamicUser W · bwrap + cgroup v2 + seccomp) ]
-  • Eşzamanlı 2 işte 4 ayrı geçici UID: İş 1'in işçisi İş 2'nin soketine giderse EACCES!
-  • Çapraz jeton gönderirse HTTP 401!</code></pre>
+  <pre role="region" aria-labelledby="spec-scm-ucred" tabindex="0"><code>/* 1) Dosyasız Soket Devri (SCM_RIGHTS — sendmsg ancillary data):
+ * Denetçi, dosya sisteminde görünmeyen veya sıkı izinli dinleyici soketi (listen_fd) açar
+ * ve bir Unix kontrol soketi üzerinden çekirdeğin FD tablosunu kullanarak servis sürecine devreder:
+ *   cmsg-&gt;cmsg_level = SOL_SOCKET;
+ *   cmsg-&gt;cmsg_type  = SCM_RIGHTS;
+ *   memcpy(CMSG_DATA(cmsg), &amp;listen_fd, sizeof(int));
+ * Çekirdek, alıcı sürecin FD tablosuna doğrudan aynı çekirdek `struct file` nesnesini yerleştirir!
+ */
+
+/* 2) Çekirdek Onaylı İstemci Kimliği (SO_PEERCRED):
+ * İstemci bağlandığında servis, HTTP başlığına DEĞİL çekirdeğe sorar: */
+struct ucred cred;
+socklen_t len = sizeof(cred);
+getsockopt(client_fd, SOL_SOCKET, SO_PEERCRED, &amp;cred, &amp;len);
+// cred.pid, cred.uid, cred.gid -&gt; Bağlantı anında Linux çekirdeği tarafından doldurulur!
+// İşçi W1'in UID'si beklenen job_worker_uid ile eşleşmiyorsa soket 0 bayt okumadan kapatılır!</code></pre>
 </figure>
 
 <div class="attack-plate">
-  <div class="attack-plate-head">Saldırganın Gözünden · N2b (G065) Neden Gerekli Oldu?</div>
+  <div class="attack-plate-head">Gerçek Proje Post-Mortem'i · N2b (G065) ve <code>ProtectSystem=strict</code> Yanılgısı</div>
   <p>
-    N2 kod incelemesi sırasında çok incelikli bir Linux gerçeği ortaya çıktı: <code>systemd</code>'deki <code>ProtectSystem=strict</code> ayarı <code>/etc</code>, <code>/usr</code> ve <code>/boot</code> dizinlerini salt-okunur yapar, <strong>ama bir pathname Unix soketine <code>connect()</code> yapmak dosya sisteminde yazma (dosya oluşturma) değil, soket nesnesi üzerinde yazma izni ister!</strong> Eğer host'ta <code>/etc</code> veya <code>/usr</code> altında yanlışlıkla herkese yazılabilir (<code>0666</code>) bir Unix soketi oluşursa, <code>ProtectSystem=strict</code> servis sürecinin oraya bağlanmasını durduramazdı.
+    Faz N2'nin son görevinde çok öğretici bir Linux çekirdek nüansı yakalandı: Servis birimi <code>DynamicUser=yes</code> ve <code>ProtectSystem=strict</code> (<code>/etc</code>, <code>/usr</code>, <code>/boot</code> salt-okunur) ile çalışıyordu. Pek çok mühendis *"salt-okunur bağlanmış bir dizindeki Unix soketine bağlanılamaz"* sanır. <strong>Yanlış!</strong>
   </p>
   <p>
-    Çözüm (<code>docs/N2B_DESIGN.md</code>): Servis biriminin kendisi de doğrulanmış Wolfi köküne (<code>RootDirectory</code>), <code>PrivateIPC=yes</code>, <code>ProtectProc=invisible</code> ve boş <code>/dev/shm</code> içine hapsedildi; ardından <code>/etc</code>, <code>/usr</code> ve <code>/boot</code> altında kasıtlı oluşturulan test soketlerine erişemediği root testleriyle kanıtlandı.
+    Linux'ta bir pathname Unix domain soketine <code>connect()</code> yapmak dosya sistemi üzerinde yazma (dizin/dosya değiştirme) işlemi değildir; çekirdek <code>inode_permission(inode, MAY_WRITE)</code> ile yalnızca <strong>soket inode'unun kendi yazma bitine</strong> bakar! Yani <code>/usr</code> veya <code>/etc</code> salt-okunur bağlı olsa bile, altında sonradan herkese yazılabilir (<code>0666</code>) bir host soketi bulunursa servis süreci ona bağlanabilirdi.
+  </p>
+  <p>
+    <strong>Kesin çözüm (<code>docs/N2B_DESIGN.md</code>):</strong> Servis biriminin kendisi de işe özel doğrulanmış Wolfi <code>RootDirectory</code> içine hapsedildi (<code>PrivateIPC=yes</code>, <code>ProtectProc=invisible</code>, boş salt-okunur <code>/dev/shm</code>). Üstüne negatif değil <em>pozitif kontrollü</em> root testi yazıldı: test sırasında host'ta <code>/etc</code>, <code>/usr</code> ve <code>/boot</code> altında bilerek dinleyen birer <code>0666</code> test soketi açıldı; kontrol birimi bağlanabilirken sertleştirilmiş servis biriminin üçüne de ulaşamadığı doğrulandı!
   </p>
 </div>
 
 <div class="code-bridge">
-  <div class="code-bridge-head">Tesseract Mimarisiyle Köprü</div>
+  <div class="code-bridge-head">Tesseract Mimarisiyle Köprü (Faz E3, E4 &amp; N2b)</div>
   <div class="file-chips">
     <span class="file-chip">src/service_host.py</span>
     <span class="file-chip">src/service_channel.py</span>
-    <span class="file-chip">src/control_boundary.py</span>
+    <span class="file-chip">src/system_launcher.py</span>
+    <span class="file-chip">src/mount_view.py</span>
     <span class="file-chip">docs/E4_TASARIM.md</span>
-    <span class="file-chip">docs/N2B_DESIGN.md</span>
   </div>
   <p>
-    İnceleme oturumlarında yetki ayrımı için en önemli kuralımız şudur: <strong>sadece servis biriminin konfigürasyonunu istemek yetmez</strong>. <code>verify_service</code> çalışan servisin <code>/proc/&lt;pid&gt;</code> görünümünden cgroup'unu, kök kimliğini ve mount tablosunu (<code>src/mount_view.py</code>) topoloji olarak fiilen ölçmeden kafesi başlatmaz.
+    Eşzamanlı iki iş çalıştığında sistemde dört benzersiz geçici UID yaşar (<code>W1, S1, W2, S2</code>). İş 1'in işçisi İş 2'nin soketine uzanırsa <code>EACCES</code>, çapraz jeton denerse <code>HTTP 401</code> alır. Üstelik <code>verify_service</code> yalnız <code>systemd</code> ayarını değil, çalışan sürecin <code>/proc/&lt;pid&gt;/mountinfo</code> topolojisini (<code>src/mount_view.py</code>) fiilen ölçmeden kafesi açmaz.
   </p>
 </div>
 
-<h2 id="calisma-sorulari-01">6. Akademik Çalışma Soruları</h2>
+<h2 id="mimari-denetim-01">6. Kıdemli Mühendis Mimari Denetim Vakaları (Çözümlü)</h2>
 <div class="accordion-group">
   <details>
-    <summary>Soru 1.1 — Linux'taki <code>capabilities(7)</code> (ör. <code>CAP_NET_RAW</code>) ile Capsicum tarzı nesne bazlı capability arasındaki temel fark nedir?</summary>
+    <summary>Vaka 1.1 — Bir geliştirici "Linux capabilities kullanıyoruz, konteynerden <code>CAP_SYS_ADMIN</code>'i düşürdük; yani artık capability-based security uyguluyoruz ve şaşkın vekil çözüldü" diyor. İki kavramsal hatayı açıkla.</summary>
     <div class="details-body">
       <p>
-        <strong>Çözüm:</strong> Linux'un <code>capabilities(7)</code> mekanizması aslında geleneksel <code>root (UID 0)</code> yetkisini yaklaşık 40 küresel ayrıcalığa böler (örneğin <code>CAP_SYS_TIME</code> tüm sistemin saatini değiştirmeyi verir); yani hâlâ <em>ortam yetkisidir (ambient)</em>, belirli bir nesneye bağlı değildir. Capsicum tarzı nesne bazlı capability ise "yalnızca şu tek dizin FD'si içinde okuma yapabilirsin" gibi doğrudan tek bir nesneye bağlı, devredilebilir ve daraltılabilir bir yetki tutamacıdır.
+        <strong>Çözüm:</strong> (1) <strong>İsim çakışması hatası:</strong> Linux <code>capabilities(7)</code> yalnızca <code>UID 0</code>'ın küresel root yetkilerini ~40 parçaya böler; <code>CAP_SYS_ADMIN</code>'i düşürmek sürecin kendi UID'sinin sahip olduğu tüm dosyalara yol adıyla erişmesini (<em>ambient authority</em>) ortadan kaldırmaz. (2) <strong>Şaşkın vekil devam eder:</strong> Süreç kendi kullanıcısının hem görev belgesine hem de <code>~/.aws</code> dosyasına erişebildiği sürece, dış girdiye kanıp gizli dosyayı okuyabilir. Gerçek nesne-bazlı capability (Capsicum FD veya mount namespace ile yalnız 1 dosya bağlama + <code>SCM_RIGHTS</code>) gerekir.
       </p>
     </div>
   </details>
   <details>
-    <summary>Soru 1.2 — Neden bir servisin istemci kimliğini HTTP başlığındaki <code>X-Job-Id</code> yerine <code>SO_PEERCRED</code> ile doğrulamak gerekir?</summary>
+    <summary>Vaka 1.2 — Bell-LaPadula ("No Write Down") kuralını körlemesine bir yazılım geliştirme ajanına uygularsan sistem neden kilitlenir; gerçek sistemler bu tıkanmayı nasıl aşar?</summary>
     <div class="details-body">
       <p>
-        <strong>Çözüm:</strong> <code>X-Job-Id</code> istemcinin yazdığı güvenilmeyen bir metindir; başka bir süreç bu başlığı kolayca taklit edebilir (Spoofing). <code>SO_PEERCRED</code> ise soket bağlantısı kurulduğu anda Linux çekirdeği tarafından doldurulan süreç kimliğidir (UID/GID/PID) ve kullanıcı alanındaki bir süreç tarafından sahtelenemez.
+        <strong>Çözüm:</strong> Ajan özel şirket kodunu (Yüksek Gizlilik) okuduğu anda "No Write Down" kuralı yüzünden artık kullanıcıya terminalde yanıt bile yazamaz, GitHub PR açamaz veya paket deposuna soru soramaz (<em>label creep / etiket tırmanması</em> problemi: sistemde her şey hızla "Çok Gizli" etiketine boyanır ve dışarıya hiçbir çıktı verilemez). Gerçek sistemler bunu <strong>Declassification (Gizlilik Düşürme Kapısı)</strong> ile çözer: belirli, denetlenen bir geçit (veya insan onayı / CaMeL politikası) yalnızca izinsiz sır taşımadığı doğrulanan sınırlı çıktının dışarı çıkmasına kontrollü izin verir.
       </p>
     </div>
   </details>
   <details>
-    <summary>Soru 1.3 — <code>ProtectSystem=strict</code> varken neden bir Unix soketine bağlantı yine de mümkün olabilir?</summary>
+    <summary>Vaka 1.3 — <code>SO_PEERCRED</code> ile bağlanan istemcinin <code>cred.uid</code> değerini doğruluyoruz. Peki istemci süreci <code>connect()</code> yaptıktan 1 ms sonra başka bir programa <code>execve()</code> yaparsa veya aynı UID'deki iki farklı iş varsa <code>SO_PEERCRED</code> tek başına neden yetmez?</summary>
     <div class="details-body">
       <p>
-        <strong>Çözüm:</strong> <code>ProtectSystem=strict</code> dosya sistemini salt-okunur bağlar (mount katmanında yeni dosya yazmayı engeller). Oysa mevcut bir pathname Unix soketine <code>connect()</code> çağrısı dosya sistemini değiştirmez; çekirdek yalnızca soket inode'unun izin bitlerinde yazma (<code>w</code>) hakkı arar. Bu yüzden soketi tamamen görünmez kılmak için ayrı kök dosya sistemi görünümü (<code>RootDirectory</code> / mount namespace) gerekir.
+        <strong>Çözüm:</strong> <code>SO_PEERCRED</code> bağlantı kurulduğu andaki <code>(pid, uid, gid)</code> bilgisini verir. Eğer iki farklı iş aynı UID altında çalışırsa (ör. kök yetkisiz geliştirme kipinde ikisi de <code>UID 1000</code>!), <code>SO_PEERCRED</code> ikisini ayırt edemez. İşte Saltzer &amp; Schroeder'in <strong>Separation of Privilege (Yetki Ayrılığı)</strong> ilkesi burada devreye girer: sistem kipinde her iş kendi benzersiz <code>DynamicUser</code> UID'sini alır <strong>VE</strong> buna ek olarak her istekte yalnız o işe özel rastgele üretilmiş tek kullanımlık jeton doğrulanır (çapraz jeton <code>401</code>!).
       </p>
     </div>
   </details>
@@ -298,17 +333,22 @@
         <li>
           <span class="support-kind">Üniversite Dersi</span>
           <a href="https://css.csail.mit.edu/6.858/" target="_blank" rel="noopener noreferrer">MIT 6.858 — Computer Systems Security (OKWS &amp; Capsicum Dersleri)</a>
-          <span class="support-meta">Ücretsiz ders notları ve videolar · Yetki ayrımı ve capability mimarisinin altın standardı.</span>
+          <span class="support-meta">Privilege separation ve capability kuramının en güçlü akademik anlatımı.</span>
         </li>
         <li>
           <span class="support-kind">Klasik Makale</span>
           <a href="https://www.usenix.org/conference/usenixsecurity10/capsicum-practical-capabilities-unix" target="_blank" rel="noopener noreferrer">Watson et al. (USENIX Security 2010) — Capsicum: Practical Capabilities for UNIX</a>
-          <span class="support-meta">Ambient authority ve modern sandbox tasarımı için temel okuma.</span>
+          <span class="support-meta">Ambient authority eleştirisi ve <code>cap_enter()</code> tasarımı.</span>
         </li>
         <li>
           <span class="support-kind">Klasik Makale</span>
           <a href="http://www.cap-lore.com/CapTheory/ConfusedDeputy.html" target="_blank" rel="noopener noreferrer">Norm Hardy (1988) — The Confused Deputy</a>
-          <span class="support-meta">3 sayfalık unutulmaz vaka çalışması.</span>
+          <span class="support-meta">3 sayfalık başyapıt.</span>
+        </li>
+        <li>
+          <span class="support-kind">Man Page</span>
+          <a href="https://man7.org/linux/man-pages/man7/unix.7.html" target="_blank" rel="noopener noreferrer">unix(7) — SCM_RIGHTS &amp; SO_PEERCRED</a>
+          <span class="support-meta">Linux Unix domain soketleriyle FD aktarımı ve çekirdek kimlik doğrulaması.</span>
         </li>
       </ul>
     </div>

@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#F3EFE6">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Tesseract">
-  <title>Privilege Separation, Confused Deputy &amp; Capability Theory · Tesseract Academy</title>
+  <title>Privilege Separation, Lampson&#x27;s Matrix, Confused Deputy &amp; Capabilities · Tesseract Academy</title>
   <link rel="icon" type="image/svg+xml" href="../icon.svg">
   <link rel="manifest" href="../manifest.webmanifest">
   <link rel="stylesheet" href="../styles.css">
@@ -20,7 +20,7 @@
 
   <header class="masthead">
     <div class="masthead-brand">
-      <span class="masthead-code">MONOGRAPH // CHAPTER 01 // PROTECTION ARCHITECTURES &amp; CAPABILITIES</span>
+      <span class="masthead-code">MONOGRAPH // CHAPTER 01 // PROTECTION ARCHITECTURES, INFORMATION FLOW &amp; CAPABILITIES</span>
       <a class="masthead-title" href="index.html">Tesseract Academy</a>
     </div>
     <div class="masthead-actions">
@@ -80,45 +80,64 @@
       <article class="chapter-plate" aria-labelledby="main-heading">
         <header>
           <div class="plate-index">
-            <span>CHAPTER 01 // PROTECTION ARCHITECTURES &amp; CAPABILITIES · ~25 MIN READ</span>
+            <span>CHAPTER 01 // PROTECTION ARCHITECTURES, INFORMATION FLOW &amp; CAPABILITIES · ~45 MIN DEEP READ</span>
             <button type="button" class="ctrl-btn" data-mark-done="ders-01" aria-pressed="false">Mark chapter read</button>
           </div>
-          <h1 id="main-heading" tabindex="-1">Privilege Separation, Confused Deputy &amp; Capability Theory</h1>
-          <p class="chapter-question">Why do classical UNIX user permissions fail modern apps and AI agents, and how do Saltzer & Schroeder (1975), Norm Hardy (1988), and Capsicum dictate our architecture?</p>
+          <h1 id="main-heading" tabindex="-1">Privilege Separation, Lampson&#x27;s Matrix, Confused Deputy &amp; Capabilities</h1>
+          <p class="chapter-question">The mathematical duality of ACLs vs. capabilities, why Bell-LaPadula & Biba underpin modern AI agent taint tracking, and how Linux builds privilege separation with DynamicUser, SCM_RIGHTS, and SO_PEERCRED.</p>
         </header>
         
         <div class="objectives-plate">
   <div class="callout-label">What You Will Master in This Chapter</div>
   <ul>
-    <li>Connect Saltzer &amp; Schroeder's (1975) principles (Least Privilege, Complete Mediation, Fail-Safe Defaults, Economy of Mechanism) directly to system code.</li>
-    <li>Contrast <strong>DAC</strong>, <strong>MAC</strong>, and <strong>Capability-Based Security</strong>.</li>
-    <li>Explain <strong>Ambient Authority</strong> and Norm Hardy's <strong>Confused Deputy</strong> problem and map them to AI agents.</li>
-    <li>Design practical Linux privilege separation using <code>DynamicUser</code>, <code>SCM_RIGHTS</code>, and <code>SO_PEERCRED</code>.</li>
+    <li>Explain Butler Lampson's <strong>Access Control Matrix (1971)</strong> and the column-vs-row duality between ACLs and Capability Lists.</li>
+    <li>Apply all <strong>8 Saltzer &amp; Schroeder (1975) principles</strong> directly to real sandbox engineering decisions.</li>
+    <li>Connect <strong>Bell-LaPadula</strong> (confidentiality / no-write-down) and <strong>Biba</strong> (integrity / no-read-down) lattices to AI agent exfiltration and CaMeL.</li>
+    <li>Walk through <strong>Norm Hardy (1988)</strong>, <strong>Capsicum (2010)</strong>, <strong>OKWS (2004)</strong>, and Linux <code>SCM_RIGHTS</code> / <code>SO_PEERCRED</code> / <code>N2b</code> mount-view hardening.</li>
   </ul>
 </div>
         <nav class="chapter-toc" aria-label="In this chapter">
   <p class="chapter-toc-title">Sections in This Chapter</p>
   <ol>
-    <li><a href="#saltzer-schroeder">1. The Constitution of Systems Security: Saltzer & Schroeder (1975)</a></li>
-    <li><a href="#dac-mac-cap">2. Three Access-Control Paradigms: DAC, MAC & Capabilities</a></li>
-    <li><a href="#confused-deputy">3. Norm Hardy (1988): The Confused Deputy</a></li>
-    <li><a href="#capsicum-ambient">4. Capsicum & Eliminating Ambient Authority</a></li>
-    <li><a href="#linux-scm-rights">5. Practical Linux Capability Passing: SCM_RIGHTS & SO_PEERCRED</a></li>
-    <li><a href="#exercises-01">6. Worked Review Questions</a></li>
+    <li><a href="#lampson-matrix">1. The Mathematics of Access Control: Lampson's Matrix (1971)</a></li>
+    <li><a href="#saltzer-schroeder">2. All 8 Saltzer & Schroeder (1975) Design Principles</a></li>
+    <li><a href="#dac-mac-cap">3. DAC, MAC & Information-Flow Lattices (Bell-LaPadula & Biba)</a></li>
+    <li><a href="#confused-deputy">4. Norm Hardy (1988), Capsicum (2010) & OKWS (2004)</a></li>
+    <li><a href="#linux-scm-rights">5. Practical Linux Capability Passing: SCM_RIGHTS , SO_PEERCRED & N2b</a></li>
+    <li><a href="#exercises-01">6. Senior Design Critiques (Worked Solutions)</a></li>
   </ol>
 </nav>
         
-<h2 id="saltzer-schroeder">1. The Constitution of Systems Security: Saltzer &amp; Schroeder (1975)</h2>
+<h2 id="lampson-matrix">1. The Mathematics of Access Control: Lampson's Matrix (1971)</h2>
 <p>
-  In 1975, Jerome Saltzer and Michael Schroeder published the most influential paper in protection architecture. Four of their design principles govern every critical choice in Tesseract:
+  Nearly every OS protection mechanism reduces to Butler Lampson's 1971 <strong>Access Control Matrix</strong>: rows represent <strong>Subjects</strong> (processes/users), columns represent <strong>Objects</strong> (files, sockets, memory), and each cell holds the permitted operations. Because storing a giant sparse matrix directly is impractical, operating systems slice it one of two ways:
 </p>
 <ul>
-  <li><strong>Least Privilege:</strong> Every process operates with the narrowest authority needed for its task, minimizing blast radius on compromise.</li>
-  <li><strong>Complete Mediation:</strong> Every access to every object is checked—never trust a cached decision when context or target may change.</li>
-  <li><strong>Fail-Safe Defaults (Fail-Closed):</strong> Access is denied by default; if a sensor, log writer, or verification gate fails, execution halts rather than proceeding blindly.</li>
-  <li><strong>Economy of Mechanism:</strong> Keep security-critical code minimal and auditable (as in Firecracker dropping QEMU, or <code>src/sinkhole_tls.py</code> allowing only server-side TLS).</li>
+  <li><strong>Column-wise — ACLs (Access Control Lists):</strong> Each object stores who can access it (UNIX permissions). Easy to audit "who can read file X?" and easy to revoke—but forces name-based lookup against process identity, breeding <strong>Ambient Authority</strong> and the <strong>Confused Deputy</strong>.</li>
+  <li><strong>Row-wise — Capability Lists (C-Lists):</strong> Each process holds unforgeable object handles (such as its open file-descriptor table <code>fd[0..N]</code>). A process cannot even name an object without a handle—eliminating confused deputies by construction, at the cost of harder global revocation.</li>
 </ul>
 
+<div class="table-wrapper" tabindex="0" role="region" aria-labelledby="t1-lampson">
+  <table>
+    <caption id="t1-lampson">Table 1.1 — Tesseract's Lampson Access Matrix across three isolated privilege domains</caption>
+    <thead>
+      <tr>
+        <th scope="col">Subject (Row = C-List) / Object (Col = ACL)</th>
+        <th scope="col"><code>/input/report.pdf</code></th>
+        <th scope="col"><code>~/.ssh/id_ed25519</code></th>
+        <th scope="col"><code>gateway.sock</code></th>
+        <th scope="col"><code>events.jsonl</code></th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr><th scope="row">Root Supervisor (TCB)</th><td data-label="report.pdf"><code>R, W</code></td><td data-label="id_ed25519">— (none real)</td><td data-label="gateway.sock"><code>Create, Pass</code></td><td data-label="events.jsonl"><code>R, W (Single Writer)</code></td></tr>
+      <tr><th scope="row">Service Unit (<code>DynamicUser S</code>)</th><td data-label="report.pdf">—</td><td data-label="id_ed25519">—</td><td data-label="gateway.sock"><code>Accept (via SCM_RIGHTS)</code></td><td data-label="events.jsonl">— (P1 channel only)</td></tr>
+      <tr><th scope="row">Worker / Cage (<code>DynamicUser W</code>)</th><td data-label="report.pdf"><code>R (ro-bind)</code></td><td data-label="id_ed25519"><code>R (synthetic lure only)</code></td><td data-label="gateway.sock"><code>Connect (bridge)</code></td><td data-label="events.jsonl">— (invisible)</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<h2 id="saltzer-schroeder">2. All 8 Saltzer &amp; Schroeder (1975) Design Principles</h2>
 <figure class="quote-plate">
   <blockquote lang="en">
     “Every program and every user of the system should operate using the least set of privileges necessary to complete the job.”<br><br>
@@ -129,145 +148,140 @@
   </figcaption>
 </figure>
 
-<h2 id="dac-mac-cap">2. Three Access-Control Paradigms: DAC, MAC &amp; Capabilities</h2>
-<div class="table-wrapper" tabindex="0" role="region" aria-labelledby="t1-models">
+<div class="table-wrapper" tabindex="0" role="region" aria-labelledby="t1-eight">
   <table>
-    <caption id="t1-models">Table 1.1 — Comparing DAC, MAC, and Capability-Based Security</caption>
+    <caption id="t1-eight">Table 1.2 — All 8 principles mapped to concrete Tesseract engineering decisions</caption>
     <thead>
-      <tr>
-        <th scope="col">Model</th>
-        <th scope="col">Decision Basis</th>
-        <th scope="col">Examples</th>
-        <th scope="col">Strengths &amp; Limits</th>
-      </tr>
+      <tr><th scope="col">#</th><th scope="col">Principle</th><th scope="col">Tesseract Implementation</th></tr>
     </thead>
     <tbody>
-      <tr>
-        <th scope="row">DAC (Discretionary Access Control)</th>
-        <td data-label="Decision Basis">Object owners set UID/GID permission bits (<code>chmod 0600</code>).</td>
-        <td data-label="Examples">Standard UNIX/Linux file permissions.</td>
-        <td data-label="Strengths &amp; Limits">Simple, but every program you launch inherits your full <em>ambient authority</em>.</td>
-      </tr>
-      <tr>
-        <th scope="row">MAC (Mandatory Access Control)</th>
-        <td data-label="Decision Basis">System-wide policy labels enforced by the kernel; users cannot relax them.</td>
-        <td data-label="Examples">SELinux, AppArmor.</td>
-        <td data-label="Strengths &amp; Limits">Enables intra-user isolation, though policies can be complex and path-centric.</td>
-      </tr>
-      <tr>
-        <th scope="row">Capability-Based Security</th>
-        <td data-label="Decision Basis">Unforgeable token/handle combining object reference and permitted operations.</td>
-        <td data-label="Examples">FreeBSD Capsicum, WASI, Linux <code>SCM_RIGHTS</code> FD passing.</td>
-        <td data-label="Strengths &amp; Limits">Eliminates ambient authority and confused deputies by construction; requires adapting legacy POSIX code.</td>
-      </tr>
+      <tr><th scope="row">1</th><td data-label="Principle"><strong>Economy of Mechanism</strong></td><td data-label="Implementation"><code>sinkhole_tls.py</code> permits server-only TLS; Firecracker strips QEMU's legacy device model.</td></tr>
+      <tr><th scope="row">2</th><td data-label="Principle"><strong>Fail-Safe Defaults</strong></td><td data-label="Implementation">Default-deny network &amp; seccomp; missing sensor or unhealthy log halts launch (fail-closed).</td></tr>
+      <tr><th scope="row">3</th><td data-label="Principle"><strong>Complete Mediation</strong></td><td data-label="Implementation">Every gateway request checked for host + lures + quota; <code>verify_service</code> measures live <code>/proc</code>.</td></tr>
+      <tr><th scope="row">4</th><td data-label="Principle"><strong>Open Design</strong></td><td data-label="Implementation">Publicly auditable profiles and specs; zero reliance on security-by-obscurity.</td></tr>
+      <tr><th scope="row">5</th><td data-label="Principle"><strong>Separation of Privilege</strong></td><td data-label="Implementation">Requires both kernel <code>SO_PEERCRED</code> UID match and per-job bearer token; dual cgroup verification.</td></tr>
+      <tr><th scope="row">6</th><td data-label="Principle"><strong>Least Privilege</strong></td><td data-label="Implementation">Three-way split (Root ≠ Service UID ≠ Worker UID); live API keys never enter the cage.</td></tr>
+      <tr><th scope="row">7</th><td data-label="Principle"><strong>Least Common Mechanism</strong></td><td data-label="Implementation"><code>PrivateIPC</code>, fresh <code>/tmp</code> &amp; <code>/dev/shm</code>, four distinct UIDs across two concurrent jobs.</td></tr>
+      <tr><th scope="row">8</th><td data-label="Principle"><strong>Psychological Acceptability</strong></td><td data-label="Implementation">One-command CLI (<code>scripts/ajan.py</code>) and clear observed/enforced report separation.</td></tr>
     </tbody>
   </table>
 </div>
 
-<h2 id="confused-deputy">3. Norm Hardy (1988): The Confused Deputy</h2>
+<h2 id="dac-mac-cap">3. DAC, MAC &amp; Information-Flow Lattices (Bell-LaPadula &amp; Biba)</h2>
 <p>
-  At Tymshare, a Fortran compiler was granted special authority to write billing statistics to a protected file <code>SYSX/BILL</code>. A user simply told the compiler to write its debugging output to <code>SYSX/BILL</code>. Because the OS checked only the compiler's ambient identity—not <em>on whose behalf</em> it was acting—the compiler blindly overwrote the billing file.
+  Classical UNIX <strong>DAC</strong> cannot stop an authorized user process from copying a secret into a public channel. <strong>MAC</strong> and formal <strong>Information-Flow Lattices</strong> directly anticipate modern AI agent defenses:
 </p>
+<ul>
+  <li><strong>Bell-LaPadula (1973 — Confidentiality):</strong> <em>No Read Up</em> and <em>No Write Down (*-property)</em>. In agent terms: once an agent reads High-confidentiality private files, it must lose the right to write to Low-confidentiality external networks.</li>
+  <li><strong>Biba (1977 — Integrity):</strong> <em>No Read Down</em> and <em>No Write Up</em>. In agent terms: Low-integrity untrusted web pages must never steer High-integrity tool control flow—precisely the lattice behind Google DeepMind's 2025 <strong>CaMeL</strong> architecture (Chapter 07).</li>
+</ul>
 
+<h2 id="confused-deputy">4. Norm Hardy (1988), Capsicum (2010) &amp; OKWS (2004)</h2>
 <figure class="quote-plate">
   <blockquote lang="en">
     “Before this happened I had heard of capabilities and thought that they were neat and tidy, but was not yet convinced that they were necessary. This occasion convinced me that they were necessary.”
   </blockquote>
   <figcaption>
-    Norman Hardy — <cite>The Confused Deputy: (or why capabilities might have been invented)</cite>, ACM SIGOPS Operating Systems Review, 1988.
-  </figcaption>
-  <p class="quote-note">
-    <strong>Direct link to AI agents:</strong> Modern AI agents are industrial-scale confused deputies. They hold the user's authority (mail, shell, files) and get steered by untrusted external text into misusing that authority for an attacker.
-  </p>
-</figure>
-
-<h2 id="capsicum-ambient">4. Capsicum &amp; Eliminating Ambient Authority</h2>
-<figure class="quote-plate">
-  <blockquote lang="en">
-    “For instance, a modern web browser must parse HTML, scripting languages, images and video from many untrusted sources, but also has full access to the user's home directory (this privilege is known as ambient authority).”
-  </blockquote>
-  <figcaption>
-    Robert N. M. Watson, Jonathan Anderson, Ben Laurie &amp; Kris Kennaway — <cite>Capsicum: Practical Capabilities for UNIX</cite>, USENIX Security 2010 (MIT 6.858 curriculum).
+    Norman Hardy — <cite>The Confused Deputy</cite>, ACM SIGOPS Operating Systems Review, 1988.
   </figcaption>
 </figure>
 <p>
-  In Capsicum, calling <code>cap_enter()</code> strips a process of all global namespaces (<code>open("/etc/passwd")</code> fails immediately). The process can act only on pre-opened file descriptors explicitly delegated to it—and MIT 6.858 pairs this with <strong>OKWS (Privilege Separation)</strong>: splitting monolithic services into minimal, low-privilege processes communicating across narrow IPC channels.
+  When a user tricked Tymshare's privileged Fortran compiler into overwriting <code>SYSX/BILL</code>, capabilities provided the exact cure: separate <code>stats_fd</code> (from the OS) from <code>user_output_fd</code> (opened under the user's own rights). Combining designation and authority in one unforgeable handle makes confused-deputy hijacking structurally impossible.
+</p>
+<h3 id="capsicum-ambient">Capsicum &amp; OKWS: Eliminating Ambient Authority</h3>
+<figure class="quote-plate">
+  <blockquote lang="en">
+    “Unfortunately, self-compartmentalizing code is very difficult to write, as contemporary commodity operating systems are firmly engrained with the notion of ambient authority: applications running with the full authority of the user who launched them.”
+  </blockquote>
+  <figcaption>
+    Robert N. M. Watson et al. — <cite>Capsicum: Practical Capabilities for UNIX</cite>, USENIX Security 2010 (MIT 6.858).
+  </figcaption>
+</figure>
+<p>
+  FreeBSD <strong>Capsicum</strong> enforces this via <code>cap_enter()</code> (disabling global path lookups with <code>ECAPMODE</code>) plus <code>cap_rights_limit()</code>. Paired with <strong>OKWS</strong> (Krohn, USENIX ATC 2004)—which splits web monoliths into minimal chrooted processes per role communicating over pre-opened IPC sockets—it forms the blueprint for modern privilege separation.
 </p>
 
-<h2 id="linux-scm-rights">5. Practical Linux Capability Passing: <code>SCM_RIGHTS</code> &amp; <code>SO_PEERCRED</code></h2>
-<ol>
-  <li><strong>Ephemeral accounts (<code>systemd DynamicUser=yes</code>):</strong> Each worker and service unit receives its own fresh, non-persistent UID/GID.</li>
-  <li><strong>Pathless socket handoff (<code>SCM_RIGHTS</code>):</strong> Listening sockets are never exposed as world-reachable files in <code>/tmp</code>; the supervisor opens them and passes the live file descriptor across a control socket via <code>sendmsg()</code> ancillary data.</li>
-  <li><strong>Kernel-verified peer identity (<code>SO_PEERCRED</code>):</strong> The service never trusts an HTTP header claiming a job ID; it queries <code>getsockopt(fd, SOL_SOCKET, SO_PEERCRED)</code> so the Linux kernel supplies the unforgeable <code>(pid, uid, gid)</code> tuple.</li>
-</ol>
+<h2 id="linux-scm-rights">5. Practical Linux Capability Passing: <code>SCM_RIGHTS</code>, <code>SO_PEERCRED</code> &amp; <code>N2b</code></h2>
+<figure class="specimen-plate">
+  <figcaption id="spec-scm-ucred" class="specimen-caption">
+    <span>LINUX KERNEL IPC // SCM_RIGHTS FD HANDOFF &amp; SO_PEERCRED AUTHENTICATION</span>
+    <span class="specimen-tag">UNFORGEABLE BY USER SPACE</span>
+  </figcaption>
+  <pre role="region" aria-labelledby="spec-scm-ucred" tabindex="0"><code>/* 1) Pathless FD delegation via SCM_RIGHTS (sendmsg ancillary data):
+ * Supervisor passes open listen_fd across a control socket; kernel inserts the same
+ * underlying `struct file` directly into the service unit's FD table.
+ *
+ * 2) Kernel-verified peer credentials via SO_PEERCRED: */
+struct ucred cred;
+socklen_t len = sizeof(cred);
+getsockopt(client_fd, SOL_SOCKET, SO_PEERCRED, &amp;cred, &amp;len);
+// Reject immediately if cred.uid != expected_worker_uid (before reading 1 byte of HTTP).</code></pre>
+</figure>
 
 <div class="attack-plate">
-  <div class="attack-plate-head">Adversary Perspective · Why N2b (G065) Hardened the Service Unit</div>
+  <div class="attack-plate-head">Real Project Post-Mortem · Why <code>ProtectSystem=strict</code> Missed Host Sockets (N2b / G065)</div>
   <p>
-    During N2 code review, a subtle Linux quirk surfaced: <code>ProtectSystem=strict</code> mounts <code>/etc</code>, <code>/usr</code>, and <code>/boot</code> read-only, <strong>yet calling <code>connect()</code> on a pathname Unix socket only requires write permission on the socket inode itself—it does not modify the filesystem!</strong> If a world-writable host socket ever appeared under those directories, the service unit could reach it.
-  </p>
-  <p>
-    <strong>Fix (<code>docs/N2B_DESIGN.md</code>):</strong> The service unit itself now runs inside the verified Wolfi <code>RootDirectory</code> with <code>PrivateIPC=yes</code>, <code>ProtectProc=invisible</code>, and fresh read-only <code>/dev/shm</code>, verified by root tests placing positive-control sockets under <code>/etc</code>, <code>/usr</code>, and <code>/boot</code>.
+    <code>ProtectSystem=strict</code> mounts <code>/etc</code>, <code>/usr</code>, and <code>/boot</code> read-only—yet <code>connect()</code> on an existing pathname Unix socket only checks write permission on the socket inode, not mount writability! Phase N2b therefore confines the service unit itself inside the verified Wolfi <code>RootDirectory</code> with <code>PrivateIPC=yes</code> and <code>ProtectProc=invisible</code>, proven by positive-control root tests placing world-writable <code>0666</code> test sockets under <code>/etc</code>, <code>/usr</code>, and <code>/boot</code>.
   </p>
 </div>
 
 <div class="code-bridge">
-  <div class="code-bridge-head">Bridge to Tesseract (Phase E4 &amp; N2b)</div>
+  <div class="code-bridge-head">Bridge to Tesseract (Phase E3, E4 &amp; N2b)</div>
   <div class="file-chips">
     <span class="file-chip">src/service_host.py</span>
     <span class="file-chip">src/service_channel.py</span>
-    <span class="file-chip">src/control_boundary.py</span>
+    <span class="file-chip">src/system_launcher.py</span>
     <span class="file-chip">src/mount_view.py</span>
   </div>
   <p>
-    Two concurrent agent jobs spawn four distinct ephemeral UIDs. Cross-job socket access fails with <code>EACCES</code>; cross-job tokens return HTTP <code>401</code>; and <code>verify_service</code> measures the live <code>/proc/&lt;pid&gt;</code> mount topology before starting the cage.
+    Two concurrent jobs run across four ephemeral UIDs (<code>W1, S1, W2, S2</code>). Cross-job socket access hits <code>EACCES</code>; cross-job tokens return HTTP <code>401</code>; and <code>verify_service</code> inspects live <code>/proc/&lt;pid&gt;/mountinfo</code> topology before launching any cage.
   </p>
 </div>
 
-<h2 id="exercises-01">6. Worked Review Questions</h2>
+<h2 id="exercises-01">6. Senior Design Critiques (Worked Solutions)</h2>
 <div class="accordion-group">
   <details>
-    <summary>Question 1.1 — How do Linux <code>capabilities(7)</code> (e.g., <code>CAP_NET_RAW</code>) differ from Capsicum object capabilities?</summary>
+    <summary>Critique 1.1 — A developer claims: "We dropped <code>CAP_SYS_ADMIN</code> from our container, so we have capability-based security and solved the confused deputy." Identify both conceptual errors.</summary>
     <div class="details-body">
       <p>
-        <strong>Answer:</strong> Linux <code>capabilities(7)</code> merely partition global root (<code>UID 0</code>) privileges into ~40 coarse bits—they remain ambient authority. Object capabilities (like Capsicum FDs) bind specific permissions to a single object reference.
+        <strong>Solution:</strong> (1) Linux <code>capabilities(7)</code> partition global root privileges—they are still ambient authority, not per-object handles. (2) Dropping <code>CAP_SYS_ADMIN</code> still leaves the process free to open any file readable by its UID by pathname; solving the confused deputy requires removing ambient path authority (minimal mount namespace + explicit FD delegation).
       </p>
     </div>
   </details>
   <details>
-    <summary>Question 1.2 — Why validate a client with <code>SO_PEERCRED</code> instead of an <code>X-Job-Id</code> header?</summary>
+    <summary>Critique 1.2 — Why does blindly enforcing Bell-LaPadula's "No Write Down" freeze a real coding agent, and how do practical systems escape label creep?</summary>
     <div class="details-body">
       <p>
-        <strong>Answer:</strong> An HTTP header is untrusted user-space text trivially forged by any peer. <code>SO_PEERCRED</code> is populated by the Linux kernel at socket-connect time and cannot be spoofed by unprivileged code.
+        <strong>Solution:</strong> The moment the agent reads private repo code (High), strict No-Write-Down prevents it from replying to the user or calling any external API (<em>label creep</em>). Real systems introduce controlled <strong>Declassification Gates</strong> (e.g., human approval, redacted semantic gateways, or CaMeL reader policies) to release vetted outputs safely.
       </p>
     </div>
   </details>
   <details>
-    <summary>Question 1.3 — Why does <code>ProtectSystem=strict</code> alone fail to block connecting to a world-writable Unix socket under <code>/usr</code>?</summary>
+    <summary>Critique 1.3 — Why is <code>SO_PEERCRED</code> alone insufficient when two jobs share the same developer UID (e.g., unprivileged dev mode)?</summary>
     <div class="details-body">
       <p>
-        <strong>Answer:</strong> A read-only mount blocks creating or modifying files, but <code>connect()</code> on an existing Unix domain socket only checks write permission on the socket inode. Eliminating reachability requires isolating the mount view itself (<code>RootDirectory</code> / mount namespace).
+        <strong>Solution:</strong> If both jobs run as <code>UID 1000</code>, <code>cred.uid</code> matches for both. Applying <strong>Separation of Privilege</strong> pairs distinct per-job <code>DynamicUser</code> UIDs in system mode <em>with</em> a per-job cryptographic bearer token so cross-job calls still fail with HTTP <code>401</code>.
       </p>
     </div>
   </details>
   <details>
-    <summary>Further Study — Lectures &amp; Classic Papers</summary>
+    <summary>Further Study — Lectures &amp; Primary Papers</summary>
     <div class="details-body">
       <ul class="support-list">
         <li>
           <span class="support-kind">University Course</span>
           <a href="https://css.csail.mit.edu/6.858/" target="_blank" rel="noopener noreferrer">MIT 6.858 — Computer Systems Security (OKWS &amp; Capsicum)</a>
-          <span class="support-meta">Free lecture notes and videos on privilege separation and capability sandboxing.</span>
+          <span class="support-meta">Gold-standard lectures on privilege separation and capability systems.</span>
         </li>
         <li>
           <span class="support-kind">Paper</span>
           <a href="https://www.usenix.org/conference/usenixsecurity10/capsicum-practical-capabilities-unix" target="_blank" rel="noopener noreferrer">Watson et al. (USENIX Security 2010) — Capsicum</a>
-          <span class="support-meta">Foundational analysis of ambient authority in UNIX.</span>
+          <span class="support-meta">Foundational capability sandboxing paper.</span>
         </li>
         <li>
           <span class="support-kind">Paper</span>
           <a href="http://www.cap-lore.com/CapTheory/ConfusedDeputy.html" target="_blank" rel="noopener noreferrer">Norm Hardy (1988) — The Confused Deputy</a>
-          <span class="support-meta">3-page classic that explains modern AI agent hijacking.</span>
+          <span class="support-meta">3-page timeless classic.</span>
         </li>
       </ul>
     </div>

@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#F3EFE6">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Tesseract">
-  <title>External Sensors: fanotify FID, pidfd, Landlock &amp; eBPF Internals · Tesseract Academy</title>
+  <title>External Sensors: fanotify FID, pidfd, Landlock LSM &amp; eBPF Internals · Tesseract Academy</title>
   <link rel="icon" type="image/svg+xml" href="../icon.svg">
   <link rel="manifest" href="../manifest.webmanifest">
   <link rel="stylesheet" href="../styles.css">
@@ -20,7 +20,7 @@
 
   <header class="masthead">
     <div class="masthead-brand">
-      <span class="masthead-code">MONOGRAPH // CHAPTER 05 // EXTERNAL KERNEL SENSORS</span>
+      <span class="masthead-code">MONOGRAPH // CHAPTER 05 // LINUX KERNEL ISOLATION IV</span>
       <a class="masthead-title" href="index.html">Tesseract Academy</a>
     </div>
     <div class="masthead-actions">
@@ -80,187 +80,206 @@
       <article class="chapter-plate" aria-labelledby="main-heading">
         <header>
           <div class="plate-index">
-            <span>CHAPTER 05 // EXTERNAL KERNEL SENSORS · ~28 MIN READ</span>
+            <span>CHAPTER 05 // LINUX KERNEL ISOLATION IV · ~45 MIN DEEP READ</span>
             <button type="button" class="ctrl-btn" data-mark-done="ders-05" aria-pressed="false">Mark chapter read</button>
           </div>
-          <h1 id="main-heading" tabindex="-1">External Sensors: fanotify FID, pidfd, Landlock &amp; eBPF Internals</h1>
-          <p class="chapter-question">How to gather tamper-proof kernel telemetry from outside the cage without trusting self-reported logs—from fanotify's 24-byte FID header to the eBPF verifier and LSM hooks.</p>
+          <h1 id="main-heading" tabindex="-1">External Sensors: fanotify FID, pidfd, Landlock LSM &amp; eBPF Internals</h1>
+          <p class="chapter-question">Five kernel observation/confinement primitives, 24-byte fanotify_event_metadata & FAN_NOFD, root open_by_handle_at trap, pidfd vs PID reuse, budget partitioning (K-F-10), Landlock ABI v1–v5, and eBPF Verifier / RingBuf / BPF-LSM.</p>
         </header>
         
         <div class="objectives-plate">
   <div class="callout-label">What You Will Master in This Chapter</div>
   <ul>
-    <li>Compare Linux's five observation/restriction primitives: <code>inotify</code>, <code>fanotify</code>, <code>Linux Audit</code>, <code>Landlock</code>, and <code>eBPF</code>.</li>
-    <li>Parse the 24-byte <code>fanotify</code> FID binary layout, explain <code>FAN_NOFD</code> safety, and prevent PID-reuse races with <code>pidfd</code>.</li>
-    <li>Design budget-partitioned sensor queues that preserve high-priority lure evidence under <code>/tmp</code> event floods.</li>
-    <li>Trace the eBPF pipeline (bytecode → Verifier → JIT → <code>tracepoint</code> / <code>kprobe</code> / <code>LSM</code>) and <code>CO-RE / BTF</code>.</li>
+    <li>Compare <code>inotify</code>, <code>fanotify</code>, Linux Audit, <strong>Landlock LSM</strong>, and <strong>eBPF / BPF-LSM</strong> across privilege model, recursive coverage, synchronous blocking, and evasion resistance.</li>
+    <li>Decode the 24-byte <code>fanotify_event_metadata</code> binary header (<code>=IBBHQii</code>), explain <code>FAN_NOFD = -1</code>, and prove why a privileged sensor must never call <code>open_by_handle_at()</code> on untrusted sandbox objects.</li>
+    <li>Explain how <code>pidfd_open</code> / <code>pidfd_send_signal</code> eliminate PID-reuse races and how Tesseract's <code>3 MiB / 2 MiB / 512 KiB</code> budget partitioning + <code>K-F-10</code> fail-closed design works (<code>src/file_sensor.py</code>).</li>
+    <li>Trace <strong>eBPF internals</strong> (11 64-bit registers <code>R0–R10</code>, 512-byte stack, Verifier abstract interpretation, <code>BPF_MAP_TYPE_RINGBUF</code>, <code>kprobe / tracepoint / fentry / BPF_PROG_TYPE_LSM</code>) and unprivileged <strong>Landlock</strong> syscalls.</li>
   </ul>
 </div>
         <nav class="chapter-toc" aria-label="In this chapter">
   <p class="chapter-toc-title">Sections in This Chapter</p>
   <ol>
-    <li><a href="#five-primitives">1. The Linux Observation & Enforcement Spectrum</a></li>
-    <li><a href="#fanotify-fid">2. fanotify FID Mode & Why Root Must Never Open Guest Files</a></li>
-    <li><a href="#evasion-defenses">3. Adversary Perspective: atime Spoofing & Event Flooding</a></li>
-    <li><a href="#ebpf-internals">4. Research Frontier: eBPF Verifier, JIT & LSM Hooks (Phase F7)</a></li>
-    <li><a href="#exercises-05">5. Worked Review Questions</a></li>
+    <li><a href="#five-primitives">1. The Out-of-Band Sensor Principle & Five Linux Primitives</a></li>
+    <li><a href="#fanotify-fid">2. fanotify FID Binary Protocol, open_by_handle_at Trap & pidfd</a></li>
+    <li><a href="#landlock-lsm-en">3. Landlock LSM (ABI v1–v5): Unprivileged In-Kernel MAC</a></li>
+    <li><a href="#ebpf-internals">4. eBPF Internals: VM, Verifier, RingBuf & BPF-LSM</a></li>
+    <li><a href="#exercises-05">5. Senior Architecture Design Critiques (Worked Solutions)</a></li>
   </ol>
 </nav>
         
-<h2 id="five-primitives">1. The Linux Observation &amp; Enforcement Spectrum</h2>
-<div class="table-wrapper" tabindex="0" role="region" aria-labelledby="t5-sensors">
+<h2 id="five-primitives">1. The Out-of-Band Sensor Principle &amp; Five Linux Primitives</h2>
+<p>
+  No telemetry library living inside the agent's own address space (<code>LD_PRELOAD</code>, Python <code>sys.addaudithook</code>, Node monkey-patches) can produce trustworthy security evidence: a compromised agent owns its memory, can issue raw <code>syscall</code> instructions, and can silence in-process hooks. Trustworthy telemetry must be collected <strong>out-of-band across the kernel boundary</strong>.
+</p>
+
+<div class="table-wrapper" tabindex="0">
   <table>
-    <caption id="t5-sensors">Table 5.1 — Technical comparison of Linux filesystem and process telemetry primitives</caption>
+    <caption>Table 5.1 — Linux's Five File/Process Observation &amp; Confinement Primitives</caption>
     <thead>
       <tr>
         <th scope="col">Primitive</th>
-        <th scope="col">Scope &amp; Privilege</th>
-        <th scope="col">Strength</th>
-        <th scope="col">Blind Spot / Limit</th>
+        <th scope="col">Privilege Required</th>
+        <th scope="col">Recursive Subtree</th>
+        <th scope="col">Synchronous Block</th>
+        <th scope="col">Core Strength &amp; Structural Limit</th>
       </tr>
     </thead>
     <tbody>
       <tr>
-        <th scope="row"><code>inotify</code></th>
-        <td data-label="Scope">Single directory · Unprivileged</td>
-        <td data-label="Strength">Easy setup; no root required.</td>
-        <td data-label="Limit"><strong>Does not report PID</strong>; recursive watch races make it unsuitable for security forensics.</td>
+        <td data-label="Primitive"><strong><code>inotify(7)</code></strong></td>
+        <td data-label="Privilege Required">Unprivileged</td>
+        <td data-label="Recursive Subtree">No (per-directory watch; creation race!)</td>
+        <td data-label="Synchronous Block">No</td>
+        <td data-label="Core Strength &amp; Structural Limit">Does <strong>not</strong> report offender PID; fast <code>mkdir a/b/c</code> outruns recursive watch registration.</td>
       </tr>
       <tr>
-        <th scope="row"><code>fanotify</code> (FID)</th>
-        <td data-label="Scope">Whole mount / filesystem · <code>CAP_SYS_ADMIN</code></td>
-        <td data-label="Strength">PID + <code>pidfd</code> + persistent <code>file_handle</code>; root never opens guest files (<code>FAN_NOFD</code>); zero compiler deps.</td>
-        <td data-label="Limit">Filesystem events only; misses raw network <code>connect()</code> and full <code>execve</code> argv.</td>
+        <td data-label="Primitive"><strong><code>fanotify(7)</code> (FID)</strong></td>
+        <td data-label="Privilege Required"><code>CAP_SYS_ADMIN</code></td>
+        <td data-label="Recursive Subtree">Yes (<code>FAN_MARK_MOUNT</code> / <code>FILESYSTEM</code>)</td>
+        <td data-label="Synchronous Block">Optional (<code>FAN_OPEN_PERM</code>)</td>
+        <td data-label="Core Strength &amp; Structural Limit">Zero-race whole-mount visibility with offender PID; FID mode delivers <code>FAN_NOFD</code> without opening untrusted FDs.</td>
       </tr>
       <tr>
-        <th scope="row"><code>Linux Audit</code></th>
-        <td data-label="Scope">System-wide · Root</td>
-        <td data-label="Strength">Enterprise compliance standard.</td>
-        <td data-label="Limit">Disabled on kernels like WSL2 (measured in Phase F1); noisy text parsing.</td>
+        <td data-label="Primitive"><strong>Linux Audit (<code>auditd</code>)</strong></td>
+        <td data-label="Privilege Required"><code>CAP_AUDIT_CONTROL</code></td>
+        <td data-label="Recursive Subtree">Host-wide</td>
+        <td data-label="Synchronous Block">No (logging only)</td>
+        <td data-label="Core Strength &amp; Structural Limit">Heavy host-wide netlink volume; weak per-sandbox namespace isolation.</td>
       </tr>
       <tr>
-        <th scope="row"><code>Landlock LSM</code></th>
-        <td data-label="Scope">Enforcement only · Unprivileged</td>
-        <td data-label="Strength">Path-hierarchy confinement without root (complements seccomp).</td>
-        <td data-label="Limit">Blocks access but produces no observation event stream.</td>
+        <td data-label="Primitive"><strong>Landlock LSM</strong></td>
+        <td data-label="Privilege Required"><strong>Unprivileged!</strong> (<code>NO_NEW_PRIVS</code>)</td>
+        <td data-label="Recursive Subtree">Yes (directory hierarchy inheritance)</td>
+        <td data-label="Synchronous Block"><strong>Yes (in-kernel MAC)</strong></td>
+        <td data-label="Core Strength &amp; Structural Limit">Unprivileged self-sandboxing for filesystem subtrees and TCP ports (ABI v1–v5); enforcement rather than telemetry.</td>
       </tr>
       <tr>
-        <th scope="row"><code>eBPF</code></th>
-        <td data-label="Scope">Whole kernel · <code>CAP_BPF</code>/Root</td>
-        <td data-label="Strength">Full visibility (file, net, proc) plus inline kernel blocking via <code>BPF_PROG_TYPE_LSM</code>.</td>
-        <td data-label="Limit">BTF/kernel-version coupling, verifier complexity, and toolchain overhead.</td>
+        <td data-label="Primitive"><strong>eBPF / BPF-LSM</strong></td>
+        <td data-label="Privilege Required"><code>CAP_BPF</code> + <code>CAP_PERFMON</code> / <code>CAP_SYS_ADMIN</code></td>
+        <td data-label="Recursive Subtree">Yes (VFS/LSM hooks)</td>
+        <td data-label="Synchronous Block"><strong>Yes</strong> (<code>BPF_PROG_TYPE_LSM</code> + <code>bpf_send_signal</code>)</td>
+        <td data-label="Core Strength &amp; Structural Limit">JIT-speed in-kernel correlation across process tree, files, and sockets; requires modern kernel and privileged daemon TCB.</td>
       </tr>
     </tbody>
   </table>
 </div>
 
-<h2 id="fanotify-fid">2. <code>fanotify</code> FID Mode &amp; Why Root Must Never Open Guest Files</h2>
+<h2 id="fanotify-fid">2. <code>fanotify</code> FID Binary Protocol, <code>open_by_handle_at</code> Trap &amp; <code>pidfd</code></h2>
 <p>
-  Legacy <code>fanotify</code> handed the root sensor a live file descriptor (<code>fd</code>) to the guest's file—a dangerous surface if a hostile cage plants FIFOs, device nodes, or tricky filesystem objects. Modern <strong><code>FAN_REPORT_FID | FAN_REPORT_DFID_NAME | FAN_REPORT_PIDFD</code></strong> sets <code>fd = -1 (FAN_NOFD)</code> and emits structured metadata records instead:
+  In legacy <code>fanotify</code> mode, every event injects a freshly opened file descriptor into the watcher's FD table (<code>metadata.fd &gt;= 0</code>). This causes two severe hazards: (1) an agent opening 10,000 files/sec exhausts the watcher's <code>RLIMIT_NOFILE</code>; (2) opening attacker-controlled FIFOs or special device nodes can block or trigger side effects inside the privileged watcher.
+</p>
+<p>
+  <strong>FID Mode (<code>FAN_REPORT_FID | FAN_REPORT_DFID_NAME</code>, Linux 5.1+)</strong> fixes both: the kernel sets <code>metadata.fd = FAN_NOFD (-1)</code> and appends an opaque <code>(fsid, file_handle, filename)</code> record directly after the fixed 24-byte header:
 </p>
 
 <figure class="specimen-plate">
-  <figcaption id="spec-fanotify" class="specimen-caption">
-    <span>BINARY LAYOUT // src/file_sensor.py fanotify FID EVENT PARSER</span>
-    <span class="specimen-tag">ROOT NEVER OPENS CAGE FILES</span>
+  <figcaption id="spec-fanotify-struct-en" class="specimen-caption">
+    <span>BINARY PROTOCOL // fanotify_event_metadata (24 BYTES: struct '=IBBHQii')</span>
+    <span class="specimen-tag">src/file_sensor.py</span>
   </figcaption>
-  <pre role="region" aria-labelledby="spec-fanotify" tabindex="0"><code>[ 24-Byte fanotify_event_metadata (=IBBHQii) ]
-  event_len    (u32) : Total bytes of event + info records
-  vers         (u8)  : 3 (FANOTIFY_METADATA_VERSION)
-  metadata_len (u16) : 24
-  mask         (u64) : FAN_OPEN | FAN_ACCESS | FAN_MODIFY | FAN_RENAME | FAN_Q_OVERFLOW ...
-  fd           (i32) : MUST BE -1 (FAN_NOFD) — any real FD is rejected by the parser!
-  pid          (i32) : Triggering process ID
+  <pre role="region" aria-labelledby="spec-fanotify-struct-en" tabindex="0"><code>struct fanotify_event_metadata {
+    __u32 event_len;      // Offset  0 (I, 4B): Header + trailing FID info records
+    __u8  vers;           // Offset  4 (B, 1B): FANOTIFY_METADATA_VERSION == 3
+    __u8  reserved;       // Offset  5 (B, 1B): 0
+    __u16 metadata_len;   // Offset  6 (H, 2B): Fixed header size = 24 bytes
+    __u64 mask;           // Offset  8 (Q, 8B): FAN_OPEN | FAN_MODIFY | FAN_CREATE | FAN_Q_OVERFLOW
+    __s32 fd;             // Offset 16 (i, 4B): ALWAYS FAN_NOFD (-1) in FID mode!
+    __s32 pid;            // Offset 20 (i, 4B): Triggering process PID
+};                        // Total = 24 bytes; Python: struct.unpack("=IBBHQii", buf[:24])
 
-[ Info Record 1: FAN_EVENT_INFO_TYPE_FID / DFID_NAME ]
-  fsid (8 B) + handle_bytes + handle_type + f_handle : Immutable kernel object identity!
-  name ( )                                          : Display-only; decisions NEVER trust path strings.
-
-[ Info Record 2: FAN_EVENT_INFO_TYPE_PIDFD ]
-  pidfd (i32) : Kernel handle pinned to the exact process instance (eliminates PID-reuse races).</code></pre>
+/* WHY A PRIVILEGED SENSOR MUST NEVER CALL open_by_handle_at():
+ * 1) Attacker drops a FIFO -&gt; root watcher calling open_by_handle_at(O_RDONLY)
+ *    BLOCKS indefinitely (total sensor DoS).
+ * 2) Opening arbitrary attacker objects as root creates a Confused Deputy hazard.
+ * 3) Safe pattern: Pre-index known lure/workspace (fsid, file_handle) bytes at
+ *    startup via name_to_handle_at() and compare raw handle bytes in memory only! */</code></pre>
 </figure>
 
-<h2 id="evasion-defenses">3. Adversary Perspective: <code>atime</code> Spoofing &amp; Event Flooding</h2>
-<div class="attack-plate">
-  <div class="attack-plate-head">Evasion 1 · Restoring <code>atime</code> vs. Kernel <code>ctime</code> &amp; External Sensor</div>
-  <p>
-    A naive scanner checking <code>st_atime</code> after execution is defeated trivially: the guest reads a lure file and calls <code>utimensat()</code> to restore the old timestamp (or opens with <code>O_NOATIME</code>). Tesseract counters with three layers: (1) external <code>fanotify</code> records every <code>open/read</code> live, (2) <code>seccomp</code> blocks <code>O_NOATIME</code>, and (3) post-run integrity checks flag any <code>ctime</code>, inode, or link-count shift as tampering (<code>K-F-12</code>).
-  </p>
-</div>
+<h3>2.1. PID Reuse Races &amp; <code>pidfd</code></h3>
+<p>
+  Traditional UNIX PIDs are recycled integers. If a sensor flags <code>pid = 1482</code> and the supervisor calls <code>kill(1482, SIGKILL)</code> two milliseconds later after <code>1482</code> exited and its integer was reassigned, the supervisor kills an innocent process. <strong><code>pidfd</code></strong> (<code>pidfd_open(2)</code>, <code>clone3(CLONE_PIDFD)</code>, <code>pidfd_send_signal(2)</code>) turns process identity into a <strong>Capability</strong> (Chapter 01): a file descriptor pinned to a specific kernel <code>struct pid</code> that never rebinds after exit and can be polled cleanly via <code>epoll</code>.
+</p>
 
-<div class="attack-plate">
-  <div class="attack-plate-head">Evasion 2 · Flooding <code>/tmp</code> to Evict Lure Evidence</div>
-  <p>
-    If a hostile package reads <code>.aws/credentials</code> and immediately creates 100,000 dummy files in <code>/tmp</code>, a single shared log budget overflows and drops the lure event. <code>src/file_sensor.py</code> partitions its budget into <code>MANDATORY_BYTES (3 MiB)</code> for lures/sensitive objects, <code>GENERAL_BYTES (2 MiB)</code> for ordinary chatter, and <code>STATE_BYTES (512 KiB)</code> for health/shutdown records. Any <code>FAN_Q_OVERFLOW</code> marks the report <em>incomplete</em>—never clean.
-  </p>
-</div>
-
-<h2 id="ebpf-internals">4. Research Frontier: eBPF Verifier, JIT &amp; LSM Hooks (Phase F7)</h2>
-<div class="horizon-plate">
-  <div class="horizon-plate-head">How eBPF Runs Safely Inside the Kernel Without Kernel Panics</div>
+<div class="code-bridge">
+  <div class="code-bridge-head">Tesseract Bridge: <code>src/file_sensor.py</code> Budget Partitioning &amp; K-F-10</div>
+  <div class="file-chips"><span class="file-chip">3 MiB Mandatory</span><span class="file-chip">2 MiB General</span><span class="file-chip">512 KiB State</span></div>
   <ul>
-    <li><strong>Static Verifier:</strong> Walks every execution path (DAG check) to prove bounded termination, valid memory bounds, and null-checked pointers before accepting bytecode.</li>
-    <li><strong>JIT Compilation:</strong> Translates verified bytecode into native x86_64/ARM64 machine instructions for near-zero overhead.</li>
-    <li><strong>BTF &amp; CO-RE:</strong> Relocates kernel struct field offsets dynamically at load time so one binary works across kernel versions.</li>
-    <li><strong>Hook Hierarchy:</strong> Prefer stable <code>tracepoint</code> (e.g., <code>sys_enter_execve</code>, <code>sys_enter_connect</code>) or <strong><code>BPF_PROG_TYPE_LSM</code></strong> (inline enforcement on kernel objects, post-TOCTOU—used by Cilium Tetragon) over fragile internal <code>kprobe</code> names.</li>
+    <li><strong>Anti-Flooding Budget Partitioning:</strong> An adversary trying to blind telemetry by creating 50,000 files/sec in <code>/tmp</code> can only exhaust the <code>GENERAL_BYTES = 2 MiB</code> bucket. Security-critical lure/honeypot alerts live in an isolated <code>MANDATORY_BYTES = 3 MiB</code> bucket (plus <code>STATE_BYTES = 512 KiB</code>) so noise can never silence a lure access.</li>
+    <li><strong><code>K-F-10</code> Fail-Closed Invariant:</strong> If the kernel's own <code>fanotify</code> queue overflows (<code>FAN_Q_OVERFLOW</code>) or the sensor crashes, Tesseract refuses to emit a clean verdict and stamps the run <strong><code>INCOMPLETE / FAIL-CLOSED</code></strong>.</li>
   </ul>
 </div>
 
-<div class="code-bridge">
-  <div class="code-bridge-head">Bridge to Tesseract (Phase F &amp; N7)</div>
-  <div class="file-chips">
-    <span class="file-chip">src/file_sensor.py</span>
-    <span class="file-chip">docs/F_TASARIM.md</span>
-    <span class="file-chip">docs/N7_DESIGN.md</span>
-  </div>
+<h2 id="landlock-lsm-en">3. Landlock LSM (ABI v1–v5): Unprivileged In-Kernel MAC</h2>
+<p>
+  Unlike SELinux or AppArmor (which require root system-wide configuration), <strong>Landlock</strong> (Linux 5.13+) lets any unprivileged process stack irrevocable filesystem and TCP port restrictions after setting <code>PR_SET_NO_NEW_PRIVS</code> via three syscalls: <code>landlock_create_ruleset()</code>, <code>landlock_add_rule()</code> (passing an <code>O_PATH</code> directory FD or ABI v4+ TCP port), and <code>landlock_restrict_self()</code>. It complements Mount Namespaces as zero-TOCTOU, in-kernel path/port defense-in-depth — especially valuable on hosts where unprivileged user namespaces are disabled.
+</p>
+
+<h2 id="ebpf-internals">4. eBPF Internals: VM, Verifier, RingBuf &amp; BPF-LSM</h2>
+<p>
+  Unlike 32-bit cBPF (Chapter 04), <strong>eBPF</strong> (Linux 3.18+) is a 64-bit RISC in-kernel virtual machine with <strong>11 64-bit registers</strong> (<code>R0</code> return value, <code>R1–R5</code> args, <code>R6–R9</code> callee-saved, <code>R10</code> read-only 512-byte stack frame pointer), JIT compilation to native machine code, and a static <strong>Verifier</strong> (<code>kernel/bpf/verifier.c</code>) performing abstract interpretation before a single instruction runs:
+</p>
+
+<figure class="specimen-plate">
+  <figcaption id="spec-ebpf-arch-en" class="specimen-caption">
+    <span>eBPF VIRTUAL MACHINE &amp; VERIFIER PIPELINE // USER SPACE → KERNEL JIT</span>
+    <span class="specimen-tag">11 × 64-BIT REGS · 512B STACK</span>
+  </figcaption>
+  <pre role="region" aria-labelledby="spec-ebpf-arch-en" tabindex="0"><code>[C / Rust eBPF Source] --(clang -target bpf)--&gt; [eBPF Bytecode (ELF)]
+                                                        |
+                                            bpf(BPF_PROG_LOAD, ...)
+                                                        v
+  +------------------------------------------------------------------------+
+  |  eBPF VERIFIER (Abstract Interpretation + Termination Proof):          |
+  |  1. Guaranteed termination (bounded loops / max 1M verified insns)     |
+  |  2. Register tracking (R0..R10): type + [tmin, tmax] + known-bits tnum |
+  |  3. Memory safety: 512B stack, bounds-checked pointers, Spectre v1 mask|
+  |  4. Program-type-scoped helper / kfunc allowlist                       |
+  +------------------------------------------------------------------------+
+                                                        | (VERIFIED!)
+                                                        v
+  [x86_64 / ARM64 JIT] --&gt; [Native Code] --&gt; Hook (kprobe / tracepoint / fentry / BPF_LSM)
+                                                        |
+                                            BPF_MAP_TYPE_RINGBUF (globally ordered!)
+                                                        v
+                                          [Out-of-Band User-Space Sensor]</code></pre>
+</figure>
+
+<h3>4.1. <code>BPF_MAP_TYPE_RINGBUF</code> vs <code>PERF_EVENT_ARRAY</code> &amp; Hook Selection</h3>
+<ul>
+  <li><strong>Global Causal Ordering:</strong> Legacy <code>PERF_EVENT_ARRAY</code> allocates per-CPU buffers, causing cross-CPU event reordering when a process migrates cores between <code>open()</code> and <code>connect()</code>. <code>BPF_MAP_TYPE_RINGBUF</code> (Linux 5.8+) shares a single lockless-reserved ring across all CPUs, guaranteeing global event ordering with zero-copy semantics.</li>
+  <li><strong><code>kprobe</code> vs <code>tracepoint</code> vs <code>fentry</code> vs <code>BPF_PROG_TYPE_LSM</code>:</strong> <code>kprobe</code> attaches to arbitrary unstable kernel functions with high <code>int3</code> overhead and only observes asynchronously. <code>tracepoint</code> offers stable ABI hooks. <code>fentry/fexit</code> (trampoline, Linux 5.5+) cuts overhead ~10×. <strong><code>BPF_PROG_TYPE_LSM</code> (KRSI, Linux 5.7+, e.g., Cilium Tetragon)</strong> provides true <strong>synchronous in-kernel enforcement</strong>: returning <code>-EPERM</code> or invoking <code>bpf_send_signal(SIGKILL)</code> before the syscall ever completes — zero user-space round trip, zero TOCTOU!</li>
+</ul>
+
+<div class="horizon-plate">
+  <div class="horizon-plate-head">RESEARCH HORIZON — K044 PROCESS-LEVEL TAINT TRACKING</div>
   <p>
-    Only per-job <code>tmpfs</code> mounts (home, <code>/tmp</code>, <code>/run</code>) are marked—never host filesystems. If sensor setup fails, the job refuses to start (<code>K-F-10</code>). Phase N7 adds monitored sensitive directories (<code>.ssh</code>, <code>.aws</code>, <code>.kube</code>) and bounded direct/nested runtime children.
+    Tesseract's research horizon (<code>K044</code>) tackles encrypted exfiltration: if an agent reads a lure secret, XOR-encrypts it, writes <code>/tmp/cache.bin</code>, and a child process uploads it, payload scanners miss the ciphertext. With <strong>BPF-LSM + eBPF Maps</strong>, the kernel can taint any PID that reads a sensitive inode, propagate taint across <code>fork/exec/pipe/file-write</code>, and synchronously block any tainted process attempting <code>socket/connect</code>! (Combined with language-level provenance in CaMeL, Chapter 07.)
   </p>
 </div>
 
-<h2 id="exercises-05">5. Worked Review Questions</h2>
+<h2 id="exercises-05">5. Senior Architecture Design Critiques (Worked Solutions)</h2>
+
 <div class="accordion-group">
-  <details>
-    <summary>Question 5.1 — If a guest renames <code>.ssh/id_ed25519</code> to <code>/tmp/note.txt</code> after opening it, why does the FID sensor still attribute it to the lure?</summary>
+<details>
+    <summary>CRITIQUE 5.1 — A security team deploys a <code>kprobe</code> eBPF watcher that sends <code>SIGKILL</code> from user space whenever a sandboxed agent reads a secret file. How does a 10-line C exploit defeat this?</summary>
     <div class="details-body">
-      <p>
-        <strong>Answer:</strong> Attribution uses the immutable kernel object key (<code>fsid + handle_type + f_handle</code>) measured before launch—never the mutable filename string.
-      </p>
-    </div>
-  </details>
-  <details>
-    <summary>Question 5.2 — Why does Landlock LSM not replace <code>fanotify</code> or <code>eBPF</code> in a detonation sandbox?</summary>
+    <p><strong>Asynchronous Detection Race:</strong> <code>kprobe</code> does not block execution. Delivering an event through <code>ringbuf</code> to a user-space daemon and issuing <code>kill()</code> takes <strong>50–500 microseconds</strong> (~150k–1.5M CPU cycles). A compiled payload runs <code>open → read → sendto</code> in ~15 microseconds; by the time <code>SIGKILL</code> lands, the secret has already left the NIC. Synchronous prevention requires Mount Namespace / Landlock isolation upfront or in-kernel <strong><code>BPF_PROG_TYPE_LSM</code></strong> / <code>FAN_OPEN_PERM</code> blocking.</p>
+  </div>
+</details>
+
+<details>
+    <summary>CRITIQUE 5.2 — Why is <code>inotify</code> structurally unsuitable for collecting security evidence inside an attacker-writable <code>/workspace</code>?</summary>
     <div class="details-body">
-      <p>
-        <strong>Answer:</strong> Landlock enforces denials but emits no observation log. During detonation we want controlled lure reads to be observed and recorded as proof of hostile intent—requiring an external telemetry sensor.
-      </p>
-    </div>
-  </details>
-  <details>
-    <summary>Question 5.3 — Why are <code>LSM</code> hooks more resistant to TOCTOU than syscall-entry <code>kprobe</code> hooks?</summary>
+    <p>Three fatal flaws: (1) <strong>Non-recursive watch race:</strong> rapid <code>mkdir("a"); mkdir("a/b"); open("a/b/pwn")</code> completes before user space can attach watches to the newly created subdirectories; (2) <strong>No offender PID</strong> in <code>struct inotify_event</code>; (3) <strong>Watch exhaustion:</strong> an attacker can saturate <code>fs.inotify.max_user_watches</code> to blind the monitor.</p>
+  </div>
+</details>
+
+<details>
+    <summary>CRITIQUE 5.3 — How does Tesseract's partitioned budget (<code>3 MiB mandatory / 2 MiB general</code>) stop log-flooding in <code>/tmp</code> from hiding a lure read — and what happens if the attacker overflows the kernel's own <code>fanotify</code> queue?</summary>
     <div class="details-body">
-      <p>
-        <strong>Answer:</strong> Syscall entry sees raw user-space pointers that another thread can still mutate. LSM hooks execute deeper in the kernel on resolved, kernel-owned <code>struct file</code> / <code>struct inode</code> objects after user-space arguments have already been copied and resolved.
-      </p>
-    </div>
-  </details>
-  <details>
-    <summary>Further Study — eBPF Labs &amp; Docs</summary>
-    <div class="details-body">
-      <ul class="support-list">
-        <li>
-          <span class="support-kind">Video · YouTube</span>
-          <a href="https://www.youtube.com/results?search_query=Liz+Rice+Tutorial+Getting+Started+with+eBPF" target="_blank" rel="noopener noreferrer">Liz Rice — Tutorial: Getting Started with eBPF</a>
-          <span class="support-meta">Clear walkthrough of verifier, JIT, and security tracing.</span>
-        </li>
-        <li>
-          <span class="support-kind">Interactive Lab</span>
-          <a href="https://isovalent.com/labs/" target="_blank" rel="noopener noreferrer">Isovalent Labs — eBPF &amp; Tetragon</a>
-          <span class="support-meta">Free browser-based Linux eBPF exercises.</span>
-        </li>
-      </ul>
-    </div>
-  </details>
+    <p>(1) Noise in <code>/tmp</code> can only fill the 2 MiB general bucket; the 3 MiB mandatory bucket stays reserved strictly for lure/critical-path events so they are never dropped by user-space quotas. (2) If the kernel's internal <code>fanotify</code> queue itself overflows, the kernel sets <code>FAN_Q_OVERFLOW</code>, triggering Tesseract's <strong><code>K-F-10</code> fail-closed</strong> rule: the run is stamped <code>INCOMPLETE</code> rather than clean, preventing an attacker from buying a clean audit report via DoS flooding.</p>
+  </div>
+</details>
 </div>
 
         <nav class="pager-bar" aria-label="Chapter navigation">

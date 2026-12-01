@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#F3EFE6">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Tesseract">
-  <title>cgroup v2 Hiyerarşisi, Kaynak Matematiği ve OOM Kanıtı · Tesseract Akademi</title>
+  <title>cgroup v2 Hiyerarşisi, Bellek/CPU Matematiği, PSI ve OOM Kanıtı · Tesseract Akademi</title>
   <link rel="icon" type="image/svg+xml" href="icon.svg">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="stylesheet" href="styles.css">
@@ -20,7 +20,7 @@
 
   <header class="masthead">
     <div class="masthead-brand">
-      <span class="masthead-code">MONOGRAPH // DERS 03 // LINUX İZOLASYONU II</span>
+      <span class="masthead-code">MONOGRAPH // DERS 03 // LINUX ÇEKİRDEK İZOLASYONU II</span>
       <a class="masthead-title" href="index.html">Tesseract Akademi</a>
     </div>
     <div class="masthead-actions">
@@ -80,144 +80,109 @@
       <article class="chapter-plate" aria-labelledby="main-heading">
         <header>
           <div class="plate-index">
-            <span>DERS 03 // LINUX İZOLASYONU II · ~25 DK OKUMA</span>
+            <span>DERS 03 // LINUX ÇEKİRDEK İZOLASYONU II · ~40 DK DERİN OKUMA</span>
             <button type="button" class="ctrl-btn" data-mark-done="ders-03" aria-pressed="false">Dersi okundu işaretle</button>
           </div>
-          <h1 id="main-heading" tabindex="-1">cgroup v2 Hiyerarşisi, Kaynak Matematiği ve OOM Kanıtı</h1>
-          <p class="chapter-question">Bir süreç ağacının bellek, CPU ve fork tüketimini çekirdek düzeyinde nasıl sınırlar, OOM anında kanıtı buharlaşmadan nasıl kurtarır ve sıfır kalıntıyı nasıl kanıtlarız?</p>
+          <h1 id="main-heading" tabindex="-1">cgroup v2 Hiyerarşisi, Bellek/CPU Matematiği, PSI ve OOM Kanıtı</h1>
+          <p class="chapter-question">cgroup v1 neden terk edildi; 5 katmanlı bellek muhasebesi (anon + page-cache + slab), memory.oom.group, CFS bandwidth, PSI (some/full), systemd transient scope ve WSL RLIMIT_CORE=1 keşfi.</p>
         </header>
         
         <div class="objectives-plate">
   <div class="callout-label">Bu Dersi Bitirdiğinde Kazanacağın Yetkinlikler</div>
   <ul>
-    <li>cgroup v1'in neden sorunlu olduğunu, cgroup v2'nin <strong>tek birleşik hiyerarşi</strong> ve <em>no internal processes</em> kurallarını açıklayabilmek.</li>
-    <li><code>memory.high</code>, <code>memory.max</code>, <code>memory.swap.max</code>, <code>memory.oom.group</code> ve <code>cpu.max</code> (quota/period) matematiğini yorumlayabilmek.</li>
-    <li><code>systemd</code> delegasyonu, transient scope yaşam döngüsü ve <code>CollectMode=inactive</code> ile OOM kanıtı koruma desenini uygulayabilmek.</li>
-    <li><code>cgroup.events</code> (<code>populated 0</code>) temizlik kanıtını ve WSL'deki <code>RLIMIT_CORE=1</code> keşfini açıklayabilmek.</li>
+    <li>cgroup v1'in yapısal kusurunu (çoklu hiyerarşi / writeback muhasebesi) ve cgroup v2'nin <strong>tek hiyerarşi + No Internal Processes</strong> kurallarını çekirdek düzeyinde ispatlayabilmek.</li>
+    <li><code>memory.min / low / high / max / swap.max</code> 5 katmanını ve <strong>anon bellek + page cache + kernel slab</strong> muhasebesini yorumlayabilmek.</li>
+    <li><code>cpu.max</code> (sert tavan) ile <code>cpu.weight</code> (orantılı paylaşım) farkını ve <strong>PSI (<code>some</code> vs <code>full</code>)</strong> metriklerini hesaplayabilmek.</li>
+    <li><code>systemd</code> delegasyonu, <code>CollectMode=inactive</code> ile OOM kanıtı koruma, <code>cgroup.events: populated 0</code> ve WSL <code>fs/coredump.c</code> <code>RLIMIT_CORE=1</code> mekanizmasını açıklayabilmek.</li>
   </ul>
 </div>
         <nav class="chapter-toc" aria-label="Bu dersteki başlıklar">
   <p class="chapter-toc-title">Bu Dersteki Bölümler</p>
   <ol>
-    <li><a href="#cgroup-v2-mimari">1. Neden rlimit Yetmez ve cgroup v2 Nasıl Çalışır?</a></li>
-    <li><a href="#bellek-cpu-matematigi">2. Bellek, CPU ve PID Denetleyicilerinin İç Matematiği</a></li>
-    <li><a href="#oom-kaniti">3. OOM Kanıtı Sorunu ve CollectMode=inactive Mühendisliği</a></li>
-    <li><a href="#calisma-sorulari-03">4. Akademik Çalışma Soruları</a></li>
+    <li><a href="#cgroup-v2-mimari">1. cgroup v1 Neden Çöktü? cgroup v2 ve "No Internal Processes" Kuralı</a></li>
+    <li><a href="#bellek-cpu-matematigi">2. 5-Katmanlı Bellek Muhasebesi, Page Cache Tuzağı ve CPU Matematiği</a></li>
+    <li><a href="#oom-kaniti">3. OOM Kanıtı, CollectMode=inactive ve WSL RLIMIT_CORE=1 İncelemesi</a></li>
+    <li><a href="#mimari-denetim-03">4. Kıdemli Mühendis Mimari Denetim Vakaları (Çözümlü)</a></li>
   </ol>
 </nav>
         
-<h2 id="cgroup-v2-mimari">1. Neden <code>rlimit</code> Yetmez ve cgroup v2 Nasıl Çalışır?</h2>
+<h2 id="cgroup-v2-mimari">1. cgroup v1 Neden Çöktü? cgroup v2 ve "No Internal Processes" Kuralı</h2>
 <p>
-  Klasik UNIX sistem çağrısı <code>setrlimit(2)</code> (ör. <code>RLIMIT_AS</code>, <code>RLIMIT_CPU</code>) sınırları <strong>tek bir sürece</strong> uygular. Zararlı bir program 50 çocuk süreç (<code>fork</code>) doğurup her birine 100 MiB bellek ayırtırsa, tekil <code>rlimit</code> hiçbirini durduramaz ama toplamda 5 GiB bellek tüketerek ana makineyi kilitler.
+  Klasik UNIX <code>setrlimit(2)</code> (<code>RLIMIT_AS</code>, <code>RLIMIT_CPU</code>) sınırları yalnızca <strong>tek bir sürece</strong> uygulanır; zararlı bir kod <code>fork()</code> ile 40 çocuk doğurup her birine 100 MiB ayırarak ana makineyi kolayca kilitler. Linux bu sorunu çözmek için 2007'de <strong>cgroup v1</strong>'i getirdi, ancak v1 kritik bir tasarım hatası taşıyordu: her denetleyici (<code>cpu</code>, <code>memory</code>, <code>blkio</code>) <strong>birbirinden bağımsız ayrı dizin ağaçları</strong> kurabiliyordu.
 </p>
 <p>
-  <strong>cgroup (Control Group)</strong> ise süreçleri bir ağaç (hiyerarşi) altında gruplar ve sınırları <strong>bütün alt ağacın toplamına</strong> uygular. Eski cgroup v1'de her kaynak (CPU, bellek, blkio) ayrı bağımsız ağaçlarda yaşadığı için bir sürecin bellek yazma (writeback) trafiğini hangi I/O grubuna fatura edeceği bile belirsizdi. <strong>cgroup v2</strong> bu kaosu iki katı kuralla çözdü:
+  Bunun somut felaketi <em>buffered I/O writeback</em> anında ortaya çıktı: bir süreç belleğe 200 MiB dosya verisi yazdığında çekirdek o kirli sayfaları (<em>dirty pages</em>) arka planda <code>kworker</code> çekirdek iş parçacığıyla diske boşaltır. v1'de <code>memory</code> ağacı ile <code>blkio</code> ağacı farklı olabildiği için, çekirdek bu disk I/O yükünü hangi cgroup'a fatura edeceğini bilemiyor ve I/O limitleri tamamen deliniyordu!
+</p>
+<p>
+  <strong>cgroup v2</strong> bu sorunu iki katı değişmezle (invariant) çözdü:
 </p>
 <ol>
-  <li><strong>Tek birleşik hiyerarşi (Unified Hierarchy):</strong> Tüm denetleyiciler (<code>cpu</code>, <code>memory</code>, <code>pids</code>, <code>io</code>) <code>/sys/fs/cgroup</code> altında tek bir dizin ağacını paylaşır.</li>
-  <li><strong>No Internal Processes (Ara düğümde süreç yasağı):</strong> Eğer bir cgroup dizininin alt çocuk cgroup'ları için bir denetleyici etkinleştirilmişse (<code>cgroup.subtree_control</code>), o ara dizinin kendi içinde (<code>cgroup.procs</code>) canlı süreç barınamaz — süreçler yalnızca <em>yaprak (leaf)</em> düğümlerde yaşar. Bu kural kaynak muhasebesinin her zaman belirsizliğe yer bırakmadan yapılmasını garanti eder.</li>
+  <li><strong>Tek Birleşik Hiyerarşi (Unified Hierarchy):</strong> Tüm denetleyiciler <code>/sys/fs/cgroup</code> altındaki tek ağaçta yaşar; bir süreç aynı anda tam olarak tek bir cgroup'a aittir.</li>
+  <li><strong>No Internal Processes (Ara Düğümde Süreç Yasağı):</strong> Kök dışındaki bir cgroup'un <code>cgroup.subtree_control</code> dosyasında çocukları için herhangi bir denetleyici (ör. <code>+memory +pids +cpu</code>) açıldıysa, o ara cgroup'un kendi <code>cgroup.procs</code> dosyasında <strong>canlı süreç bulunamaz</strong>! Süreçler yalnızca <em>yaprak (leaf)</em> düğümlerde yaşar. Neden? Çünkü bir ara düğümdeki süreç ile onun alt çocuk cgroup'u arasında kaynak rekabeti doğarsa çekirdeğin hiyerarşik muhasebe denklemi belirsizleşir!</li>
 </ol>
 
 <figure class="specimen-plate">
   <figcaption id="spec-cgroup-tree" class="specimen-caption">
-    <span>HİYERARŞİ // /sys/fs/cgroup ALTINDA SYSTEMD SCOPE YAPISI</span>
+    <span>HİYERARŞİ // SYSTEMD DELEGASYONU VE YAPRAK SCOPE DOSYALARI</span>
     <span class="specimen-tag">TEK YAZICI KURALI: SYSTEMD</span>
   </figcaption>
-  <pre role="region" aria-labelledby="spec-cgroup-tree" tabindex="0"><code>/sys/fs/cgroup/
-├── cgroup.controllers              # Çekirdekte mevcut denetleyiciler: cpuset cpu io memory pids
-├── user.slice/user-1000.slice/
-│   └── user@1000.service/          # Delegasyon (yetki devri) noktası
-│       ├── cgroup.subtree_control  # "+memory +pids +cpu" etkin olmalı!
-│       └── app.slice/
-│           └── ajan-demo-a4f1.scope/   # Her iş için tek kullanımlık YAPRAK cgroup
-│               ├── cgroup.procs        # Sadece kafes süreçlerinin PID listesi
-│               ├── cgroup.events       # populated 1 -> iş bitince MUST be populated 0
-│               ├── memory.max          # 268435456 (256 MiB sert tavan)
-│               ├── memory.swap.max     # 0 (swap kapalı: diskle sınırı erteleyemez)
-│               ├── memory.events       # low / high / max / oom / oom_kill / oom_group_kill
-│               ├── memory.peak         # İş boyunca ulaşılan en yüksek bellek (bayt)
-│               ├── pids.max            # 16 (fork bomb 17. süreçte EAGAIN alır)
-│               └── cpu.max             # 50000 100000 (her 100 ms'de en çok 50 ms = %50 çekirdek)</code></pre>
+  <pre role="region" aria-labelledby="spec-cgroup-tree" tabindex="0"><code>/sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/
+├── cgroup.controllers              # Çekirdeğin bu düğüme verdiği yetenekler: cpu io memory pids
+├── cgroup.subtree_control          # Çocuklara aktarılanlar: "+memory +pids +cpu"
+└── app.slice/
+    └── ajan-demo-a4f1.scope/       # İşe özel YAPRAK düğüm (CollectMode=inactive)
+        ├── cgroup.procs            # Yalnızca kafesteki PID'ler
+        ├── cgroup.events           # "populated 1" -&gt; iş bitince MUTLAKA "populated 0"
+        ├── memory.current          # Anlık toplam (anon + file page cache + kernel slab + sock)
+        ├── memory.peak             # İş boyunca ulaşılan tepe bayt
+        ├── memory.max              # 268435456 (256 MiB sert tavan)
+        ├── memory.swap.max         # 0 (swap tamamen kapalı!)
+        ├── memory.oom.group        # 1 = tüm grubu atomik öldür; 0 = en büyük tek süreci
+        ├── memory.events           # low / high / max / oom / oom_kill / oom_group_kill
+        ├── memory.pressure         # PSI: some avg10=0.00 ... / full avg10=0.00 ...
+        ├── pids.max                # 16 (fork bomb 17. süreçte EAGAIN alır)
+        └── cpu.max                 # 50000 100000 (100 ms periyotta 50 ms = %50 çekirdek)</code></pre>
 </figure>
 
-<h2 id="bellek-cpu-matematigi">2. Bellek, CPU ve PID Denetleyicilerinin İç Matematiği</h2>
+<h2 id="bellek-cpu-matematigi">2. 5-Katmanlı Bellek Muhasebesi, Page Cache Tuzağı ve CPU Matematiği</h2>
 <p>
-  Bir güvenlik mühendisi için sadece "limit koydum" demek yetmez; çekirdeğin o limite yaklaşınca <strong>tam olarak nasıl tepki verdiğini</strong> bilmek gerekir:
+  Pek çok mühendis <code>memory.current</code> değerini yalnızca Python/Node sürecinin <code>malloc()</code> ile ayırdığı yığın (<em>anonymous memory</em>) sanır. <strong>Yanlış!</strong> cgroup v2'de <code>memory.current</code> dört büyük bileşenin toplamıdır:
 </p>
+<ul>
+  <li><strong>Anonim Bellek (<code>anon</code>):</strong> Heap, stack ve <code>mmap(MAP_ANONYMOUS)</code>.</li>
+  <li><strong>Dosya Sayfa Önbelleği (<code>file</code> / Page Cache) &amp; <code>tmpfs</code>:</strong> Diskten okunan dosyaların çekirdek önbelleği <em>ve kafes içi <code>/tmp</code> (<code>tmpfs</code>) üzerine yazılan tüm baytlar!</em> Yani <code>/tmp</code> için <code>--size</code> koymasan bile <code>tmpfs</code> kullanımı doğrudan <code>memory.max</code>'ten yer.</li>
+  <li><strong>Çekirdek Slab Belleği (<code>slab</code> / <code>kmem</code>):</strong> Sürecin açtığı milyonlarca dentry, inode ve dosya tanımlayıcısının çekirdek tarafındaki bellek maliyeti (eski çekirdeklerde <code>kmem</code> sayılmazdı, saldırgan sonsuz küçük dosya açıp host RAM'ini patlatabilirdi!).</li>
+  <li><strong>Soket Tamponları (<code>sock</code>):</strong> Ağ/Unix soketi gönderim-alım tamponları.</li>
+</ul>
 
 <div class="table-wrapper" tabindex="0" role="region" aria-labelledby="t3-math">
   <table>
-    <caption id="t3-math">Tablo 3.1 — cgroup v2 bellek ve CPU parametrelerinin çekirdekteki çalışma mantığı</caption>
+    <caption id="t3-math">Tablo 3.1 — cgroup v2 bellek (5 katman) ve CPU (weight vs max) parametreleri</caption>
     <thead>
-      <tr>
-        <th scope="col">Ayar Dosyası</th>
-        <th scope="col">Örnek Değer</th>
-        <th scope="col">Çekirdekteki Davranışı</th>
-      </tr>
+      <tr><th scope="col">Parametre</th><th scope="col">Tür</th><th scope="col">Çekirdekteki Kesin Davranış</th></tr>
     </thead>
     <tbody>
-      <tr>
-        <th scope="row"><code>memory.high</code></th>
-        <td data-label="Örnek Değer"><code>200M</code></td>
-        <td data-label="Davranış"><strong>Yumuşak fren (throttling):</strong> Aşılınca süreç hemen öldürülmez; bellek geri kazanımı (reclaim) zorlanır ve tahsisler agresif biçimde yavaşlatılır.</td>
-      </tr>
-      <tr>
-        <th scope="row"><code>memory.max</code></th>
-        <td data-label="Örnek Değer"><code>256M</code></td>
-        <td data-label="Davranış"><strong>Sert tavan:</strong> Geri kazanım yetmezse çekirdek anında cgroup-içi <strong>OOM Killer</strong>'ı tetikler ve <code>SIGKILL (-9)</code> yollar.</td>
-      </tr>
-      <tr>
-        <th scope="row"><code>memory.swap.max</code></th>
-        <td data-label="Örnek Değer"><code>0</code></td>
-        <td data-label="Davranış">Swap'ı sıfırlar. Kapatmazsan zararlı süreç 256 MiB RAM'i aşıp gigabaytlarca diski (swap) şişirerek sistemi süründürebilir.</td>
-      </tr>
-      <tr>
-        <th scope="row"><code>memory.oom.group</code></th>
-        <td data-label="Örnek Değer"><code>1</code> vs <code>0</code></td>
-        <td data-label="Davranış"><code>0</code> iken OOM Killer yalnızca en çok bellek yiyen tek süreci öldürür; <code>1</code> iken cgroup'taki <strong>tüm süreçleri</strong> tek seferde öldürür (yarım kalmış iş bırakmaz).</td>
-      </tr>
-      <tr>
-        <th scope="row"><code>cpu.max</code></th>
-        <td data-label="Örnek Değer"><code>50000 100000</code></td>
-        <td data-label="Davranış">CFS Bandwidth Control: İkinci sayı dönem (<code>100.000 µs = 100 ms</code>), ilk sayı kota (<code>50.000 µs = 50 ms</code>). Oran = <code>0.5</code> çekirdek. Kota dolunca süreç periyot bitene kadar duraklatılır ve <code>cpu.stat</code> içindeki <code>nr_throttled</code> artar.</td>
-      </tr>
-      <tr>
-        <th scope="row"><code>pids.max</code></th>
-        <td data-label="Örnek Değer"><code>16</code></td>
-        <td data-label="Davranış">Alt süreç ve iş parçacığı (thread) toplam tavanı. 17. <code>clone()</code> doğrudan <code>EAGAIN</code> döner; <code>pids.events</code> içindeki <code>max</code> sayacı artar.</td>
-      </tr>
+      <tr><th scope="row"><code>memory.min</code> / <code>low</code></th><td data-label="Tür">Alt Koruma</td><td data-label="Davranış">Sistem baskı altındayken bu cgroup'un bellek sayfalarının geri alınmasını (reclaim) engeller (<code>min</code> sert, <code>low</code> yumuşak).</td></tr>
+      <tr><th scope="row"><code>memory.high</code></th><td data-label="Tür">Yumuşak Tavan</td><td data-label="Davranış">Aşılınca süreç öldürülmez, agresif reclaim + gecikme (throttling) uygulanır; <code>memory.events:high</code> artar.</td></tr>
+      <tr><th scope="row"><code>memory.max</code></th><td data-label="Tür">Sert Tavan</td><td data-label="Davranış">Reclaim yetmezse anında cgroup içi <strong>OOM Killer</strong> çalışır ve <code>SIGKILL (-9)</code> yollar.</td></tr>
+      <tr><th scope="row"><code>memory.swap.max=0</code></th><td data-label="Tür">Swap Yasağı</td><td data-label="Davranış">Sürecin 256 MiB sınırını diske (swap) taşırıp I/O çırpınması (thrashing) yapmasını engeller.</td></tr>
+      <tr><th scope="row"><code>cpu.weight</code> (1–10000)</th><td data-label="Tür">Orantılı Paylaşım</td><td data-label="Davranış">Yalnızca CPU <em>çekişmeli</em> (dolu) olduğunda pay dağıtır; makine boşsa süreç %100 CPU kullanabilir!</td></tr>
+      <tr><th scope="row"><code>cpu.max</code> (<code>quota period</code>)</th><td data-label="Tür">Sert Bant Genişliği</td><td data-label="Davranış">Makine tamamen boş olsa bile sınırı aşamaz! <code>50000 100000</code> = her 100 ms'de en çok 50 ms (%50 tek çekirdek); aşım <code>nr_throttled</code> sayacını artırır.</td></tr>
     </tbody>
   </table>
 </div>
 
-<h3>Delegasyon (Yetki Devri) ve "Tek Yazıcı Kuralı"</h3>
+<h2 id="oom-kaniti">3. OOM Kanıtı, <code>CollectMode=inactive</code> ve WSL <code>RLIMIT_CORE=1</code> İncelemesi</h2>
 <p>
-  Linux cgroup v2 belgelerinin en sert uyarısı şudur: <strong>Bir cgroup alt ağacını aynı anda iki farklı yönetici (örneğin hem <code>systemd</code> hem kendi Python kodun) elle kurcalamamalıdır.</strong> Aksi hâlde <code>systemd</code> yeniden yüklenince senin elle yazdığın limitleri sessizce silebilir. Bu yüzden biz cgroup dosyalarına doğrudan <code>mkdir</code> yapmayız; tüm sınırları <code>systemd-run --scope -p MemoryMax=... -p TasksMax=... -p CPUQuota=...</code> üzerinden <code>systemd</code>'nin kendisine kurdururuz.
-</p>
-
-<h2 id="oom-kaniti">3. OOM Kanıtı Sorunu ve <code>CollectMode=inactive</code> Mühendisliği</h2>
-<p>
-  Diyelim ki kafesteki paket <code>returncode = -9</code> (<code>SIGKILL</code>) ile öldü. Adli inceleme raporu şu soruya dürüst yanıt vermek zorundadır: <em>"Bu süreç bellek sınırını aştığı için çekirdek OOM Killer tarafından mı öldürüldü, yoksa zaman aşımı yüzünden denetçi mi <code>SIGKILL</code> attı?"</em>
+  OOM Killer bir süreci seçerken her sürecin <code>oom_score</code> değerine (bellek oranı + <code>/proc/[pid]/oom_score_adj</code>) bakar. Eğer <code>memory.oom.group=0</code> ise yalnız en çok RAM yiyen çocuk ölür, diğer çocuklar bozuk yarım durumla yaşamaya devam edebilir. <code>memory.oom.group=1</code> ise cgroup'taki tüm süreçleri atomik öldürür — ancak dikkat: eğer <code>systemd</code>'nin başlatıcı yardımcısı da aynı scope içindeyse kendi kapanış kaydını yazmadan o da öldürülebilir (bu yüzden Tesseract dış <code>systemd</code> OOM durumunu <code>CollectMode=inactive</code> ile dışarıdan okur!).
 </p>
 
 <div class="attack-plate">
-  <div class="attack-plate-head">Gizli Tuzak · <code>systemd-run --collect</code> Kanıtı Nasıl Yok Eder?</div>
+  <div class="attack-plate-head">Adli Kanıt Tuzağı · <code>--collect</code> vs. <code>CollectMode=inactive</code></div>
   <p>
-    Pek çok öğretici örnekte <code>systemd-run --scope --collect</code> önerilir. Ne var ki <code>--collect</code> şu anlama gelir: "Birim başarısız olup bittiği milisaniyede <code>systemd</code> birimi ve cgroup klasörünü otomatik silsin!" Süreç OOM yüzünden öldüğünde sen <code>memory.events</code> dosyasını okumaya gidene kadar klasör çoktan silinmiş olur ve elinde yalnızca belirsiz bir <code>-9</code> kalır.
-  </p>
-  <p>
-    <strong>Çözüm (G023):</strong> <code>CollectMode=inactive</code> seçilir. Böylece normal biten birimler temizlenirken, OOM veya hata ile başarısız olan birim <strong>dış denetçi <code>systemd</code> OOM sonucunu ve sayaçları okuyup kanıta yazana kadar</strong> tutulur; doğrulama bitince denetçi bilinçli olarak <code>reset-failed</code> ile kapatır.
+    <code>systemd-run --scope --collect</code> kullanırsan, süreç OOM yüzünden öldüğü milisaniyede <code>systemd</code> birimi ve cgroup klasörünü siler; geriye yalnızca belirsiz bir <code>returncode = -9</code> kalır. <code>CollectMode=inactive</code> seçildiğinde ise başarısız (OOM/hata) birim, dış denetçi <code>systemd</code>'nin <code>Result=oom-kill</code> kaydını ve kalan sayaçları okuyup doğrulayana kadar sistemde tutulur; ancak doğrulama bittikten sonra <code>reset-failed</code> ile temizlenir.
   </p>
 </div>
-
-<h3>Çift Kapılı Doğrulama ve Sıfır Kalıntı İspatı</h3>
-<p>
-  Güvenlikte "ayar istedik" kanıt değildir; <strong>"çekirdekte fiilen etkin olduğunu ölçtük"</strong> kanıttır:
-</p>
-<ul>
-  <li><strong>Başlatma öncesi kapı:</strong> Hem dış supervisor hem de scope içindeki yardımcı, kendi cgroup yolunun gerçekten beklenen scope olduğunu ve <code>memory.max</code> / <code>pids.max</code> değerlerinin <code>max</code> (sınırsız) olmadığını doğrulamadan hedef kodu <code>exec</code> etmez.</li>
-  <li><strong>Kapanış sonrası temizlik kapısı:</strong> Scope'a kill/stop gönderildikten sonra yalnızca ana sürecin bitmesi yetmez; cgroup'taki <code>cgroup.events</code> dosyasının <code>populated 0</code> olması (içeride tek bir yetim çocuk/torun süreç kalmaması) ve <code>systemd</code> biriminin <code>inactive/not-found</code> durumuna inmesi doğrulanır.</li>
-</ul>
 
 <div class="code-bridge">
   <div class="code-bridge-head">Tesseract Mimarisiyle Köprü (G023 &amp; E2 D4)</div>
@@ -228,40 +193,43 @@
     <span class="file-chip">lab/06-cgroup-bellek.py</span>
   </div>
   <p>
-    <strong>WSL Çökme Dökümü Keşfi (<code>RLIMIT_CORE=1</code>):</strong> Denetçi testlerimizde <code>SIGSEGV</code> ile kasten çöken süreçlerin WSL'de <code>%LOCALAPPDATA%\Temp\wsl-crashes</code> klasörüne bellek dökümü (core dump) düşürebildiği görüldü. Klasik refleks <code>RLIMIT_CORE=0</code> koymaktır; ancak Linux çekirdeğinde <code>core_pattern</code> bir boru işleyicisine (<code>|...</code>) ayarlıysa çekirdek <code>RLIMIT_CORE=0</code> değerini yok sayar! Ölçümle doğruladığımız çözüm: <strong><code>RLIMIT_CORE=1</code></strong> (1 bayt sınırında çekirdek boru işleyicisine döküm yazmayı durdurur) + <code>seccomp</code> içinde <code>prlimit64</code> ile <code>RLIMIT_CORE</code>'u <code>0</code>'a indirmeyi yasaklamak!
+    <strong>Çift Kapılı Başlatma &amp; Sıfır Kalıntı:</strong> Hem dış supervisor hem scope içindeki yardımcı gerçek çekirdek dosyalarını okuyup <code>memory.max != "max"</code> ve <code>pids.max != "max"</code> olduğunu doğrulamadan hedefi başlatmaz (kök veya <code>rlimit</code> fallback'i sıfırdır). İş bitiminde <code>cgroup.events</code> dosyasının <code>populated 0</code> olduğu doğrulanır.
+  </p>
+  <p>
+    <strong>WSL <code>fs/coredump.c</code> ve <code>RLIMIT_CORE=1</code> Keşfi:</strong> Linux'ta <code>/proc/sys/kernel/core_pattern</code> bir boru programıyla (<code>|...</code>) başlıyorsa, çekirdek <code>RLIMIT_CORE=0</code> değerinde bile çökme dökümünü boru işleyicisine yollayıp WSL'de host'taki <code>%LOCALAPPDATA%\Temp\wsl-crashes</code> klasörüne bellek dökümü bırakabiliyor. Ölçümle kanıtlanan savunma: tüm kafeslerde <strong><code>RLIMIT_CORE=1</code></strong> (1 bayt tavanı boru işleyicisini durdurur) + <code>seccomp</code> içinde <code>prlimit64</code> ile <code>RLIMIT_CORE</code>'u <code>0</code>'a indirmeyi yasaklamak!
   </p>
 </div>
 
 <div class="horizon-plate">
-  <div class="horizon-plate-head">Ufuk Açan İleri Perspektif · PSI (Pressure Stall Information) ve eBPF Cgroup Kancaları</div>
+  <div class="horizon-plate-head">Ufuk Açan İleri Perspektif · PSI (Pressure Stall Information: <code>some</code> vs. <code>full</code>)</div>
   <p>
-    Modern Linux çekirdeklerinde her cgroup v2 dizininde <code>memory.pressure</code>, <code>cpu.pressure</code> ve <code>io.pressure</code> (<strong>PSI</strong>) dosyaları bulunur. PSI, yalnızca "kaç bayt bellek kullanıldı" değil, <em>"süreçler zamanlarının yüzde kaçında bellek/CPU bekleyerek kilitlendi"</em> metriğini verir. Büyük ölçekli çok kiracılı (multi-tenant) ajan kümelerinde (ör. Facebook'un <code>oomd</code> ve <code>systemd-oomd</code>), sistem tamamen donmadan önce sorunlu işi erken kesmek için PSI eşikleri kullanılır.
+    <code>memory.pressure</code> iki satır basar: <strong><code>some</code></strong> (en az <em>bir</em> görev bellek beklediği için takıldığı zaman yüzdesi) ve <strong><code>full</code></strong> (cgroup'taki <em>tüm</em> görevlerin aynı anda bellek bekleyip hiçbir iş yapamadığı zaman yüzdesi — 10s, 60s, 300s ortalamalarıyla). Büyük bulut kümelerinde <code>systemd-oomd</code>, çekirdek OOM Killer'ın makineyi dondurmasını beklemeden <code>full avg10 &gt; %50</code> gibi PSI eşikleriyle sorunlu işi erken keser.
   </p>
 </div>
 
-<h2 id="calisma-sorulari-03">4. Akademik Çalışma Soruları</h2>
+<h2 id="mimari-denetim-03">4. Kıdemli Mühendis Mimari Denetim Vakaları (Çözümlü)</h2>
 <div class="accordion-group">
   <details>
-    <summary>Soru 3.1 — Bir süreç içinde <code>memory.max = 128M</code> ama <code>memory.swap.max</code> ayarına dokunulmamış (varsayılan <code>max</code>). Kötü niyetli bir paket bu sistemi nasıl kilitleyebilir?</summary>
+    <summary>Vaka 3.1 — Bir ekip <code>cpu.weight=100</code> vererek zararlı paketin host CPU'sunun %10'unu geçemeyeceğini sanıyor. Kripto madencisi paket çalıştığında host'un tüm 8 çekirdeği %100'e vuruyor. Neden?</summary>
     <div class="details-body">
       <p>
-        <strong>Çözüm:</strong> Paket 128 MiB'tan fazla bellek ayırdığında çekirdek OOM Killer'ı tetiklemek yerine eski bellek sayfalarını diske (swap alanına) boşaltır. Paket sürekli rastgele sayfalara yazarak <em>swap thrashing</em> (disk çırpınması) yaratır; hem tüm makinenin I/O bant genişliğini boğar hem de 128 MiB limitini aşmasına rağmen uzun süre öldürülmez. Bu yüzden <code>memory.swap.max=0</code> (systemd'de <code>MemorySwapMax=0</code>) zorunludur.
+        <strong>Çözüm:</strong> <code>cpu.weight</code> (eski <code>cpu.shares</code>) yalnızca sistemde <em>rekabet eden başka CPU-yoğun süreçler varken</em> orantılı paylaşım yapar; makine boştaysa süreç çekirdeklerin %100'ünü alır! Mutlak üst sınır koymak için mutlaka <strong><code>cpu.max</code></strong> (CFS Bandwidth Control — systemd'de <code>CPUQuota=50%</code>) kullanılmalıdır.
       </p>
     </div>
   </details>
   <details>
-    <summary>Soru 3.2 — <code>cpu.max</code> değeri <code>25000 100000</code> ile <code>250000 1000000</code> aynı %25 CPU oranını verir. Peki gerçek çalışma davranışında farkları nedir?</summary>
+    <summary>Vaka 3.2 — Kafeste <code>memory.max=256M</code> ve <code>memory.swap.max=0</code> ayarlı, ama paket Python'da yalnızca 10 MiB RAM ayırdığı hâlde OOM yiyip öldü! Paket o sırada <code>/tmp/big.bin</code> dosyasına 260 MiB yazıyordu. Ne oldu?</summary>
     <div class="details-body">
       <p>
-        <strong>Çözüm:</strong> İlk ayarda (100 ms periyot) süreç en fazla 25 ms kesintisiz çalışıp 75 ms bekler; gecikme (latency) düşüktür ve CPU kullanımı zamana düzgün yayılır. İkinci ayarda (1 saniye periyot) süreç 250 ms boyunca tam hızla koşup sonra 750 ms tamamen donar (<em>bursty / takılmalı</em> davranış). Etkileşimli veya zaman aşımına duyarlı ajan testlerinde kısa periyot (100 ms) çok daha öngörülebilir çalışır.
+        <strong>Çözüm:</strong> Kafesteki <code>/tmp</code> bir <strong><code>tmpfs</code></strong> (RAM tabanlı dosya sistemi) bağlamasıdır. cgroup v2'de <code>tmpfs</code> sayfaları doğrudan o cgroup'un <code>memory.current</code> (<code>shmem/file</code>) muhasebesine yazılır. 10 MiB Python + 250 MiB <code>tmpfs</code> = 260 MiB &gt; 256 MiB → OOM Killer! Bu yüzden <code>/tmp</code> için ayrıca dar bir <code>--size</code> (ör. 1–16 MiB) vermek hem disk/RAM ayrımını netleştirir hem de temiz <code>ENOSPC</code> hatası döndürür.
       </p>
     </div>
   </details>
   <details>
-    <summary>Soru 3.3 — Neden <code>RLIMIT_CORE=0</code> bazı Linux/WSL sistemlerinde core dump üretimini durdurmazken <code>RLIMIT_CORE=1</code> durdurur?</summary>
+    <summary>Vaka 3.3 — Bir geliştirici <code>systemd</code> scope'u açtıktan sonra Python'dan doğrudan <code>/sys/fs/cgroup/.../memory.max</code> dosyasına elle yazarak limiti güncelliyor. Bir hafta sonra limitlerin sessizce sıfırlandığı fark ediliyor. Neden?</summary>
     <div class="details-body">
       <p>
-        <strong>Çözüm:</strong> Linux çekirdeğinin <code>fs/coredump.c</code> mantığında, <code>/proc/sys/kernel/core_pattern</code> bir boru programıyla (<code>|...</code>) başlıyorsa çekirdek <code>RLIMIT_CORE == 0</code> durumunu özel olarak boruya aktarabilir. <code>RLIMIT_CORE = 1</code> verildiğinde ise boru işleyicisi 1 bayta sığmayan dökümü yazmadan vazgeçer.
+        <strong>Çözüm:</strong> cgroup v2'nin <strong>Tek Yazıcı Kuralı (Single Writer Rule)</strong> ihlali! <code>systemd</code> o hiyerarşinin sahibidir; <code>daemon-reload</code> veya birim güncellemesi olduğunda kendi kayıtlı birim ayarlarını cgroup dosyalarına geri yazar ve dışarıdan elle yazılmış limitleri ezer. Tüm ayarlar <code>systemd-run</code> / <code>systemctl set-property</code> üzerinden yapılmalı, cgroup dosyaları yalnızca <em>salt-okunur doğrulama</em> için okunmalıdır.
       </p>
     </div>
   </details>
@@ -272,17 +240,17 @@
         <li>
           <span class="support-kind">Resmî Belge</span>
           <a href="https://docs.kernel.org/admin-guide/cgroup-v2.html" target="_blank" rel="noopener noreferrer">Linux Kernel Documentation — Control Group v2</a>
-          <span class="support-meta">No Internal Processes, Delegation, Memory, CPU, PIDs ve PSI bölümleri.</span>
+          <span class="support-meta">Unified Hierarchy, No Internal Processes, Delegation, Memory, CPU, PIDs ve PSI.</span>
         </li>
         <li>
           <span class="support-kind">Belge</span>
-          <a href="https://www.freedesktop.org/software/systemd/man/latest/systemd.resource-control.html" target="_blank" rel="noopener noreferrer">systemd.resource-control(5) Manual Page</a>
-          <span class="support-meta"><code>MemoryMax</code>, <code>MemorySwapMax</code>, <code>TasksMax</code>, <code>CPUQuota</code> ve <code>CollectMode</code> ayrıntıları.</span>
+          <a href="https://www.freedesktop.org/software/systemd/man/latest/systemd.resource-control.html" target="_blank" rel="noopener noreferrer">systemd.resource-control(5)</a>
+          <span class="support-meta"><code>MemoryMax</code>, <code>MemorySwapMax</code>, <code>CPUQuota</code> ve <code>CollectMode</code> ayrıntıları.</span>
         </li>
         <li>
           <span class="support-kind">Etkileşimli Lab</span>
-          <a href="https://labs.iximiuz.com/" target="_blank" rel="noopener noreferrer">iximiuz Labs — Linux Cgroups v2 &amp; Resource Isolation</a>
-          <span class="support-meta">Gerçek Linux ortamında OOM ve CPU throttling deneyleri.</span>
+          <a href="https://labs.iximiuz.com/" target="_blank" rel="noopener noreferrer">iximiuz Labs — Cgroups v2 &amp; Resource Control</a>
+          <span class="support-meta">Canlı Linux ortamında OOM, tmpfs muhasebesi ve CPU throttling pratiği.</span>
         </li>
       </ul>
     </div>

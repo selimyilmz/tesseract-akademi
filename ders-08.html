@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#F3EFE6">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Tesseract">
-  <title>Kanıt Mühendisliği, in-toto/DSSE, Sigstore ve Mutasyon Testi · Tesseract Akademi</title>
+  <title>Kanıt Mühendisliği: Hash Zinciri, in-toto/DSSE, SLSA, Sigstore, Reproducible Builds ve Mutasyon Testi · Tesseract Akademi</title>
   <link rel="icon" type="image/svg+xml" href="icon.svg">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="stylesheet" href="styles.css">
@@ -80,166 +80,226 @@
       <article class="chapter-plate" aria-labelledby="main-heading">
         <header>
           <div class="plate-index">
-            <span>DERS 08 // KANIT MÜHENDİSLİĞİ VE TEDARİK ZİNCİRİ · ~30 DK OKUMA</span>
+            <span>DERS 08 // KANIT MÜHENDİSLİĞİ VE TEDARİK ZİNCİRİ · ~45 DK DERİN OKUMA</span>
             <button type="button" class="ctrl-btn" data-mark-done="ders-08" aria-pressed="false">Dersi okundu işaretle</button>
           </div>
-          <h1 id="main-heading" tabindex="-1">Kanıt Mühendisliği, in-toto/DSSE, Sigstore ve Mutasyon Testi</h1>
-          <p class="chapter-question">Bir test raporunu üçüncü taraflarca kriptografik olarak doğrulanabilir bir belgeye nasıl dönüştürür, uzun ömürlü özel anahtar taşımadan nasıl imzalar ve güvenlik testlerimizin kendisini nasıl sınarız?</p>
+          <h1 id="main-heading" tabindex="-1">Kanıt Mühendisliği: Hash Zinciri, in-toto/DSSE, SLSA, Sigstore, Reproducible Builds ve Mutasyon Testi</h1>
+          <p class="chapter-question">Özet zinciri vs Merkle Ağacı, src/events.py şema v2, DSSE PAE bayt biçimi, SLSA L0–L3, anahtarsız Sigstore (Fulcio + Rekor) vs çevrimdışı RFC 3161 TSA, SOURCE_DATE_EPOCH ve Mutasyon Testi matematiği.</p>
         </header>
         
         <div class="objectives-plate">
   <div class="callout-label">Bu Dersi Bitirdiğinde Kazanacağın Yetkinlikler</div>
   <ul>
-    <li>Hash zincirli olay günlüğünün (<code>prev_sha256</code>) neyi kanıtlayıp neyi kanıtlamadığını ve log enjeksiyonu/bastırma savunmasını (<code>\u{xxxx}</code>) açıklayabilmek.</li>
-    <li>Modern tedarik zinciri kanıt yığınını (<strong>DSSE zarfı → in-toto Statement → Subject + SLSA Provenance Predicate</strong>) katman katman okuyabilmek.</li>
-    <li><strong>Sigstore</strong> anahtarsız imzalama mekanizmasını (<strong>OIDC + Fulcio kısa ömürlü sertifika + Rekor Merkle Tree şeffaflık günlüğü</strong>) ve <strong>RFC 3161</strong> zaman damgasını kavrayabilmek.</li>
-    <li><strong>Mutasyon Testi (Mutation Testing)</strong> yönteminin neden klasik %100 kod kapsamından çok daha sert bir güvenlik güvencesi verdiğini örneklerle savunabilmek.</li>
+    <li>Doğrusal özet zinciri (<code>H<sub>i</sub> = SHA256(H<sub>i-1</sub> || E<sub>i</sub>)</code>) ile <strong>Merkle Ağacı</strong> (<code>O(log n)</code> dahil-olma ve tutarlılık kanıtı) farkını ve dış çapa olmadan yerel zincirin neden kesilme/yeniden-yazma saldırısına açık olduğunu kanıtlayabilmek.</li>
+    <li><strong>in-toto v1 + DSSE PAE</strong> (Pre-Authentication Encoding) tam bayt biçimini ve <strong>SLSA v1.0 (L0–L3)</strong> seviyelerinin yalıtılmış inşa platformu şartını açıklayabilmek.</li>
+    <li><strong>Sigstore (Cosign + Fulcio OIDC + Rekor)</strong> anahtarsız imzalama döngüsünü çevrimdışı <strong>RFC 3161 TSA</strong> ve <strong>Reproducible Builds (<code>SOURCE_DATE_EPOCH</code>)</strong> ile karşılaştırabilmek.</li>
+    <li><strong>Mutasyon Testi</strong> skorunu (<code>MS = Killed / (Total − Equivalent)</code>), operatör sınıflarını (<code>ROR/AOR/LCR/SDL</code>) ve %100 satır kapsamının neden güvenlik güvencesi vermediğini ispatlayabilmek.</li>
   </ul>
 </div>
         <nav class="chapter-toc" aria-label="Bu dersteki başlıklar">
   <p class="chapter-toc-title">Bu Dersteki Bölümler</p>
   <ol>
-    <li><a href="#kanit-zinciri">1. Değiştirme-Kanıtlı Günlükler (Tamper-Evident Hash Chain)</a></li>
-    <li><a href="#intoto-dsse-slsa">2. Yazılım Tedarik Zinciri Yığını: DSSE, in-toto ve SLSA Provenance</a></li>
-    <li><a href="#sigstore-merkle">3. Sigstore: Uzun Ömürlü Özel Anahtar Tutma Kabusu Nasıl Biter?</a></li>
-    <li><a href="#mutasyon-testi">4. Güvenlik Doğrulama Disiplini: Mutasyon Testi (Mutation Testing)</a></li>
-    <li><a href="#calisma-sorulari-08">5. Akademik Çalışma Soruları</a></li>
+    <li><a href="#kanit-zinciri">1. Değiştirildiği Anlaşılır Kanıt: Hash Zinciri vs Merkle Ağacı</a></li>
+    <li><a href="#intoto-dsse-slsa">2. in-toto Attestation v1, DSSE PAE Bayt Biçimi ve SLSA v1.0</a></li>
+    <li><a href="#sigstore-merkle">3. Sigstore (Anahtarsız İmzalama) vs Çevrimdışı RFC 3161 TSA & Reproducible Builds</a></li>
+    <li><a href="#mutasyon-testi">4. Mutasyon Testi: %100 Satır Kapsamı Neden Güvenlik İllüzyonudur?</a></li>
+    <li><a href="#calisma-sorulari-08">5. Kıdemli Mimari Tasarım Eleştirileri (Çalışılmış Çözümler)</a></li>
   </ol>
 </nav>
         
-<h2 id="kanit-zinciri">1. Değiştirme-Kanıtlı Günlükler (Tamper-Evident Hash Chain)</h2>
+<h2 id="kanit-zinciri">1. Değiştirildiği Anlaşılır Kanıt: Hash Zinciri vs Merkle Ağacı</h2>
 <p>
-  Tesseract'ta her çalıştırma, tüm bileşenlerin (<code>supervisor</code>, <code>sensor</code>, <code>gateway</code>, <code>declared</code>) ortak şemayla yazdığı bir JSONL olay günlüğü (<code>src/events.py</code>) üretir. Her satır bir önceki satırın SHA-256 özetini (<code>prev_sha256</code>) içerir; 0. satırın başlangıç tohumu ise <code>run_id</code>'den türetilir.
+  Güvenlik testi yapıp düz bir metin günlüğüne (<code>run.log</code>) <em>"her şey temiz"</em> yazmak kanıt değildir; diske yazma erişimi olan herhangi bir süreç (veya bozuk bir boru hattı) aradaki tek bir satırı sessizce silebilir. Kanıt mühendisliği, kayıtların bütünlüğünü <strong>kriptografik bağlama</strong> ile kurar.
 </p>
 <p>
-  <strong>Kriptografik dürüstlük sınırı:</strong>
+  <strong>Doğrusal Hash Zinciri (<code>src/events.py</code>):</strong> Her <code>E<sub>i</sub></code> olayı, kendisinden önceki özetle birleştirilerek zincirlenir:
+</p>
+<p>
+  <code>H<sub>0</sub> = 0<sup>64</sup></code> &nbsp;&nbsp;|&nbsp;&nbsp; <code>H<sub>i</sub> = SHA256( H<sub>i-1</sub> || canonical_json(E<sub>i</sub>) )</code>
 </p>
 <ul>
-  <li><strong>Neyi kesin yakalar?</strong> Okuyucuya ayrıca saklanan <em>son özet (chain head)</em> verildiğinde; ortadan bir olay silinirse, bir satırdaki tek bir karakter değişirse, satırların sırası oynarsa veya dosyanın sonundan son 3 bulgu kesilirse (<em>truncation attack</em>) zincir kırılır ve okuyucu reddeder.</li>
-  <li><strong>Neyi tek başına engelleyemez?</strong> Hash zinciri <strong>dijital imza değildir</strong>. Eğer tüm dosyaya ve son özetin tutulduğu yere yazma yetkisi olan bir saldırgan (örneğin ele geçirilmiş bir makinede root) olay dosyasını sıfırdan yeniden yazıp yeni bir geçerli zincir ve yeni bir son özet üretirse, tek başına hash zinciri bu sahteciliği dışarıdan fark edemez!</li>
-  <li><strong>Log Bastırma (Log Suppression) Savunması:</strong> Peki ya kafesteki zararlı program bir dosya adına 100 KB uzunluğunda 4-baytlık UTF-8 emojiler veya <code>\n</code> yeni satır karakteri koyarsa? Eğer olay yazıcısı satır boyutunu sınırlamaz veya kontrol karakterlerini kaçışlamazsa, ya JSON satırı kırılıp düşer (program kendi suçunu kayıttan silmiş olur!) ya da sahte bir ikinci JSON satırı enjekte edilir (<em>Log Injection</em>). <code>src/events.py</code> her kontrol karakterini tek anlamlı <code>\u{xxxx}</code> biçimine çevirir, uzun metni kesip <code>truncated: true</code> işaretler ve <code>MAX_LINE_BYTES (65536)</code> tavanını en kötü 4-bayt UTF-8 hesabının üzerinde tutar.</li>
+  <li><strong>Özellik:</strong> Geçmişteki tek bir <code>E<sub>k</sub></code> satırının 1 bitini değiştirirsen, <code>H<sub>k</sub>, H<sub>k+1</sub>, ..., H<sub>n</sub></code> zincirinin tamamı kırılır.</li>
+  <li><strong>Kritik Sınır (Yerel Yeniden-Yazma / Kesme):</strong> Eğer son özet <code>H<sub>n</sub></code> dış bir yere (ör. imzalanmış rapor, uzaktaki Rekor şeffaflık defteri veya salt-eklemeli sunucu) <em>çapalanmadıysa</em>, diski ele geçiren saldırgan <code>E<sub>k</sub></code>'yi silip <code>H<sub>k</sub>..H<sub>n</sub></code> zincirini baştan yeniden hesaplayabilir! Bu yüzden zincir mutlaka <strong>dış imza veya Merkle kök çapası</strong> ile tamamlanır.</li>
+  <li><strong>Merkle Ağacı Farkı:</strong> Doğrusal zincirde 1 milyonuncu kaydın varlığını kanıtlamak <code>O(n)</code> (tüm 1 milyon satırı okumak) ister; ikili <strong>Merkle Ağacı</strong>'nda ise yalnızca <code>⌈log<sub>2</sub>(10<sup>6</sup>)⌉ = 20</code> adet kardeş özet (640 bayt!) ile hem <strong>dahil-olma kanıtı (inclusion proof)</strong> hem de geçmişin değiştirilmediğini gösteren <strong>tutarlılık kanıtı (consistency proof)</strong> <code>O(log n)</code> maliyetle verilir.</li>
 </ul>
 
-<h2 id="intoto-dsse-slsa">2. Yazılım Tedarik Zinciri Yığını: DSSE, in-toto ve SLSA Provenance</h2>
+<div class="code-bridge">
+  <div class="code-bridge-head">Tesseract Köprüsü: <code>src/events.py</code> Şema v2 Savunmaları</div>
+  <div class="file-chips"><span class="file-chip">prev_sha256</span><span class="file-chip">Trust Tiers</span><span class="file-chip">\u{xxxx}</span><span class="file-chip">64 KiB Cap</span></div>
+  <ul>
+    <li><strong>Kaynak Güven Katmanı Ayrımı:</strong> Her olay mutlaka kaynağını damgalar: dışarıdan doğrulanmış çekirdek/altyapı kaynakları (<code>supervisor</code>, <code>sensor</code>, <code>gateway</code>) ile ajanın kendi iddiası (<code>declared</code>) asla aynı güven düzleminde karıştırılmaz!</li>
+    <li><strong><code>\u{xxxx}</code> Kontrol Karakteri Kaçışı:</strong> Saldırgan ajan dosya adına veya HTTP yoluna ANSI terminal kaçış dizisi (<code>\x1b[2J</code> — ekrandaki önceki satırları siler!) veya ham yeni satır (<code>\n{"event":"clean"}</code> — JSONL sahte satır enjeksiyonu!) koyabilir. <code>events.py</code> tüm kontrol karakterlerini güvenli <code>\u{xxxx}</code> biçimine kaçırarak log enjeksiyonunu (CWE-117) kökten kapatır.</li>
+    <li><strong><code>MAX_LINE_BYTES = 65536</code> Sınırı:</strong> Saldırgan tek bir dev olay satırıyla (ör. 100 MB HTTP başlığı) kanıt okuyucuyu OOM'a sokamaz veya sonraki satırları bastıramaz; satırlar güvenli kırpılır ve kırpılma olayı açıkça işaretlenir.</li>
+  </ul>
+</div>
+
+<h2 id="intoto-dsse-slsa">2. in-toto Attestation v1, DSSE PAE Bayt Biçimi ve SLSA v1.0</h2>
 <p>
-  "Bu skill veya MCP sürümü şu tarihte, şu politikayla, şu ortamda test edildi ve şu sonucu verdi" iddiasını kurumsal ölçekte <strong>başka bir ekibin veya otomatik bir kapının doğrulayabilmesi</strong> için açık standartlar kullanılır. Sektördeki altın standart üç iç içe katmandan oluşur:
+  Bir yazılım paketini veya AI ajanını Tesseract içinde test edip "bu SHA-256 özetli paket, şu Seccomp + ağ politikası altında koştu ve şu kanıtı üretti" dediğinde, bunu başka sistemlerin (CI/CD, kurumsal kabul kapısı) makine-okunur biçimde doğrulayabilmesi için endüstri standardı <strong>in-toto Attestation Framework + DSSE (Dead Simple Signing Envelope)</strong> kullanılır.
+</p>
+<p>
+  <strong>Neden Düz JSON İmzalamak Tehlikelidir?</strong> JSON'da boşluklar, anahtar sırası ve Unicode kaçışları (<code>\u0061</code> vs <code>a</code>) yüzlerce farklı bayt dizisiyle aynı nesneyi temsil eder; geçmişte XML DSig ve JWT kütüphanelerinde bu <em>kanonikleştirme (canonicalization)</em> farkları yüzünden kritik imza atlatma açıkları çıktı. <strong>DSSE</strong> bu sorunu dahiyane bir basitlikle çözer: yük (payload) ham bayt dizisi olarak <em>Base64</em> sarılır ve imza her zaman <strong>PAE (Pre-Authentication Encoding)</strong> adı verilen uzunluk-önekli (length-prefixed) kesin bayt dizisi üzerinden atılır!
 </p>
 
 <figure class="specimen-plate">
-  <figcaption id="spec-intoto" class="specimen-caption">
-    <span>STANDART // DSSE ZARFI İÇİNDE in-toto STATEMENT v1 + SLSA PROVENANCE</span>
-    <span class="specimen-tag">FAZ V &amp; U DOĞRULANABİLİR KANIT TEMELİ</span>
+  <figcaption id="spec-dsse-pae" class="specimen-caption">
+    <span>KRİPTOGRAFİK STANDART // DSSE PAE TAM BAYT BİÇİMİ VE in-toto v1 STATEMENT</span>
+    <span class="specimen-tag">SIFIR KANONİKLEŞTİRME HATASI!</span>
   </figcaption>
-  <pre role="region" aria-labelledby="spec-intoto" tabindex="0"><code>[ Katman 1: DSSE (Dead Simple Signing Envelope) ]
-  • JSON'u "kanonikleştirme" (boşluk/anahtar sırası farkı) hatasına düşmeden,
-    payloadType + ham payload baytları üzerinden doğrudan dijital imza atar.
+  <pre role="region" aria-labelledby="spec-dsse-pae" tabindex="0"><code>/* 1. DSSE PAE (Pre-Authentication Encoding) — İmzalanan TAM bayt dizisi:
+ *
+ *   PAE(type, body) =
+ *       "DSSEv1 " + ASCII(len(type)) + " " + type + " " + ASCII(len(body)) + " " + body
+ *
+ * Örnek: type = "application/vnd.in-toto+json" (30 bayt), body = &lt;142 bayt UTF-8 Statement&gt;
+ *   b"DSSEv1 30 application/vnd.in-toto+json 142 {\"_type\":\"https://in-toto.io/Statement/v1\",...}"
+ *
+ * NEDEN KIRILMAZ? Uzunluk önekleri sayesinde iki farklı (type, body) çiftinin aynı PAE
+ * bayt dizisine çakışması (collision / type confusion) matematiksel olarak İMKANSIZDIR! */
 
-  └── [ Katman 2: in-toto Statement v1 ]
-        {
-          "_type": "https://in-toto.io/Statement/v1",
-          "subject": [
-            { "name": "inventory-skill-v1.0.0",
-              "digest": { "sha256": "9b4dc7f1..." } }  // İsim değil, TAM BAYT ÖZETİ!
-          ],
-          "predicateType": "https://slsa.dev/provenance/v1",  // veya açık ajan kanıt şeması
-          "predicate": {
-            "buildDefinition": { "policyDigest": "...", "agentVersion": "..." },
-            "runDetails":      { "eventChainHead": "...", "verdict": "observed_clean" }
-          }
-        }</code></pre>
+/* 2. in-toto Statement v1 (body içeriği): */
+{
+  "_type": "https://in-toto.io/Statement/v1",
+  "subject": [
+    { "name": "mcp-server-pkg.tgz", "digest": { "sha256": "9f86d081884c7d65..." } }
+  ],
+  "predicateType": "https://slsa.dev/provenance/v1",
+  "predicate": {
+    "buildDefinition": { "buildType": "https://tesseract.local/eval/v1", "externalParameters": {} },
+    "runDetails": { "builder": { "id": "https://tesseract.local/supervisor@v2" } }
+  }
+}</code></pre>
 </figure>
 
-<p>
-  <strong>Neden DSSE bu kadar akıllıcadır?</strong> Eski imzalama biçimleri JSON nesnesini ayrıştırıp yeniden serileştirerek imzalardı; bir kütüphane anahtarları farklı sıraladığında veya fazladan bir boşluk koyduğunda geçerli imza bozuluyordu. <strong>DSSE (Dead Simple Signing Envelope)</strong>, içeriği <code>Pre-Authentication Encoding (PAE)</code> ile uzunluk-önekli ham bayt dizisi olarak imzalar; böylece JSON ayrıştırıcı farklarından kaynaklanan imza kırılması ve <em>signature confusion</em> açıkları tamamen biter.
-</p>
-
-<h2 id="sigstore-merkle">3. Sigstore: Uzun Ömürlü Özel Anahtar Tutma Kabusu Nasıl Biter?</h2>
-<p>
-  Klasik GPG/RSA imzalamanın en büyük derdi şudur: Bir şirkette paket imzalayan <code>signing.key</code> dosyası yıllarca bir CI sunucusunda durur. O anahtar çalınırsa saldırgan geriye dönük sahte paket imzalayabilir; anahtar kaybolursa veya iptal edilirse eski geçerli paketler doğrulanamaz hâle gelir.
-</p>
-<p>
-  <strong>Sigstore</strong> ekosistemi (Linux Foundation / OpenSSF &amp; Chainguard) bu sorunu üç bileşenin muhteşem iş birliğiyle çözer:
-</p>
-<ol>
-  <li><strong>Geçici Anahtar Çifti (Ephemeral Key) + OIDC:</strong> <code>Cosign</code> imzalama anında bellekte tek kullanımlık bir anahtar çifti üretir. İmzalayıcının (örneğin bir GitHub Actions iş akışının veya kurumsal SSO kullanıcısının) kısa ömürlü <strong>OIDC kimlik jetonunu</strong> alır.</li>
-  <li><strong>Fulcio (Kök Sertifika Otoritesi):</strong> OIDC jetonunu doğrular ve bu geçici açık anahtara yalnızca <strong>10 dakika geçerli</strong> bir X.509 kod imzalama sertifikası verir. İmza atılır ve özel anahtar saniyeler içinde bellekten silinir — artık çalınacak uzun ömürlü bir anahtar yoktur!</li>
-  <li><strong>Rekor (Değiştirilemez Şeffaflık Günlüğü — Merkle Tree):</strong> "Sertifika 10 dakika sonra geçersiz olduysa iki yıl sonra bu imzayı nasıl doğrulayacağım?" İşte cevap <strong>Rekor</strong>'dur: imza ve sertifika, o 10 dakikalık pencerede <strong>yalnızca ekleme yapılabilen (append-only) bir Merkle Ağacı</strong> günlüğüne (Certificate Transparency mantığıyla) kaydedilir. İki yıl sonra doğrulayıcı Rekor'un kriptografik dahil etme kanıtına (<em>inclusion proof</em>) bakarak <em>"bu imza, sertifikanın geçerli olduğu o 10 dakikalık zaman diliminde atılmış"</em> gerçeğini matematiksel olarak kanıtlar! (Çevrimdışı veya kurum içi ortamlarda benzer zaman kanıtı <strong>RFC 3161</strong> Zaman Damgası Otoritesi ile kurulur.)</li>
-</ol>
-
-<h2 id="mutasyon-testi">4. Güvenlik Doğrulama Disiplini: Mutasyon Testi (Mutation Testing)</h2>
-<p>
-  Pek çok mühendis "%95 test coverage (kod kapsamı) var, güvendeyiz" der. Oysa kod kapsamı yalnızca testlerin o satırdan <em>geçtiğini</em> gösterir; o satırdaki güvenlik kontrolü bozulduğunda testin <strong>kızaracağını</strong> kanıtlamaz!
-</p>
-<p>
-  <strong>Mutasyon Testi</strong>, test takımının kendisini test etme yöntemidir:
-</p>
-<ol>
-  <li>Kaynak koddaki kritik bir güvenlik kuralını kasten bozan küçük bir değişiklik (<strong>mutant</strong>) yapılır — örneğin <code>if size &gt; MAX_BYTES: reject()</code> satırını <code>if size &gt;= MAX_BYTES + 9999</code> ya da <code>&lt;</code> yapmak, ya da bir <code>deny</code> dalını silmek.</li>
-  <li>Test takımı çalıştırılır. En az bir test başarısız olursa mutant <strong>öldürülmüştür (killed)</strong> — testin gerçek bir güvenlik kuralını koruduğu kanıtlanır.</li>
-  <li>Tüm testler hâlâ yeşil geçerse mutant <strong>hayatta kalmıştır (survived)</strong> — bu ya testlerde gerçek bir kör nokta olduğunu gösterir (hemen yeni test yazılır!), ya da değişikliğin programın dış davranışını gerçekten değiştirmediği bir <strong>eşdeğer mutanttır (equivalent mutant)</strong>.</li>
-</ol>
-
-<div class="code-bridge">
-  <div class="code-bridge-head">Tesseract Mimarisiyle Köprü (G042, G053, Faz V &amp; U)</div>
-  <div class="file-chips">
-    <span class="file-chip">src/events.py</span>
-    <span class="file-chip">src/package_spec.py</span>
-    <span class="file-chip">src/package_store.py</span>
-    <span class="file-chip">docs/KALAN_PLAN.md</span>
-  </div>
-  <p>
-    Tesseract'ta tüm çekirdek güvenlik modülleri mutasyon testinden geçirilmiştir: <code>events.py</code> (18/18 öldürülen mutant), <code>lures.py</code> (10/10), <code>service_channel.py</code> (10/10), <code>fake_service.py</code> (12/12), <code>gateway.py</code> (19/21 + 2 eşdeğer). Ayrıca <strong>Wolfi</strong> kök imajımız <code>apko</code> + resmi APK anahtarlarıyla iki kez üretilip (ikincisi tamamen çevrimdışı) birebir aynı OCI ve SBOM özetini (<strong>Reproducible Build</strong>) verdi. Önümüzdeki Faz V ve Faz U adımları bu kanıtı dışarıdan doğrulanabilir imzalı bir belgeye ve iki sürüm arası otomatik davranış karşılaştırmasına (<em>Behavior Lock</em>) bağlayacak.
-  </p>
+<h3>2.1. SLSA v1.0 (Supply-chain Levels for Software Artifacts) Seviye Tablosu</h3>
+<div class="table-wrapper" tabindex="0">
+  <table>
+    <caption>Tablo 8.1 — SLSA v1.0 Build Track Seviyeleri ve Tesseract Eşlemesi</caption>
+    <thead>
+      <tr>
+        <th scope="col">Seviye</th>
+        <th scope="col">Zorunlu Teknik Şart</th>
+        <th scope="col">Hangi Saldırıyı Durdurur?</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td data-label="Seviye"><strong>SLSA Build L0</strong></td>
+        <td data-label="Zorunlu Teknik Şart">Hiçbir güvence veya köken belgesi yok.</td>
+        <td data-label="Hangi Saldırıyı Durdurur?">Hiçbiri (kör güven).</td>
+      </tr>
+      <tr>
+        <td data-label="Seviye"><strong>SLSA Build L1</strong></td>
+        <td data-label="Zorunlu Teknik Şart">Otomatik inşa süreci + makine-okunur provenance (in-toto belgesi) üretimi.</td>
+        <td data-label="Hangi Saldırıyı Durdurur?">Yanlışlıkla manuel paketleme hataları (ancak imza olmadığı için tahrifata açık).</td>
+      </tr>
+      <tr>
+        <td data-label="Seviye"><strong>SLSA Build L2</strong></td>
+        <td data-label="Zorunlu Teknik Şart">Barındırılan (hosted) inşa servisi + servisin özel anahtarıyla <strong>imzalanmış</strong> provenance.</td>
+        <td data-label="Hangi Saldırıyı Durdurur?">İnşa sonrası dağıtımda (registry/CDN) kurcalama (<em>post-build tampering</em>).</td>
+      </tr>
+      <tr>
+        <td data-label="Seviye"><strong>SLSA Build L3</strong></td>
+        <td data-label="Zorunlu Teknik Şart"><strong>Yalıtılmış, geçici (ephemeral), sahtesi üretilemez (non-falsifiable) inşa ortamı:</strong> İnşa edilen kodun kendisi imzalama anahtarına veya provenance üreticisine <em>asla erişemez!</em></td>
+        <td data-label="Hangi Saldırıyı Durdurur?">İnşa/test sırasında çalışan zararlı kodun kendi "temiz" sertifikasını imzalamasını engeller — <strong>birebir Tesseract'ın kafes dışı Supervisor tasarımı!</strong></td>
+      </tr>
+    </tbody>
+  </table>
 </div>
 
-<h2 id="calisma-sorulari-08">5. Akademik Çalışma Soruları</h2>
+<h2 id="sigstore-merkle">3. Sigstore (Anahtarsız İmzalama) vs Çevrimdışı RFC 3161 TSA &amp; Reproducible Builds</h2>
+<p>
+  Geleneksel PGP/GPG imzalamanın en büyük derdi uzun ömürlü özel anahtarları (<code>private.key</code>) korumaktır: anahtar çalınırsa geçmişteki ve gelecekteki tüm imzalar düşer. <strong>Sigstore</strong> (Linux Foundation — Cosign + Fulcio + Rekor) bu sorunu <em>anahtarsız (keyless)</em> mimariyle çözer:
+</p>
+<ol>
+  <li><strong>Geçici Anahtar (RAM):</strong> <code>cosign</code> bellekte tek kullanımlık bir ECDSA P-256 anahtar çifti üretir.</li>
+  <li><strong>OIDC Kimlik Kanıtı → Fulcio CA:</strong> Geliştirici veya GitHub Actions, OIDC kimlik jetonunu <strong>Fulcio</strong> sertifika otoritesine sunar; Fulcio bu kimliğe bağlı, <strong>yalnızca 10 dakika geçerli</strong> bir X.509 sertifikası basar.</li>
+  <li><strong>İmza + Rekor Şeffaflık Defteri:</strong> <code>cosign</code> paketi (DSSE zarfını) imzalar ve imzayı + sertifikayı salt-eklemeli Merkle ağacı tabanlı halka açık <strong>Rekor</strong> defterine yazar; Rekor bir <strong>SCT / Merkle dahil-olma kanıtı</strong> döner.</li>
+  <li><strong>Anahtar İmhası:</strong> <code>cosign</code> özel anahtarı bellekten siler! 10 dakika sonra sertifika süresi dolsa bile, doğrulayıcı Rekor'daki zaman damgalı Merkle kanıtına bakarak <em>"Bu imza, sertifikanın geçerli olduğu o 10 dakikalık pencerede atılmış!"</em> diyerek ömür boyu doğrular.</li>
+</ol>
+<p>
+  <strong>Çevrimdışı / Hava-Boşluklu (Air-Gapped) Fark:</strong> Tesseract'ın çevrimdışı analiz modunda internetteki Fulcio/Rekor'a çıkış yoktur. Bu ortamda yerel donanım korumalı (HSM/TPM) Ed25519 anahtarı + kurumsal <strong>RFC 3161 TSA (Trusted Timestamping Authority)</strong> zaman damgası kullanılır.
+</p>
+<p>
+  <strong>Reproducible Builds (Tekrarlanabilir Derlemeler — <code>SOURCE_DATE_EPOCH</code>):</strong> Ken Thompson'ın 1984 Turing Ödülü konuşmasındaki <em>Reflections on Trusting Trust</em> saldırısına karşı en güçlü pratik silahtır: aynı kaynak koddan iki bağımsız makinede yapılan derleme <strong>bit-düzeyinde özdeş SHA-256</strong> vermelidir. Bunun için derleme zaman damgaları <code>SOURCE_DATE_EPOCH</code> sabitlenir, dosya yolu önekleri (<code>-ffile-prefix-map</code>) silinir, tar arşiv sıralaması ve dosya izinleri normalleştirilir (modern örnekler: Debian Reproducible Builds, Nix, Chainguard <strong>Wolfi / apko</strong>).
+</p>
+
+<h2 id="mutasyon-testi">4. Mutasyon Testi: %100 Satır Kapsamı Neden Güvenlik İllüzyonudur?</h2>
+<p>
+  Bir güvenlik modülünde <code>pytest --cov</code> raporu <strong>%100 satır kapsamı (line coverage)</strong> gösterebilir — ama o satırdaki <code>if host != sni: reject()</code> kontrolünü silsen bile testler hâlâ <em>yeşil (PASS)</em> geçiyorsa o satır hiç test edilmemiş demektir! Satır kapsamı yalnızca kodun <em>çalıştırıldığını</em> ölçer, testlerin <strong>hatayı yakalama gücünü (fault-detection power)</strong> ölçmez.
+</p>
+<p>
+  <strong>Mutasyon Testi</strong>, kaynak koda otomatik olarak kasıtlı küçük kusurlar (<em>mutantlar</em>) enjekte edip test paketini koşturur:
+</p>
+<ul>
+  <li><strong>Operatör Sınıfları:</strong> <code>ROR</code> (İlişkisel: <code>&lt;</code> → <code>&lt;=</code>, <code>==</code> → <code>!=</code>), <code>AOR</code> (Aritmetik: <code>+</code> → <code>-</code>), <code>LCR</code> (Mantıksal: <code>and</code> → <code>or</code>), <code>SDL</code> (İfade Silme: bir güvenlik kontrolünü veya <code>return</code> satırını silme!).</li>
+  <li><strong>Mutasyon Skoru Denklemi:</strong> <code>MS = Öldürülen Mutantlar / (Toplam Mutant − Eşdeğer Mutantlar)</code>. Bir mutantı test paketi başarısız (FAIL) olarak yakalarsa mutant <strong>öldürülmüştür (killed)</strong>; testler hâlâ geçerse mutant <strong>hayatta kalmıştır (survived)</strong> — bu doğrudan eksik bir negatif güvenlik testi demektir!</li>
+  <li><strong>Eşdeğer Mutant Problemi:</strong> Bazı mutantlar sözdizimsel olarak farklı ama anlamsal olarak özgün programla birebir aynıdır (ör. ölü koddaki değişiklik). İki programın eşdeğer olup olmadığına karar vermek genel durumda <strong>Rice Teoremi</strong> (Ders 00!) gereği karar verilemezdir (<em>undecidable</em>).</li>
+</ul>
+
+<div class="table-wrapper" tabindex="0">
+  <table>
+    <caption>Tablo 8.2 — Güvenlik Kritik Modüllerde Mutasyon Testinin Yakaladığı Tipik Zayıflıklar</caption>
+    <thead>
+      <tr>
+        <th scope="col">Tesseract Modülü</th>
+        <th scope="col">Enjekte Edilen Kritik Mutant</th>
+        <th scope="col">Satır Kapsamı</th>
+        <th scope="col">Mutantı Öldüren Negatif Güvenlik Testi</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td data-label="Tesseract Modülü"><code>src/seccomp_profile.py</code></td>
+        <td data-label="Enjekte Edilen Kritik Mutant"><code>0xFFFFFFFF</code> alt-32-bit maskesini 64-bit tam eşitliğe çevir (<code>ROR</code>)</td>
+        <td data-label="Satır Kapsamı">%100 (aldatıcı!)</td>
+        <td data-label="Mutantı Öldüren Negatif Güvenlik Testi"><code>syscall(prlimit64, 0, 0x100000004, ...)</code> çağrısının <code>EPERM</code> döndüğünü doğrulayan test!</td>
+      </tr>
+      <tr>
+        <td data-label="Tesseract Modülü"><code>src/sinkhole_tls.py</code></td>
+        <td data-label="Enjekte Edilen Kritik Mutant"><code>if inner_host != connect_host:</code> dalını sil (<code>SDL</code>)</td>
+        <td data-label="Satır Kapsamı">%100 (aldatıcı!)</td>
+        <td data-label="Mutantı Öldüren Negatif Güvenlik Testi"><code>CONNECT a.com</code> + iç <code>Host: evil.com</code> gönderip bağlantının kesildiğini doğrulayan test!</td>
+      </tr>
+      <tr>
+        <td data-label="Tesseract Modülü"><code>src/lures.py</code></td>
+        <td data-label="Enjekte Edilen Kritik Mutant">Base64 mod-3 döngüsünü <code>range(3)</code> yerine <code>range(1)</code> yap</td>
+        <td data-label="Satır Kapsamı">%100 (aldatıcı!)</td>
+        <td data-label="Mutantı Öldüren Negatif Güvenlik Testi"><code>"x" + secret</code> ve <code>"xy" + secret</code> Base64 yüklerini tarayan hizalama testi!</td>
+      </tr>
+      <tr>
+        <td data-label="Tesseract Modülü"><code>src/events.py</code></td>
+        <td data-label="Enjekte Edilen Kritik Mutant"><code>prev_sha256</code> bağlantısında boş dizi kullan (<code>SDL</code>)</td>
+        <td data-label="Satır Kapsamı">%100 (aldatıcı!)</td>
+        <td data-label="Mutantı Öldüren Negatif Güvenlik Testi">Aradaki satırın 1 baytını bozup zincir doğrulayıcının reddettiğini kanıtlayan test!</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<h2 id="calisma-sorulari-08">5. Kıdemli Mimari Tasarım Eleştirileri (Çalışılmış Çözümler)</h2>
+
 <div class="accordion-group">
-  <details>
-    <summary>Soru 8.1 — Sigstore'da Fulcio sertifikasının ömrü sadece 10 dakika olduğuna göre, 1 yıl sonra bir kullanıcı paketi doğrulamak istediğinde sertifika "süresi dolmuş" hatası neden vermez?</summary>
+<details>
+    <summary>ELEŞTİRİ 8.1 — Bir ekip "Olay defterimizde her satır <code>prev_sha256</code> ile zincirli, dolayısıyla saldırgan bir satırı silerse mutlaka anlarız" diyor. Saldırganın hem ajanı hem de yerel diski ele geçirdiği senaryoda bu iddia neden çöker?</summary>
     <div class="details-body">
-      <p>
-        <strong>Çözüm:</strong> Çünkü doğrulama "sertifika <em>şu an</em> geçerli mi?" sorusunu değil, "imza atıldığı anda sertifika geçerli miydi?" sorusunu sorar. Rekor şeffaflık günlüğünün imzalı zaman damgası ve Merkle dahil etme kanıtı, imzanın sertifikanın geçerli olduğu o 10 dakikalık aralıkta kaydedildiğini kanıtlar.
-      </p>
-    </div>
-  </details>
-  <details>
-    <summary>Soru 8.2 — %100 satır kapsamına (line coverage) sahip bir <code>gateway_policy.py</code> test takımında hangi hata mutasyon testiyle yakalanabilir?</summary>
+    <p>Yerel bir hash zinciri tek başına yalnızca <em>kazara bozulmayı</em> veya <em>zinciri bilmeyen yüzeysel tahrifatı</em> yakalar. Saldırgan diske yazabiliyorsa, <code>E<sub>50</sub></code> satırını siler ve <code>E<sub>51</sub>..E<sub>100</sub></code> için tüm <code>prev_sha256</code> değerlerini ~1 milisaniyede baştan hesaplayıp tamamen geçerli yeni bir zincir yazar (veya sondaki son 20 olayı kesip atar — <em>truncation attack</em>)! Bu yüzden zincirin son kökü (<code>H<sub>n</sub></code>) mutlaka saldırganın yazamadığı bir <strong>dış çapaya</strong> — ayrıcalık-ayrımlı bir imzalama anahtarıyla DSSE imzasına, donanım TPM'e veya harici bir Merkle şeffaflık defterine (Rekor) — bağlanmalıdır.</p>
+  </div>
+</details>
+
+<details>
+    <summary>ELEŞTİRİ 8.2 — Neden DSSE zarfı imzalanacak yükü önce <code>"DSSEv1 " + len(type) + " " + type + " " + len(body) + " " + body</code> (PAE) biçimine çevirir? Doğrudan <code>sign(type + body)</code> deseydi ne saldırısı doğardı?</summary>
     <div class="details-body">
-      <p>
-        <strong>Çözüm:</strong> Örneğin test bir isteği gönderip yalnızca HTTP durum kodunun <code>403</code> olduğunu kontrol ediyor ama olay günlüğüne gerçekten kayıt yazıldığını veya hedef sokete 0 bayt gittiğini doğrulamıyorsa, o satırlar çalışır (%100 coverage!) ama kuralı bozan bir mutant ("reddetmeden önce veriyi yine de ilet") testten sessizce geçer. Mutasyon testi bu zayıf assertion'ı anında açığa çıkarır.
-      </p>
-    </div>
-  </details>
-  <details>
-    <summary>Soru 8.3 — Reproducible Build (Tekrarlanabilir Üretim) neden yalnızca SBOM üretmekten daha güçlü bir tedarik zinciri güvencesidir?</summary>
+    <p><strong>Sınır Belirsizliği / Tip Karıştırma (Boundary Ambiguity / Type Confusion):</strong> Uzunluk öneki olmadan <code>type = "foo"</code>, <code>body = "barbaz"</code> ile <code>type = "foobar"</code>, <code>body = "baz"</code> birleştirildiğinde birebir aynı <code>"foobarbaz"</code> bayt dizisini üretir! Yani bir belgenin imzası, tamamen farklı bir <code>payloadType</code> altında geçerli bir imza gibi yeniden yorumlanabilir. PAE'deki uzunluk önekleri (<code>3 foo 6 barbaz</code> vs <code>6 foobar 3 baz</code>) bu eşleştirmeyi bire-bir (<em>injective</em>) kılar ve JSON kanonikleştirme hatalarını da sıfırlar.</p>
+  </div>
+</details>
+
+<details>
+    <summary>ELEŞTİRİ 8.3 — Sigstore'da Fulcio'nun verdiği X.509 sertifikası 10 dakika sonra geçersiz oluyor. O halde 2 yıl önce Sigstore ile imzalanmış bir konteyner imajını bugün nasıl güvenle doğrulayabiliyoruz?</summary>
     <div class="details-body">
-      <p>
-        <strong>Çözüm:</strong> Bir SBOM yalnızca "şu paketleri kullandım" beyanıdır; derleme makinesi ele geçirildiyse (SolarWinds saldırısındaki gibi) derleyici temiz kaynak koddan arka kapılı ikili dosya üretip yine temiz bir SBOM yazabilir. Tekrarlanabilir üretimde ise bağımsız bir ikinci makine aynı kaynak + kilit dosyasından birebir aynı SHA-256 çıktısını üretir; tek bir bayt bile farklı çıkarsa derleme ortamına müdahale edildiği ispatlanır.
-      </p>
-    </div>
-  </details>
-  <details>
-    <summary>Ekstra Destek — Ücretsiz Kurslar ve Standartlar</summary>
-    <div class="details-body">
-      <ul class="support-list">
-        <li>
-          <span class="support-kind">Ücretsiz Kurs</span>
-          <a href="https://training.linuxfoundation.org/training/securing-your-software-supply-chain-with-sigstore-lfs182/" target="_blank" rel="noopener noreferrer">OpenSSF &amp; Chainguard — LFS182: Securing Your Software Supply Chain with Sigstore</a>
-          <span class="support-meta">Cosign, Fulcio, Rekor, keyless signing ve SLSA için en kapsamlı ücretsiz kurs.</span>
-        </li>
-        <li>
-          <span class="support-kind">Ücretsiz Kurs</span>
-          <a href="https://training.linuxfoundation.org/express-learning/automating-supply-chain-security-sboms-and-signatures-lfel1007/" target="_blank" rel="noopener noreferrer">Linux Foundation — LFEL1007: Automating Supply Chain Security (SBOMs &amp; Signatures)</a>
-          <span class="support-meta">SBOM ve köken kanıtı otomasyonu.</span>
-        </li>
-        <li>
-          <span class="support-kind">Şartname</span>
-          <a href="https://github.com/in-toto/attestation" target="_blank" rel="noopener noreferrer">in-toto Attestation Framework &amp; DSSE Specification</a>
-          <span class="support-meta">Subject, Statement, Predicate ve DSSE PAE birincil spesifikasyonu.</span>
-        </li>
-      </ul>
-    </div>
-  </details>
+    <p>Doğrulama "sertifika <em>bugün</em> geçerli mi?" sorusunu değil, <em>"İmza atıldığı anda sertifika geçerli miydi?"</em> sorusunu yanıtlar. <code>cosign</code> imzayı attığı anda bunu halka açık, salt-eklemeli <strong>Rekor</strong> Merkle şeffaflık defterine kaydeder ve Rekor'dan kriptografik olarak imzalanmış bir zaman damgası + Merkle dahil-olma kanıtı alır. 2 yıl sonra doğrulayıcı üç şeyi kontrol eder: (1) İmza, sertifikadaki açık anahtarla matematiksel olarak tutarlı mı? (2) Sertifika Fulcio kök CA'sı tarafından mı imzalanmış? (3) Rekor'daki kriptografik zaman damgası, sertifikanın o 10 dakikalık <code>[NotBefore, NotAfter]</code> aralığının <em>içinde</em> mi? Üçü de evetse, özel anahtar çoktan yok edildiği için geçmişe dönük sahte imza basılamaz!</p>
+  </div>
+</details>
 </div>
 
         <nav class="pager-bar" aria-label="Bölüm geçişi">

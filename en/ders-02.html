@@ -20,7 +20,7 @@
 
   <header class="masthead">
     <div class="masthead-brand">
-      <span class="masthead-code">MONOGRAPH // CHAPTER 02 // LINUX ISOLATION I</span>
+      <span class="masthead-code">MONOGRAPH // CHAPTER 02 // LINUX KERNEL ISOLATION I</span>
       <a class="masthead-title" href="index.html">Tesseract Academy</a>
     </div>
     <div class="masthead-actions">
@@ -80,142 +80,111 @@
       <article class="chapter-plate" aria-labelledby="main-heading">
         <header>
           <div class="plate-index">
-            <span>CHAPTER 02 // LINUX ISOLATION I · ~30 MIN READ</span>
+            <span>CHAPTER 02 // LINUX KERNEL ISOLATION I · ~45 MIN DEEP READ</span>
             <button type="button" class="ctrl-btn" data-mark-done="ders-02" aria-pressed="false">Mark chapter read</button>
           </div>
           <h1 id="main-heading" tabindex="-1">Namespaces, Mount Propagation, pivot_root &amp; Bubblewrap Internals</h1>
-          <p class="chapter-question">How Linux confines a process without a 'container' kernel object: uid_map, CVE-2014-8989 setgroups, MS_PRIVATE propagation, the pivot_root dance, and setup races.</p>
+          <p class="chapter-question">How nsproxy and 8 Linux namespaces isolate processes, the CVE-2014-8989 setgroups proof, 4 mount propagation modes, real chroot escape C code, the pivot_root dance, and PR_SET_PDEATHSIG pitfalls.</p>
         </header>
         
         <div class="objectives-plate">
   <div class="callout-label">What You Will Master in This Chapter</div>
   <ul>
-    <li>Enumerate all 8 Linux namespace types and distinguish <code>clone(2)</code>, <code>unshare(2)</code>, and <code>setns(2)</code>.</li>
-    <li>Explain user-namespace <code>uid_map</code>/<code>gid_map</code> mechanics and why <code>CVE-2014-8989</code> mandated writing <code>deny</code> to <code>/proc/[pid]/setgroups</code>.</li>
-    <li>Contrast <code>MS_SHARED</code> vs <code>MS_PRIVATE</code> mount propagation and prove why <code>pivot_root(2)</code> supersedes <code>chroot(2)</code>.</li>
-    <li>Analyze setup-time attack surfaces: <code>TIOCSTI</code> terminal injection, <code>CVE-2026-87766</code> symlink races, and <code>dir_fd + O_NOFOLLOW</code> collection.</li>
+    <li>Explain <code>struct task_struct → nsproxy</code> vs. <code>struct cred → user_ns</code>, all 8 namespaces, and abstract Unix sockets living in netns.</li>
+    <li>Prove how <code>CVE-2014-8989</code> turned dropping supplementary groups into privilege escalation and why <code>/proc/[pid]/setgroups=deny</code> exists.</li>
+    <li>Contrast all 4 <strong>Mount Propagation</strong> modes (<code>MS_SHARED</code>, <code>MS_PRIVATE</code>, <code>MS_SLAVE</code>, <code>MS_UNBINDABLE</code>), trace a 7-line <code>chroot</code> escape, and walk through <code>pivot_root(2)</code>.</li>
+    <li>Diagnose <code>TIOCSTI</code>, the <code>PR_SET_PDEATHSIG</code> parent-thread trap, <code>CVE-2026-87766</code> symlink races, and <code>dir_fd + O_NOFOLLOW</code> / <code>openat2(RESOLVE_BENEATH)</code>.</li>
   </ul>
 </div>
         <nav class="chapter-toc" aria-label="In this chapter">
   <p class="chapter-toc-title">Sections in This Chapter</p>
   <ol>
-    <li><a href="#eight-namespaces">1. There Is No "Container" in Linux: The 8 Namespaces</a></li>
-    <li><a href="#userns-setgroups">2. User Namespaces, uid_map & The Famous CVE-2014-8989 Lesson</a></li>
-    <li><a href="#mount-pivot">3. Mount Propagation ( MS_PRIVATE ) & The 4-Step pivot_root Dance</a></li>
-    <li><a href="#setup-surface">4. Bubblewrap, TIOCSTI & Setup-Time Symlink Races</a></li>
-    <li><a href="#exercises-02">5. Worked Review Questions</a></li>
+    <li><a href="#eight-namespaces">1. No "Container" in Linux: nsproxy , user_ns & 8 Namespaces</a></li>
+    <li><a href="#userns-setgroups">2. User Namespaces, uid_map & The CVE-2014-8989 Proof</a></li>
+    <li><a href="#mount-pivot">3. 4 Mount Propagation Modes, Real chroot Escape & pivot_root</a></li>
+    <li><a href="#setup-surface">4. Setup Surfaces: TIOCSTI , PR_SET_PDEATHSIG & CVE-2026-87766</a></li>
+    <li><a href="#exercises-02">5. Senior Design Critiques (Worked Solutions)</a></li>
   </ol>
 </nav>
         
-<h2 id="eight-namespaces">1. There Is No "Container" in Linux: The 8 Namespaces</h2>
+<h2 id="eight-namespaces">1. No "Container" in Linux: <code>nsproxy</code>, <code>user_ns</code> &amp; 8 Namespaces</h2>
 <p>
-  Every Linux process (<code>struct task_struct</code>) holds an <code>nsproxy</code> pointer determining which global kernel tables it sees. Creating namespaces via <code>clone()</code> or <code>unshare()</code> simply hands that process isolated views of mount tables, PID trees, network stacks, UIDs, IPC objects, hostnames, cgroup paths, or clocks.
+  Each Linux <code>struct task_struct</code> points to a <code>struct nsproxy</code> referencing isolated kernel tables—while <strong>User Namespace</strong> lives inside <code>struct cred → user_ns</code> because every other namespace records its <em>owning user_ns</em> for capability checks (<code>ns_capable</code>).
 </p>
 
 <div class="table-wrapper" tabindex="0" role="region" aria-labelledby="t2-ns">
   <table>
-    <caption id="t2-ns">Table 2.1 — All 8 Linux namespaces and their status inside Tesseract</caption>
+    <caption id="t2-ns">Table 2.1 — All 8 Linux namespaces and subtle kernel semantics</caption>
     <thead>
-      <tr>
-        <th scope="col">Namespace</th>
-        <th scope="col">clone() Flag</th>
-        <th scope="col">Isolated Kernel Resource</th>
-        <th scope="col">Tesseract Configuration</th>
-      </tr>
+      <tr><th scope="col">Namespace</th><th scope="col">Flag</th><th scope="col">Isolated Table</th><th scope="col">Critical Kernel Nuance</th></tr>
     </thead>
     <tbody>
-      <tr>
-        <th scope="row">Mount (<code>mnt</code>)</th>
-        <td data-label="Flag"><code>CLONE_NEWNS</code></td>
-        <td data-label="Resource">Mount table and root filesystem (<code>/</code>).</td>
-        <td data-label="Status">Mandatory; pinned read-only Wolfi rootfs.</td>
-      </tr>
-      <tr>
-        <th scope="row">User (<code>user</code>)</th>
-        <td data-label="Flag"><code>CLONE_NEWUSER</code></td>
-        <td data-label="Resource">UID/GID mappings and Linux capability set.</td>
-        <td data-label="Status">Mandatory (<code>--unshare-user</code>); rootless foundation.</td>
-      </tr>
-      <tr>
-        <th scope="row">PID (<code>pid</code>)</th>
-        <td data-label="Flag"><code>CLONE_NEWPID</code></td>
-        <td data-label="Resource">Process ID tree (first child becomes <code>PID 1</code>).</td>
-        <td data-label="Status">Mandatory; bwrap reaps children as PID 1.</td>
-      </tr>
-      <tr>
-        <th scope="row">Network (<code>net</code>)</th>
-        <td data-label="Flag"><code>CLONE_NEWNET</code></td>
-        <td data-label="Resource">Interfaces, routes, sockets, netfilter rules.</td>
-        <td data-label="Status">Mandatory; loopback <code>lo</code> only, no default route.</td>
-      </tr>
-      <tr>
-        <th scope="row">IPC (<code>ipc</code>)</th>
-        <td data-label="Flag"><code>CLONE_NEWIPC</code></td>
-        <td data-label="Resource">SysV IPC and POSIX message queues.</td>
-        <td data-label="Status">Mandatory; no host shared memory reachable.</td>
-      </tr>
-      <tr>
-        <th scope="row">UTS (<code>uts</code>)</th>
-        <td data-label="Flag"><code>CLONE_NEWUTS</code></td>
-        <td data-label="Resource">Hostname and NIS domain name.</td>
-        <td data-label="Status">Mandatory; host identity concealed.</td>
-      </tr>
-      <tr>
-        <th scope="row">Cgroup (<code>cgroup</code>)</th>
-        <td data-label="Flag"><code>CLONE_NEWCGROUP</code></td>
-        <td data-label="Resource"><code>/proc/self/cgroup</code> path view.</td>
-        <td data-label="Status">Try-mode; <code>/proc</code> and cgroupfs are unmounted anyway.</td>
-      </tr>
-      <tr>
-        <th scope="row">Time (<code>time</code>)</th>
-        <td data-label="Flag"><code>CLONE_NEWTIME</code></td>
-        <td data-label="Resource">Monotonic/boottime clock offsets.</td>
-        <td data-label="Status">Not unshared by <code>--unshare-all</code> (useful for Phase P3 time-shift tests).</td>
-      </tr>
+      <tr><th scope="row">Mount (<code>mnt</code>)</th><td data-label="Flag"><code>CLONE_NEWNS</code></td><td data-label="Table">Mounts &amp; <code>/</code>.</td><td data-label="Nuance">Leaks back to host if <code>MS_PRIVATE</code> is omitted!</td></tr>
+      <tr><th scope="row">User (<code>user</code>)</th><td data-label="Flag"><code>CLONE_NEWUSER</code></td><td data-label="Table">UID/GID maps &amp; inner caps.</td><td data-label="Nuance">Stored in <code>struct cred</code>; nested up to depth 32.</td></tr>
+      <tr><th scope="row">PID (<code>pid</code>)</th><td data-label="Flag"><code>CLONE_NEWPID</code></td><td data-label="Table">PID tree.</td><td data-label="Nuance"><code>unshare(CLONE_NEWPID)</code> makes the <em>next forked child</em> PID 1, not the caller!</td></tr>
+      <tr><th scope="row">Network (<code>net</code>)</th><td data-label="Flag"><code>CLONE_NEWNET</code></td><td data-label="Table">NICs, routes, ports, netfilter, <strong>abstract Unix sockets</strong>.</td><td data-label="Nuance">Skipping <code>--unshare-net</code> exposes host <code>@abstract</code> sockets even with an empty rootfs!</td></tr>
+      <tr><th scope="row">IPC (<code>ipc</code>)</th><td data-label="Flag"><code>CLONE_NEWIPC</code></td><td data-label="Table">SysV SHM/Sem + POSIX mqueue.</td><td data-label="Nuance">Blocks host shared-memory access.</td></tr>
+      <tr><th scope="row">UTS (<code>uts</code>)</th><td data-label="Flag"><code>CLONE_NEWUTS</code></td><td data-label="Table">Hostname / NIS domain.</td><td data-label="Nuance">Hides host identity.</td></tr>
+      <tr><th scope="row">Cgroup (<code>cgroup</code>)</th><td data-label="Flag"><code>CLONE_NEWCGROUP</code></td><td data-label="Table"><code>/proc/self/cgroup</code> view.</td><td data-label="Nuance">Hides paths only; real limits come from cgroup v2 controllers.</td></tr>
+      <tr><th scope="row">Time (<code>time</code>)</th><td data-label="Flag"><code>CLONE_NEWTIME</code></td><td data-label="Table">Monotonic / boot clock offsets.</td><td data-label="Nuance">Not unshared by <code>--unshare-all</code>; useful for sleeper time-shift tests (Phase P3).</td></tr>
     </tbody>
   </table>
 </div>
 
-<h2 id="userns-setgroups">2. User Namespaces, <code>uid_map</code> &amp; The Famous <code>CVE-2014-8989</code> Lesson</h2>
+<h2 id="userns-setgroups">2. User Namespaces, <code>uid_map</code> &amp; The <code>CVE-2014-8989</code> Proof</h2>
 <p>
-  Creating mount or network namespaces normally requires <code>CAP_SYS_ADMIN</code>. A <strong>User Namespace</strong> lets an unprivileged user (<code>UID 1000</code>) become virtual <code>UID 0</code> <em>only inside that namespace</em> so it can configure mount/PID/net namespaces without real root. Because <code>/proc/[pid]/uid_map</code> maps <code>0 1000 1</code>, the kernel always enforces host object permissions against the real outer UID <code>1000</code>, and <code>bwrap</code> drops all inner capabilities before executing the target.
+  Entering <code>CLONE_NEWUSER</code> grants all 40 Linux capabilities <em>only inside that userns</em>; against host objects owned by <code>init_user_ns</code>, <code>ns_capable()</code> returns false and checks the mapped outer UID (e.g., <code>0 1000 1</code> in <code>/proc/[pid]/uid_map</code>).
 </p>
 
 <div class="attack-plate">
-  <div class="attack-plate-head">Adversary Perspective · CVE-2014-8989 ("How Dropping a Group Escalated Privileges")</div>
+  <div class="attack-plate-head">Adversary Perspective · CVE-2014-8989 (How Dropping a Group Escalated Privileges)</div>
   <p>
-    Intuition says dropping a supplementary group can only reduce privilege—wrong! On UNIX systems using <em>negative group permissions</em> (e.g., a file with mode <code>0604</code> owned by <code>root:interns</code>, explicitly denying the <code>interns</code> group while letting "others" read it), an <code>interns</code> member is blocked. Before Linux 3.17.5, that user could enter a user namespace, call <code>setgroups(0, NULL)</code> to drop membership in <code>interns</code>, fall through to the <code>other</code> read bit, and read the forbidden file!
+    Linux's <code>acl_permission_check()</code> evaluates: (1) owner bits → (2) group/supplementary-group bits → (3) <em>other</em> bits. On a file with negative group permissions like <code>0604</code> (<code>root:interns</code>: group gets <code>0</code>, others get read <code>4</code>), an <code>interns</code> member is blocked. Before Linux 3.17.5, that user created a userns, called <code>setgroups(0, NULL)</code> to shed the <code>interns</code> group, fell through to <code>other=4</code>, and read the forbidden file!
   </p>
   <p>
-    <strong>Permanent kernel fix:</strong> Before an unprivileged process may write <code>/proc/[pid]/gid_map</code>, it must permanently lock <code>setgroups()</code> off by writing <code>"deny"</code> to <code>/proc/[pid]/setgroups</code>. Modern Ubuntu 24.04 additionally restricts unprivileged userns via AppArmor (<code>kernel.apparmor_restrict_unprivileged_userns=1</code>) because userns exposes complex root-only kernel attack surfaces like <code>netfilter</code> and <code>overlayfs</code>.
+    <strong>Permanent fix:</strong> Unprivileged processes must permanently write <code>"deny"</code> to <code>/proc/[pid]/setgroups</code> before writing <code>gid_map</code>. Modern Ubuntu 24.04 additionally enforces <code>kernel.apparmor_restrict_unprivileged_userns=1</code> because userns exposes root-only kernel attack surfaces (<code>nftables</code>, <code>overlayfs</code>) to LPE exploits.
   </p>
 </div>
 
-<h2 id="mount-pivot">3. Mount Propagation (<code>MS_PRIVATE</code>) &amp; The 4-Step <code>pivot_root</code> Dance</h2>
-<p>
-  Most Linux distributions mount <code>/</code> as <strong><code>MS_SHARED</code></strong> by default. Inside a fresh mount namespace, failing to run <code>mount(NULL, "/", NULL, MS_REC | MS_PRIVATE, NULL)</code> causes subsequent mounts or unmounts to leak back into the host's mount table!
-</p>
-<p>
-  Furthermore, legacy <code>chroot(2)</code> only alters the process's root pointer without detaching the host filesystem—a privileged process with an open directory FD (or a nested <code>chroot</code> leaving <code>cwd</code> outside) climbs out via repeated <code>chdir("..")</code>. Bubblewrap instead executes the 4-step <strong><code>pivot_root(2)</code></strong> dance:
-</p>
+<h2 id="mount-pivot">3. 4 Mount Propagation Modes, Real <code>chroot</code> Escape &amp; <code>pivot_root</code></h2>
+<div class="table-wrapper" tabindex="0" role="region" aria-labelledby="t2-prop">
+  <table>
+    <caption id="t2-prop">Table 2.2 — The 4 Linux Mount Propagation modes</caption>
+    <thead>
+      <tr><th scope="col">Mode</th><th scope="col">Host → Cage</th><th scope="col">Cage → Host</th><th scope="col">Role</th></tr>
+    </thead>
+    <tbody>
+      <tr><th scope="row"><code>MS_SHARED</code></th><td data-label="Host→Cage">Yes</td><td data-label="Cage→Host"><strong>Yes (DANGEROUS)</strong></td><td data-label="Role">Bidirectional peer group (default on systemd hosts).</td></tr>
+      <tr><th scope="row"><code>MS_PRIVATE</code></th><td data-label="Host→Cage">No</td><td data-label="Cage→Host"><strong>No (SANDBOX RULE)</strong></td><td data-label="Role">Full isolation via <code>MS_REC | MS_PRIVATE</code>.</td></tr>
+      <tr><th scope="row"><code>MS_SLAVE</code></th><td data-label="Host→Cage">Yes</td><td data-label="Cage→Host">No</td><td data-label="Role">Receives host mounts without propagating back.</td></tr>
+      <tr><th scope="row"><code>MS_UNBINDABLE</code></th><td data-label="Host→Cage">No</td><td data-label="Cage→Host">No (+ no bind)</td><td data-label="Role">Prevents recursive bind-mount explosion.</td></tr>
+    </tbody>
+  </table>
+</div>
 
 <figure class="specimen-plate">
-  <figcaption id="spec-pivot" class="specimen-caption">
-    <span>KERNEL FLOW // BUBBLEWRAP'S 4-STEP pivot_root(2) SEQUENCE</span>
-    <span class="specimen-tag">OLD HOST ROOT COMPLETELY DETACHED</span>
+  <figcaption id="spec-chroot-escape" class="specimen-caption">
+    <span>PROOF OF CONCEPT // 7-LINE CLASSIC chroot(2) ESCAPE (C)</span>
+    <span class="specimen-tag-alert">CHROOT NEVER DETACHES THE OLD HOST ROOT</span>
   </figcaption>
-  <pre role="region" aria-labelledby="spec-pivot" tabindex="0"><code>1. Remount "/" recursively as MS_PRIVATE inside the new mount namespace.
-2. Mount a fresh tmpfs as new_root; bind only pinned read-only Wolfi rootfs + bounded /tmp.
-3. pivot_root(new_root, put_old):
-   • Switches process root to new_root and places old host root under new_root/put_old.
-4. chdir("/") followed by umount2("/put_old", MNT_DETACH):
-   • Permanently removes the host root from the namespace's mount table—zero escape path via "..".</code></pre>
+  <pre role="region" aria-labelledby="spec-chroot-escape" tabindex="0"><code>mkdir("sub", 0755);
+int out_fd = open(".", O_RDONLY);   // 1) Hold an FD to current dir (will sit OUTSIDE new root)
+chroot("sub");                      // 2) Move "/" into "sub"; cwd stays outside!
+fchdir(out_fd);                     // 3) Step outside the new root
+for (int i = 0; i &lt; 100; i++)       // 4) ".." is no longer clamped at "/" — climb to host root!
+    chdir("..");
+chroot(".");                        // 5) Re-anchor "/" at real host root -&gt; ESCAPED!</code></pre>
 </figure>
 
-<h2 id="setup-surface">4. Bubblewrap, <code>TIOCSTI</code> &amp; Setup-Time Symlink Races</h2>
+<p>
+  <strong><code>pivot_root(2)</code> eliminates this completely:</strong> Bubblewrap sets <code>MS_PRIVATE</code>, prepares a minimal <code>tmpfs</code> root with read-only Wolfi, calls <code>pivot_root(new_root, put_old)</code>, then executes <code>chdir("/")</code> + <code>umount2("/put_old", MNT_DETACH)</code>—physically removing the host mount tree from the namespace.
+</p>
+
+<h2 id="setup-surface">4. Setup Surfaces: <code>TIOCSTI</code>, <code>PR_SET_PDEATHSIG</code> &amp; <code>CVE-2026-87766</code></h2>
 <ul>
-  <li><strong><code>TIOCSTI</code> Terminal Injection (<code>--new-session</code>):</strong> If a sandboxed process still shares the caller's controlling TTY, it can invoke <code>ioctl(0, TIOCSTI, &amp;ch)</code> to push arbitrary commands into the host shell's input buffer. Passing <code>--new-session</code> calls <code>setsid()</code> and detaches the cage from the host TTY.</li>
-  <li><strong>Setup-Time Races (<code>G011 / CVE-2026-87766</code>):</strong> Untrusted directory trees can contain symlinks resolved during sandbox setup or post-run collection. Because Ubuntu's packaged <code>bwrap 0.9.0-1ubuntu0.3</code> reverted the CVE fix, Tesseract builds deterministic <code>bwrap 0.13.1</code> pinned by SHA-256, and our result collector (<code>E2</code>) runs <strong>only after the cage is dead</strong>, walking every component with <code>openat(dir_fd, name, O_NOFOLLOW | O_DIRECTORY)</code> and accepting only regular files (<code>S_ISREG</code>).</li>
+  <li><strong><code>TIOCSTI</code> (<code>--new-session</code>):</strong> Sharing the caller's TTY lets guest code inject keystrokes into the host shell; <code>setsid()</code> detaches the TTY.</li>
+  <li><strong>The <code>PR_SET_PDEATHSIG</code> Thread Trap:</strong> <code>--die-with-parent</code> fires when the <strong>forking parent thread</strong> exits—not when the parent process exits! Launching cages from ephemeral worker threads kills them prematurely.</li>
+  <li><strong>Symlink Races (<code>G011 / CVE-2026-87766</code>):</strong> Tesseract builds pinned <code>bwrap 0.13.1</code> (avoiding Ubuntu's unpatched <code>0.9.0-1ubuntu0.3</code>), mounts Wolfi read-only with <code>--remount-ro /dev</code> (<code>K030</code>), and walks post-mortem outputs <em>only after the cage exits</em> using component-wise <code>openat(dir_fd, name, O_NOFOLLOW | O_DIRECTORY)</code> accepting only <code>S_ISREG</code> files.</li>
 </ul>
 
 <div class="code-bridge">
@@ -227,33 +196,33 @@
     <span class="file-chip">lab/05-bwrap-kaynak-okumasi.md</span>
   </div>
   <p>
-    Packages can never choose <code>bwrap</code> flags or bind mounts; host <code>/usr</code> is never mounted (only the offline-reproduced Wolfi tree); and <code>--remount-ro /dev</code> closes <code>/dev</code> writability discovered in Phase F6 (<code>K030</code>).
+    Packages never control <code>bwrap</code> flags or bind paths; zero host <code>/usr</code> fallback exists; and every binary/rootfs digest is verified before execution.
   </p>
 </div>
 
-<h2 id="exercises-02">5. Worked Review Questions</h2>
+<h2 id="exercises-02">5. Senior Design Critiques (Worked Solutions)</h2>
 <div class="accordion-group">
   <details>
-    <summary>Question 2.1 — What goes wrong if you call <code>unshare(CLONE_NEWNS)</code> without setting <code>MS_PRIVATE</code>?</summary>
+    <summary>Critique 2.1 — You unshared <code>mnt</code>, <code>pid</code>, <code>ipc</code>, and <code>uts</code> but skipped <code>--unshare-net</code> because "a firewall blocks outbound TCP/UDP." What local host attack surface stays wide open?</summary>
     <div class="details-body">
       <p>
-        <strong>Answer:</strong> Because default mounts are typically <code>MS_SHARED</code>, mounts and unmounts performed inside the new namespace propagate back to the host mount table, risking host disruption or leaking sandbox directories onto the host.
+        <strong>Solution:</strong> <strong>Abstract Unix Domain Sockets (<code>@name</code>)</strong> and host <code>127.0.0.1</code> services! Abstract sockets live inside the <em>network namespace</em>, not the filesystem—so even an empty rootfs can still connect to host abstract sockets if <code>--unshare-net</code> is omitted.
       </p>
     </div>
   </details>
   <details>
-    <summary>Question 2.2 — Why must host result collection wait until the cage has fully exited, even when using <code>O_NOFOLLOW</code>?</summary>
+    <summary>Critique 2.2 — Calling <code>unshare(CLONE_NEWPID)</code> followed immediately by <code>getpid()</code> still prints <code>18422</code> instead of <code>1</code>. Why?</summary>
     <div class="details-body">
       <p>
-        <strong>Answer:</strong> While the cage is alive, a racing process can swap a regular file for a FIFO (hanging the collector indefinitely) or modify files between stat and read (TOCTOU). Waiting until the cgroup reports <code>populated 0</code> removes all concurrent writers; <code>dir_fd + O_NOFOLLOW</code> neutralizes static symlink traps.
+        <strong>Solution:</strong> <code>unshare(CLONE_NEWPID)</code> never changes the calling process's own PID (which would break POSIX/glibc assumptions); it sets <code>pid_ns_for_children</code> so the <em>next forked child</em> becomes <code>PID 1</code>.
       </p>
     </div>
   </details>
   <details>
-    <summary>Question 2.3 — Why does a PID namespace's <code>PID 1</code> ignore unhandled <code>SIGTERM</code> from the host while still dying to <code>SIGKILL</code>?</summary>
+    <summary>Critique 2.3 — A multithreaded supervisor spawns <code>bwrap --die-with-parent</code> from a thread pool, and cages keep dying randomly with <code>SIGKILL</code> after 100 ms. Why?</summary>
     <div class="details-body">
       <p>
-        <strong>Answer:</strong> Linux protects any PID namespace's init (<code>PID 1</code>) from fatal signals for which it has not registered an explicit handler—except <code>SIGKILL</code> and <code>SIGSTOP</code> sent from an ancestor PID namespace, which are always delivered.
+        <strong>Solution:</strong> <code>PR_SET_PDEATHSIG</code> triggers when the <em>parent thread</em> that called <code>fork()</code> terminates—not when the whole process exits. Pool thread teardown kills every cage it spawned.
       </p>
     </div>
   </details>
@@ -264,17 +233,17 @@
         <li>
           <span class="support-kind">Video · YouTube</span>
           <a href="https://www.youtube.com/results?search_query=Michael+Kerrisk+Understanding+Linux+user+namespaces" target="_blank" rel="noopener noreferrer">Michael Kerrisk — Understanding Linux User Namespaces</a>
-          <span class="support-meta">Deep dive into <code>uid_map</code>, <code>setgroups</code>, and rootless isolation.</span>
+          <span class="support-meta">Primary deep dive on <code>uid_map</code> and <code>CVE-2014-8989</code>.</span>
         </li>
         <li>
-          <span class="support-kind">Video · YouTube</span>
-          <a href="https://www.youtube.com/results?search_query=Liz+Rice+Containers+from+Scratch" target="_blank" rel="noopener noreferrer">Liz Rice — Containers from Scratch</a>
-          <span class="support-meta">Live-coding namespaces and rootfs isolation in &lt;100 lines of Go.</span>
+          <span class="support-kind">Man Page</span>
+          <a href="https://man7.org/linux/man-pages/man7/mount_namespaces.7.html" target="_blank" rel="noopener noreferrer">mount_namespaces(7) &amp; pivot_root(2)</a>
+          <span class="support-meta">Definitive reference for mount propagation peer groups.</span>
         </li>
         <li>
           <span class="support-kind">Interactive Lab</span>
           <a href="https://labs.iximiuz.com/" target="_blank" rel="noopener noreferrer">iximiuz Labs — Linux Containers from Scratch</a>
-          <span class="support-meta">Hands-on Linux VM playground for <code>unshare</code> and <code>pivot_root</code>.</span>
+          <span class="support-meta">Hands-on VM practice with <code>unshare</code> and <code>pivot_root</code>.</span>
         </li>
       </ul>
     </div>

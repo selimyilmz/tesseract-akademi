@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#F3EFE6">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Tesseract">
-  <title>Hardware Boundary: KVM, EPT, Firecracker, gVisor &amp; Kata Containers · Tesseract Academy</title>
+  <title>The Hardware Boundary: KVM, Intel VT-x/EPT, virtio-vsock, Firecracker, gVisor &amp; Confidential Computing · Tesseract Academy</title>
   <link rel="icon" type="image/svg+xml" href="../icon.svg">
   <link rel="manifest" href="../manifest.webmanifest">
   <link rel="stylesheet" href="../styles.css">
@@ -20,7 +20,7 @@
 
   <header class="masthead">
     <div class="masthead-brand">
-      <span class="masthead-code">MONOGRAPH // CHAPTER 09 // HARDWARE BOUNDARY &amp; ISOLATION SPECTRUM (G041)</span>
+      <span class="masthead-code">MONOGRAPH // CHAPTER 09 // HARDWARE BOUNDARY &amp; MICROVM ARCHITECTURE</span>
       <a class="masthead-title" href="index.html">Tesseract Academy</a>
     </div>
     <div class="masthead-actions">
@@ -80,198 +80,171 @@
       <article class="chapter-plate" aria-labelledby="main-heading">
         <header>
           <div class="plate-index">
-            <span>CHAPTER 09 // HARDWARE BOUNDARY &amp; ISOLATION SPECTRUM (G041) · ~32 MIN READ</span>
+            <span>CHAPTER 09 // HARDWARE BOUNDARY &amp; MICROVM ARCHITECTURE · ~45 MIN DEEP READ</span>
             <button type="button" class="ctrl-btn" data-mark-done="ders-09" aria-pressed="false">Mark chapter read</button>
           </div>
-          <h1 id="main-heading" tabindex="-1">Hardware Boundary: KVM, EPT, Firecracker, gVisor &amp; Kata Containers</h1>
-          <p class="chapter-question">Where shared-kernel sandboxing stops: CPU virtualization rings (VT-x/EPT), the /dev/kvm ioctl loop, Firecracker + Jailer, gVisor Sentry/Gofer, and Confidential Computing.</p>
+          <h1 id="main-heading" tabindex="-1">The Hardware Boundary: KVM, Intel VT-x/EPT, virtio-vsock, Firecracker, gVisor &amp; Confidential Computing</h1>
+          <p class="chapter-question">Shared Linux kernel TCB limit, VT-x VMCS/VM Exit, 24-access 2D EPT page walks & VPID, /dev/kvm ioctl loop, virtio Split Virtqueue, Firecracker + Jailer + userfaultfd snapshots, gVisor Sentry, and Intel TDX / AMD SEV-SNP.</p>
         </header>
         
         <div class="objectives-plate">
   <div class="callout-label">What You Will Master in This Chapter</div>
   <ul>
-    <li>Articulate why shared-kernel containers (<code>bwrap</code>) and WSL2 cannot serve as the sole security boundary for unknown third-party code (<code>K008</code>, <code>G041</code>).</li>
-    <li>Trace hardware virtualization mechanics: <code>VMX root / non-root</code>, <code>VM Exit</code>, <code>EPT</code> two-level address translation, and the <code>/dev/kvm</code> <code>ioctl</code> loop.</li>
-    <li>Explain <strong>Firecracker</strong>'s minimal <code>virtio</code> device model, <strong>The Jailer</strong>, and Copy-on-Write <strong>Snapshot &amp; Restore</strong>.</li>
-    <li>Compare the full isolation spectrum: <strong>bwrap · gVisor · Firecracker · Kata · WASM · Intel TDX / AMD SEV-SNP</strong>.</li>
+    <li>Explain the shared ~35M+ LoC Linux kernel TCB limit of containers and how <strong>Intel VT-x (VMX Root vs Non-Root, <code>VMCS</code>, <code>VM Exit</code>)</strong> establishes a hardware boundary.</li>
+    <li>Calculate the <strong>EPT (Extended Page Tables)</strong> 2D page-table walk (up to 24 memory accesses on worst-case TLB miss) and explain <strong>VPID</strong> TLB tagging.</li>
+    <li>Trace the <code>/dev/kvm</code> <code>ioctl</code> VMM loop, <strong><code>virtio</code> Split Virtqueue</strong> (Descriptor / Available / Used), and TCP/IP-free guest↔host communication via <strong><code>virtio-vsock</code></strong> (CID routing).</li>
+    <li>Compare <strong>Firecracker (NSDI 2020)</strong>, <strong>gVisor (<code>Sentry + Netstack + Gofer/LISAFS</code>)</strong>, <strong>Kata Containers</strong>, <strong>WASM/WASI</strong>, and <strong>Confidential Computing (Intel TDX / AMD SEV-SNP + Remote Attestation)</strong>.</li>
   </ul>
 </div>
         <nav class="chapter-toc" aria-label="In this chapter">
   <p class="chapter-toc-title">Sections in This Chapter</p>
   <ol>
-    <li><a href="#shared-kernel-limit">1. The Shared-Kernel Limit & Why G041 Is Non-Negotiable</a></li>
-    <li><a href="#kvm-ept">2. Hardware Virtualization: VT-x, EPT & /dev/kvm</a></li>
-    <li><a href="#firecracker">3. Firecracker MicroVM: Minimalism, The Jailer & Snapshots</a></li>
-    <li><a href="#isolation-spectrum">4. The Modern Isolation Spectrum: bwrap vs. gVisor vs. Firecracker vs. Kata vs. WASM</a></li>
-    <li><a href="#exercises-09">5. Worked Review Questions</a></li>
+    <li><a href="#kvm-ept">1. The Shared-Kernel Limit, Intel VT-x & 2D EPT Page Walks</a></li>
+    <li><a href="#virtio-and-firecracker">2. virtio Split Virtqueue, virtio-vsock & Firecracker (NSDI 2020)</a></li>
+    <li><a href="#isolation-spectrum">3. Complete Isolation Spectrum: bwrap vs gVisor vs Kata vs Firecracker vs WASM</a></li>
+    <li><a href="#confidential-computing">4. The Final Frontier: Confidential Computing (Intel TDX & AMD SEV-SNP)</a></li>
+    <li><a href="#exercises-09">5. Senior Architecture Design Critiques (Worked Solutions)</a></li>
   </ol>
 </nav>
         
-<h2 id="shared-kernel-limit">1. The Shared-Kernel Limit &amp; Why <code>G041</code> Is Non-Negotiable</h2>
+<h2 id="kvm-ept">1. The Shared-Kernel Limit, Intel VT-x &amp; 2D EPT Page Walks</h2>
 <p>
-  Every Linux mechanism in Chapters 02–05 (namespaces, cgroup v2, seccomp, DynamicUser, fanotify) dramatically shrinks risk—yet the sandboxed process still invokes the <strong>same host Linux kernel</strong>. A single memory-corruption 0-day inside an allowed syscall path can grant host kernel execution (container escape). Likewise, <strong>WSL2 is a development environment, never a security boundary</strong> (<code>K008</code>) due to host filesystem bridges and Windows interop. Unknown third-party packages and untrusted Hugging Face models therefore wait for a dedicated VM/microVM worker gate (<code>G041</code>).
+  Every Linux primitive we built in Chapters 02–05 shares a single architectural assumption: <strong>the sandboxed agent and the host supervisor share one ~35M-line Linux kernel</strong>. Against a <em>Class 4 Kernel Exploiter</em> (Chapter 00) wielding a 0-day in an allowlisted syscall (e.g., <em>DirtyPipe CVE-2022-0847</em>), software namespaces collapse at Ring 0. Hardware virtualization moves the isolation boundary into CPU silicon via <strong>Intel VT-x / AMD-V</strong>:
 </p>
-
-<h2 id="kvm-ept">2. Hardware Virtualization: VT-x, EPT &amp; <code>/dev/kvm</code></h2>
 <ul>
-  <li><strong>VMX Root vs. Non-Root Mode:</strong> Intel VT-x / AMD-V runs the guest Linux kernel inside hardware-confined non-root mode. Even full guest root cannot execute privileged host instructions directly.</li>
-  <li><strong>VM Exit:</strong> Sensitive guest operations (e.g., virtual disk/network I/O) trap out of the guest into KVM and the user-space VMM; minimizing VM Exits drives performance.</li>
-  <li><strong>EPT (Extended Page Tables):</strong> Hardware two-stage memory translation (<em>Guest Virtual → Guest Physical → Host Physical</em>) guarantees a compromised guest kernel can never address a single byte of host RAM outside its assigned region.</li>
+  <li><strong>VMX Root vs VMX Non-Root:</strong> The host kernel + KVM run in <strong>VMX Root</strong>; the guest microVM's own private Linux kernel runs in <strong>VMX Non-Root Ring 0</strong>. Compromising the guest kernel still leaves the attacker trapped inside the VM.</li>
+  <li><strong><code>VMCS</code> &amp; <code>VM Exit</code>:</strong> Each vCPU is governed by a 4 KiB <code>VMCS</code>. Privileged guest traps (MMIO, <code>CPUID</code>, unauthorized MSRs) trigger a hardware <strong><code>VM Exit</code></strong> (~500–2000 cycles) back to KVM and the user-space VMM.</li>
+  <li><strong>2D EPT Page Walk &amp; VPID:</strong> Translating <code>GVA → GPA → HPA</code> requires walking a 4-level guest page table where each guest table lookup itself triggers a 4-level host <strong>EPT</strong> walk — up to <code>4 × 4 + 4 + 4 = 24</code> memory accesses on a cold TLB miss! Hardware <strong>VPID</strong> tags TLB entries per vCPU so exits do not flush the entire TLB.</li>
 </ul>
 
 <figure class="specimen-plate">
-  <figcaption id="spec-kvm-ioctl" class="specimen-caption">
-    <span>LINUX KVM API // MINIMAL /dev/kvm MICROVM LIFECYCLE</span>
-    <span class="specimen-tag">1 MICROVM = 1 HOST PROCESS + vCPU THREADS</span>
+  <figcaption id="spec-kvm-loop-en" class="specimen-caption">
+    <span>KERNEL INTERFACE // MINIMAL /dev/kvm VMM CONTROL LOOP (C)</span>
+    <span class="specimen-tag">RING 3 VMM ↔ KVM ↔ VMX NON-ROOT</span>
   </figcaption>
-  <pre role="region" aria-labelledby="spec-kvm-ioctl" tabindex="0"><code>1. kvm_fd  = open("/dev/kvm", O_RDWR)
-2. vm_fd   = ioctl(kvm_fd, KVM_CREATE_VM, 0)
-3. ioctl(vm_fd, KVM_SET_USER_MEMORY_REGION, &amp;mem)  // Map host RAM into guest EPT
-4. (Load uncompressed Linux kernel image directly into guest RAM — no BIOS!)
-5. vcpu_fd = ioctl(vm_fd, KVM_CREATE_VCPU, 0)
-6. Loop:
-     ioctl(vcpu_fd, KVM_RUN, 0)                    // Guest runs natively on silicon
-     switch (run-&gt;exit_reason) {                   // Handle VM Exit in VMM:
-       case KVM_EXIT_MMIO: handle_virtio();        // virtio-block / virtio-net / virtio-vsock
-       case KVM_EXIT_HLT:  halt_vm();
-     }</code></pre>
+  <pre role="region" aria-labelledby="spec-kvm-loop-en" tabindex="0"><code>int kvm_fd  = open("/dev/kvm", O_RDWR | O_CLOEXEC);
+int vm_fd   = ioctl(kvm_fd, KVM_CREATE_VM, 0);
+
+void *guest_mem = mmap(NULL, 128 &lt;&lt; 20, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0);
+struct kvm_userspace_memory_region region = {
+    .slot = 0, .guest_phys_addr = 0x0, .memory_size = 128 &lt;&lt; 20,
+    .userspace_addr = (__u64)guest_mem,
+};
+ioctl(vm_fd, KVM_SET_USER_MEMORY_REGION, &amp;region);
+
+int vcpu_fd = ioctl(vm_fd, KVM_CREATE_VCPU, 0);
+struct kvm_run *run = mmap(NULL, vcpu_mmap_size, PROT_READ|PROT_WRITE, MAP_SHARED, vcpu_fd, 0);
+
+for (;;) {
+    ioctl(vcpu_fd, KVM_RUN, 0);
+    switch (run-&gt;exit_reason) {
+        case KVM_EXIT_MMIO:   handle_virtio_mmio(run); break;
+        case KVM_EXIT_IO:     handle_serial_console(run); break;
+        case KVM_EXIT_HLT:    return 0;
+    }
+}</code></pre>
 </figure>
 
-<h2 id="firecracker">3. Firecracker MicroVM: Minimalism, The Jailer &amp; Snapshots</h2>
-<figure class="quote-plate">
-  <blockquote lang="en">
-    “With Firecracker, we chose to keep KVM, but entirely replace QEMU to build a new Virtual Machine Monitor (VMM), device model, and API for managing and configuring MicroVMs.”
-  </blockquote>
-  <figcaption>
-    Alexandru Agache et al. (Amazon Web Services) — <cite>Firecracker: Lightweight Virtualization for Serverless Applications</cite>, USENIX NSDI, 2020.
-  </figcaption>
-</figure>
+<h2 id="virtio-and-firecracker">2. <code>virtio</code> Split Virtqueue, <code>virtio-vsock</code> &amp; Firecracker (NSDI 2020)</h2>
+<p>
+  Legacy QEMU emulates hundreds of 1990s hardware devices (IDE, floppy, USB, SoundBlaster), creating a massive VM-escape surface (e.g., VENOM CVE-2015-3456). Paravirtualized <strong><code>virtio</code> Split Virtqueues</strong> replace hardware emulation with three shared-memory DMA rings (<strong>Descriptor Table</strong>, <strong>Available Ring</strong>, <strong>Used Ring</strong>) notified via <code>ioeventfd</code>. Better still, <strong><code>virtio-vsock</code></strong> (Host <code>CID = 2</code>, Guest <code>CID &gt;= 3</code>) establishes stream sockets between guest and host Model Gateway / Sinkhole with <strong>zero guest TCP/IP stack</strong>!
+</p>
 <ul>
-  <li><strong>5-Device Minimal Model:</strong> Drops QEMU's millions of lines of legacy BIOS/PCI/USB/sound emulation in favor of <code>virtio-block</code>, <code>virtio-net</code>, <code>virtio-vsock</code>, serial console, and minimal reset controller (~100 ms boot, &lt;5 MB memory overhead).</li>
-  <li><strong>The Jailer (Defense in Depth):</strong> Even though Firecracker is written in memory-safe Rust, AWS launches every Firecracker process inside <em>The Jailer</em>—applying <code>chroot</code>, namespaces, dropped capabilities, cgroups, and <code>seccomp</code> to the VMM itself!</li>
-  <li><strong>Snapshot &amp; Restore:</strong> Captures a warm golden microVM's RAM and registers, then clones fresh zero-leftover sandboxes in &lt;30 ms via Copy-on-Write (<code>mmap</code> / <code>userfaultfd</code>).</li>
+  <li><strong>AWS Firecracker (Agache et al., USENIX NSDI 2020):</strong> ~50k LoC Rust VMM exposing only 4 virtio devices (<code>net</code>, <code>block</code>, <code>vsock</code>, <code>balloon</code> + serial), ~125 ms cold boot, &lt;5 MiB RAM overhead.</li>
+  <li><strong>Jailer Defense-in-Depth:</strong> Wraps the Firecracker VMM process itself inside <code>chroot + namespaces + cgroup v2 + Seccomp-BPF</code> (Chapters 02–04) so even a VMM escape lands in a tight Linux cage.</li>
+  <li><strong><code>userfaultfd</code> CoW Snapshots (~5 ms restore) &amp; PRNG Cloning Hazard:</strong> Restoring hundreds of microVMs from one frozen RAM image lazily faults 4 KiB pages on demand — but cloned VMs start with identical kernel PRNG states unless the hypervisor triggers <strong><code>VMGenID</code></strong> + <code>virtio-rng</code> reseeding!</li>
 </ul>
 
-<h2 id="isolation-spectrum">4. The Modern Isolation Spectrum: bwrap vs. gVisor vs. Firecracker vs. Kata vs. WASM</h2>
-<div class="table-wrapper" tabindex="0" role="region" aria-labelledby="t9-spectrum">
+<h2 id="isolation-spectrum">3. Complete Isolation Spectrum: bwrap vs gVisor vs Kata vs Firecracker vs WASM</h2>
+
+<div class="table-wrapper" tabindex="0">
   <table>
-    <caption id="t9-spectrum">Table 9.1 — Architectural trade-offs across modern code-isolation engines</caption>
+    <caption>Table 9.1 — Modern Sandbox &amp; Virtualization Architectures Compared</caption>
     <thead>
       <tr>
-        <th scope="col">Architecture</th>
-        <th scope="col">Isolation Boundary</th>
-        <th scope="col">Linux Compatibility</th>
-        <th scope="col">Boot / Overhead</th>
+        <th scope="col">Technology</th>
+        <th scope="col">Boundary</th>
+        <th scope="col">Boot &amp; RAM</th>
+        <th scope="col">Internal Architecture &amp; Tradeoffs</th>
         <th scope="col">Best Fit</th>
       </tr>
     </thead>
     <tbody>
       <tr>
-        <th scope="row">bwrap + cgroup v2 + seccomp</th>
-        <td data-label="Boundary">Shared host kernel (narrowed syscall surface).</td>
-        <td data-label="Compatibility">Very high.</td>
-        <td data-label="Boot / Overhead">~5–20 ms / &lt;1 MB.</td>
-        <td data-label="Best Fit">Owned packages, local dev, and inner defense layer inside a VM.</td>
+        <td data-label="Technology"><strong>Bubblewrap + cgroup v2 + Seccomp</strong> (Tesseract core)</td>
+        <td data-label="Boundary">Shared Host Kernel</td>
+        <td data-label="Boot &amp; RAM">~5–15 ms · ~1–2 MiB</td>
+        <td data-label="Internal Architecture &amp; Tradeoffs">Rootless, daemonless, works on WSL2/laptops/CI without nested KVM; surface is allowlisted host syscalls.</td>
+        <td data-label="Best Fit">Developer machines, WSL2, CI, fast agent auditing, VMM Jailer.</td>
       </tr>
       <tr>
-        <th scope="row">gVisor (<code>Sentry + Gofer</code>)</th>
-        <td data-label="Boundary">User-space Go kernel (<code>Sentry</code>) + 9P file proxy (<code>Gofer</code>); ~55 host syscalls.</td>
-        <td data-label="Compatibility">Medium–High (unimplemented syscalls fail).</td>
-        <td data-label="Boot / Overhead">~50–100 ms / ~15–20 MB.</td>
-        <td data-label="Best Fit">High-density container sandboxing where KVM is unavailable.</td>
+        <td data-label="Technology"><strong>gVisor (<code>runsc</code>)</strong></td>
+        <td data-label="Boundary">User-Space Kernel (<strong><code>Sentry</code></strong>, Go)</td>
+        <td data-label="Boot &amp; RAM">~50–100 ms · ~15–25 MiB</td>
+        <td data-label="Internal Architecture &amp; Tradeoffs">Intercepts syscalls via <code>Systrap</code>/<code>KVM</code> into Go <code>Sentry</code> + <code>Netstack</code> + <code>Gofer (LISAFS/9P)</code>; exposes ~50 host syscalls; slower on metadata-heavy file I/O.</td>
+        <td data-label="Best Fit">Cloud nodes without nested KVM (Cloud Run / GKE Sandbox).</td>
       </tr>
       <tr>
-        <th scope="row">Firecracker MicroVM (+ Jailer)</th>
-        <td data-label="Boundary">Hardware KVM/EPT + dedicated guest kernel + Rust VMM + Jailer.</td>
-        <td data-label="Compatibility">Full Linux kernel.</td>
-        <td data-label="Boot / Overhead">~100 ms (snapshot &lt;30 ms) / ~5 MB.</td>
-        <td data-label="Best Fit"><strong>G041 target:</strong> Untrusted third-party skills, MCP servers, and models.</td>
+        <td data-label="Technology"><strong>Firecracker MicroVM</strong></td>
+        <td data-label="Boundary">Hardware VT-x/EPT + Guest Kernel</td>
+        <td data-label="Boot &amp; RAM">~125 ms (~5 ms snap) · &lt;5 MiB VMM</td>
+        <td data-label="Internal Architecture &amp; Tradeoffs">Minimal Rust VMM + 4 virtio devices + Jailer; full Linux compatibility + hardware boundary (needs <code>/dev/kvm</code>).</td>
+        <td data-label="Best Fit">Multi-tenant clouds (AWS Lambda) &amp; hostile production agents.</td>
       </tr>
       <tr>
-        <th scope="row">Kata Containers</th>
-        <td data-label="Boundary">Hardware VM wrapped behind standard OCI / Kubernetes pod interfaces.</td>
-        <td data-label="Compatibility">Full.</td>
-        <td data-label="Boot / Overhead">~200–500 ms / ~30+ MB.</td>
-        <td data-label="Best Fit">Drop-in VM isolation for existing Kubernetes fleets.</td>
+        <td data-label="Technology"><strong>Kata Containers</strong></td>
+        <td data-label="Boundary">Hardware VT-x/EPT + OCI/CRI VM</td>
+        <td data-label="Boot &amp; RAM">~150–400 ms · ~30–60 MiB</td>
+        <td data-label="Internal Architecture &amp; Tradeoffs">Runs standard OCI container images inside lightweight VMs over <code>virtio-fs</code>.</td>
+        <td data-label="Best Fit">Drop-in hardware isolation for Kubernetes (CRI) clusters.</td>
       </tr>
       <tr>
-        <th scope="row">WASM / WASI</th>
-        <td data-label="Boundary">Bytecode sandbox + pure capability security.</td>
-        <td data-label="Compatibility">Low (must compile to WASM).</td>
-        <td data-label="Boot / Overhead">&lt;1 ms / ~1 MB.</td>
-        <td data-label="Best Fit">Embedded plugins; unsuitable for arbitrary Bash/Python coding agents.</td>
+        <td data-label="Technology"><strong>WebAssembly (WASM/WASI)</strong></td>
+        <td data-label="Boundary">Software Fault Isolation (SFI)</td>
+        <td data-label="Boot &amp; RAM">&lt;1 ms · &lt;1 MiB</td>
+        <td data-label="Internal Architecture &amp; Tradeoffs">Bounds-checked linear memory + pure capabilities (WASI); cannot run arbitrary Linux binaries/C-extensions natively.</td>
+        <td data-label="Best Fit">Edge workers (Cloudflare Workers) &amp; pure data-transform plugins.</td>
       </tr>
     </tbody>
   </table>
 </div>
 
-<div class="horizon-plate">
-  <div class="horizon-plate-head">Research Frontier · Confidential Computing (Intel TDX &amp; AMD SEV-SNP)</div>
-  <p>
-    Traditional VMs protect the <em>host from a hostile guest</em>. <strong>Confidential Computing</strong> flips the threat model to protect a <em>sensitive guest from a compromised host or cloud operator</em>: CPU memory controllers encrypt all guest RAM in hardware and provide cryptographic <em>Remote Attestation</em>—a key building block for regulated defense and banking AI agent catalogs.
-  </p>
-</div>
+<h2 id="confidential-computing">4. The Final Frontier: Confidential Computing (Intel TDX &amp; AMD SEV-SNP)</h2>
+<p>
+  <strong>Intel TDX</strong> and <strong>AMD SEV-SNP</strong> go one step further: they remove even the <strong>Host OS and Hypervisor from the TCB</strong>! Hardware memory controllers encrypt each VM's RAM with per-VM AES-XTS keys (and SEV-SNP's Reverse Map Table blocks host page-remapping/replay). Before releasing secrets or proprietary model weights, a remote KMS verifies a silicon-signed <strong>Remote Attestation Quote</strong> proving the exact SHA-384 measurement of the guest kernel and initrd running inside genuine encrypted silicon.
+</p>
 
 <div class="code-bridge">
-  <div class="code-bridge-head">Bridge to Tesseract (G041 &amp; K008)</div>
-  <div class="file-chips">
-    <span class="file-chip">PROJE.md</span>
-    <span class="file-chip">docs/GUVENLIK_SERTLESTIRME.md</span>
-    <span class="file-chip">docs/YOL_HARITASI.md</span>
-  </div>
+  <div class="code-bridge-head">Tesseract Bridge: Bubblewrap Today, Pluggable MicroVM Tomorrow</div>
+  <div class="file-chips"><span class="file-chip">K008</span><span class="file-chip">Backend-Agnostic Supervisor</span></div>
   <p>
-    Adding <code>G041</code> never discards our existing supervisor, <code>bwrap</code>, <code>cgroup v2</code>, <code>seccomp</code>, <code>fanotify</code>, or <code>sinkhole</code>—all of them run <em>inside</em> the disposable VM/microVM worker, stacking four independent walls (<code>bwrap+seccomp</code> → guest kernel → <code>KVM/EPT</code> → host <code>Jailer</code>).
+    Tesseract uses <strong>Bubblewrap + cgroup v2 + Seccomp + External Sensors + Sinkhole</strong> today (<code>K008</code>) so it runs daemonless on laptops, WSL2, and standard CI without nested KVM — while keeping the Supervisor, Model Gateway, Lures, and Evidence Chain cleanly decoupled so multi-tenant servers can swap in a <strong>Firecracker + <code>virtio-vsock</code></strong> backend without rewriting the security architecture.
   </p>
 </div>
 
-<h2 id="exercises-09">5. Worked Review Questions</h2>
+<h2 id="exercises-09">5. Senior Architecture Design Critiques (Worked Solutions)</h2>
+
 <div class="accordion-group">
-  <details>
-    <summary>Question 9.1 — If Firecracker is written in memory-safe Rust, why still wrap it inside The Jailer?</summary>
+<details>
+    <summary>CRITIQUE 9.1 — An engineer claims that moving agents into Firecracker microVMs makes the <code>Jailer</code> (Seccomp/namespaces/chroot) redundant. Which attack scenario disproves this?</summary>
     <div class="details-body">
-      <p>
-        <strong>Answer:</strong> Memory safety does not eliminate logic bugs, <code>unsafe</code> FFI/KVM bugs, or misconfigurations. Defense in Depth assumes even the VMM process could be compromised and confines it with namespaces, <code>chroot</code>, cgroups, and <code>seccomp</code>.
-      </p>
-    </div>
-  </details>
-  <details>
-    <summary>Question 9.2 — On a cloud VM without nested KVM, which works: Firecracker or gVisor, and what is the trade-off?</summary>
+    <p><strong>VMM / Device-Handler Escape (Guest → Host Ring 3):</strong> VT-x prevents the guest from jumping directly to the host kernel, but every <code>virtio</code> MMIO/DMA exchange feeds untrusted bytes into the Ring 3 VMM process. If a VMM bug grants Ring 3 code execution on the host, the <strong>Jailer</strong>'s Linux sandbox (<code>chroot + namespaces + cgroup v2 + Seccomp</code>) contains the compromised VMM process from reaching host files, sockets, or neighbor VMs.</p>
+  </div>
+</details>
+
+<details>
+    <summary>CRITIQUE 9.2 — A platform clones 200 AI agent VMs/second from a single Firecracker <code>userfaultfd</code> snapshot and discovers two tenants generated identical AES-GCM nonces, breaking confidentiality. What happened and how do you fix it?</summary>
     <div class="details-body">
-      <p>
-        <strong>Answer:</strong> Firecracker requires <code>/dev/kvm</code> and will not boot. gVisor works via its user-space <code>Systrap</code> platform, trading off full syscall compatibility and syscall-heavy throughput.
-      </p>
-    </div>
-  </details>
-  <details>
-    <summary>Question 9.3 — Why is <code>virtio-vsock</code> cleaner than a <code>TAP + TCP/IP</code> bridge for host–guest supervisor control?</summary>
+    <p><strong>Snapshot PRNG Cloning:</strong> Every cloned VM resumed from identical frozen kernel <code>crng</code> and user-space RNG memory, emitting identical initial random bytes. Fix by injecting a unique <strong><code>VMGenID</code></strong> ACPI event + <code>virtio-rng</code> entropy on every clone so Linux (5.18+) immediately reseeds kernel and user-space RNGs before any cryptographic call runs.</p>
+  </div>
+</details>
+
+<details>
+    <summary>CRITIQUE 9.3 — Why is gVisor (<code>runsc</code>) noticeably slower than both Bubblewrap and Firecracker on metadata-heavy filesystem workloads like <code>npm install</code>?</summary>
     <div class="details-body">
-      <p>
-        <strong>Answer:</strong> <code>virtio-vsock</code> provides direct CID+port socket streams without IP addresses, ARP, routing tables, or firewall rules—allowing a microVM to run with zero <code>virtio-net</code> interface while still exchanging commands and evidence with the outer supervisor.
-      </p>
-    </div>
-  </details>
-  <details>
-    <summary>Further Study — Papers, Architecture Guides &amp; Labs</summary>
-    <div class="details-body">
-      <ul class="support-list">
-        <li>
-          <span class="support-kind">Paper + Talk</span>
-          <a href="https://www.usenix.org/conference/nsdi20/presentation/agache" target="_blank" rel="noopener noreferrer">Agache et al. (USENIX NSDI 2020) — Firecracker</a>
-          <span class="support-meta">Primary paper and ~25 min conference talk.</span>
-        </li>
-        <li>
-          <span class="support-kind">Interactive Lab</span>
-          <a href="https://labs.iximiuz.com/" target="_blank" rel="noopener noreferrer">iximiuz Labs — Firecracker &amp; gVisor Playgrounds</a>
-          <span class="support-meta">Hands-on KVM microVM and gVisor exploration in the browser.</span>
-        </li>
-        <li>
-          <span class="support-kind">Architecture Guide</span>
-          <a href="https://gvisor.dev/docs/architecture_guide/security/" target="_blank" rel="noopener noreferrer">gVisor Security Model (Sentry &amp; Gofer)</a>
-          <span class="support-meta">Official user-space kernel design guide.</span>
-        </li>
-      </ul>
-    </div>
-  </details>
+    <p>Every guest <code>stat/openat/write</code> traps into the user-space Go <code>Sentry</code> kernel, which cannot touch host files directly and must serialize each metadata RPC across IPC to the separate <strong><code>Gofer</code></strong> file proxy (<code>LISAFS/9P</code>). Across tens of thousands of small file operations, double context switches + IPC serialization dominate, whereas Firecracker uses <code>virtio-block</code> DMA into its own guest VFS page cache and Bubblewrap hits host VFS directly.</p>
+  </div>
+</details>
 </div>
 
         <nav class="pager-bar" aria-label="Chapter navigation">

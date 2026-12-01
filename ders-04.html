@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#F3EFE6">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Tesseract">
-  <title>Seccomp-BPF, struct seccomp_data, ABI Hileleri ve Kaçış Anatomisi · Tesseract Akademi</title>
+  <title>Seccomp-BPF, struct seccomp_data, cBPF Okuma ve 6 Gerçek Kaçış Sınıfı · Tesseract Akademi</title>
   <link rel="icon" type="image/svg+xml" href="icon.svg">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="stylesheet" href="styles.css">
@@ -20,7 +20,7 @@
 
   <header class="masthead">
     <div class="masthead-brand">
-      <span class="masthead-code">MONOGRAPH // DERS 04 // LINUX İZOLASYONU III</span>
+      <span class="masthead-code">MONOGRAPH // DERS 04 // LINUX ÇEKİRDEK İZOLASYONU III</span>
       <a class="masthead-title" href="index.html">Tesseract Akademi</a>
     </div>
     <div class="masthead-actions">
@@ -80,214 +80,288 @@
       <article class="chapter-plate" aria-labelledby="main-heading">
         <header>
           <div class="plate-index">
-            <span>DERS 04 // LINUX İZOLASYONU III · ~30 DK OKUMA</span>
+            <span>DERS 04 // LINUX ÇEKİRDEK İZOLASYONU III · ~45 DK DERİN OKUMA</span>
             <button type="button" class="ctrl-btn" data-mark-done="ders-04" aria-pressed="false">Dersi okundu işaretle</button>
           </div>
-          <h1 id="main-heading" tabindex="-1">Seccomp-BPF, struct seccomp_data, ABI Hileleri ve Kaçış Anatomisi</h1>
-          <p class="chapter-question">Çekirdeğin kapısındaki bayt-kod bekçisi nasıl çalışır; saldırganlar 32-bit ABI, x32 biti ve 64-bit yazmaç üst bitleriyle zayıf filtreleri nasıl deler?</p>
+          <h1 id="main-heading" tabindex="-1">Seccomp-BPF, struct seccomp_data, cBPF Okuma ve 6 Gerçek Kaçış Sınıfı</h1>
+          <p class="chapter-question">Ring 3 → Ring 0 syscall geçişi (MSR_LSTAR), struct seccomp_data bayt ofsetleri, gerçek cBPF makine kodunu satır satır okumak, filtre yığınlama önceliği, 64/32-bit 0x100000004 aşımı, io_uring, USER_NOTIF TOCTOU ve ENOSYS vs EPERM.</p>
         </header>
         
         <div class="objectives-plate">
   <div class="callout-label">Bu Dersi Bitirdiğinde Kazanacağın Yetkinlikler</div>
   <ul>
-    <li>Kullanıcı alanından çekirdeğe geçişte (<code>syscall</code>) seccomp-BPF'in tam olarak hangi <code>struct seccomp_data</code> alanlarını gördüğünü ve neden bellek işaretçilerini okuyamadığını bilmek.</li>
-    <li>Gerçek bir cBPF programının mantığını ve <code>SECCOMP_RET_*</code> eylemleri arasındaki güvenlik farklarını (<code>KILL_PROCESS</code> vs <code>KILL_THREAD</code>, <code>EPERM</code> vs <code>ENOSYS</code>) açıklayabilmek.</li>
-    <li>Saldırgan gözüyle 5 klasik seccomp kaçışını (<code>int 0x80</code>, <code>x32</code>, 64-bit/32-bit üst bit hilesi, <code>io_uring</code>/<code>open_by_handle_at</code>, <code>O_NOATIME</code>) adım adım analiz edebilmek.</li>
-    <li><code>sealed memfd</code> ile değiştirilemez BPF aktarımı ve profil hash sabitleme disiplinini kavramak.</li>
+    <li>x86_64 <code>syscall</code> komutunun <code>MSR_LSTAR</code> üzerinden çekirdeğe giriş anını ve <code>struct seccomp_data</code>'nın 64 baytlık ikili yerleşimini (ofset 0, 4, 8, 16..56) ezbere okuyabilmek.</li>
+    <li>Klasik BPF (cBPF) ikili komutlarını (<code>BPF_LD</code>, <code>BPF_JMP</code>, <code>BPF_RET</code>) çözebilmek ve <strong>filtre yığınlama (stacking)</strong> öncelik sırasını (<code>KILL_PROCESS &gt; KILL_THREAD &gt; TRAP &gt; ERRNO &gt; USER_NOTIF &gt; TRACE &gt; LOG &gt; ALLOW</code>) ispatlayabilmek.</li>
+    <li><strong>6 gerçek Seccomp kaçış sınıfını</strong> (<code>int 0x80</code>, <code>x32 ABI</code>, <code>0x100000004</code> üst-32-bit maskeleme, <code>io_uring</code>, <code>open_by_handle_at / ptrace / process_vm_writev</code>, <code>USER_NOTIF</code> TOCTOU) çekirdek nedenleriyle analiz edebilmek.</li>
+    <li><code>O_NOATIME</code> yasağını, <code>ENOSYS</code> vs <code>EPERM</code> (<code>clone3</code>/<code>openat2</code>) farkını, <code>PR_SET_NO_NEW_PRIVS</code> zorunluluğunu ve Tesseract'ın <code>sealed memfd</code> + SHA-256 profil kilidini (<code>src/seccomp_profile.py</code>) açıklayabilmek.</li>
   </ul>
 </div>
         <nav class="chapter-toc" aria-label="Bu dersteki başlıklar">
   <p class="chapter-toc-title">Bu Dersteki Bölümler</p>
   <ol>
-    <li><a href="#seccomp-cekirdek-yapisi">1. Çekirdeğin Giriş Kapısı: struct seccomp_data ve cBPF Makinesi</a></li>
-    <li><a href="#seccomp-aksiyonlar">2. Dönüş Aksiyonları: KILL_PROCESS vs KILL_THREAD , EPERM vs ENOSYS</a></li>
-    <li><a href="#bes-kacis">3. Saldırganın Gözünden: 5 Klasik Seccomp Kaçış Tekniği</a></li>
-    <li><a href="#tesseract-seccomp">4. Tesseract'ta sealed memfd ve Profil Hash Sabitleme</a></li>
-    <li><a href="#calisma-sorulari-04">5. Akademik Çalışma Soruları</a></li>
+    <li><a href="#seccomp-cekirdek-yapisi">1. Ring 3 → Ring 0 Geçişi ve struct seccomp_data İkili Yerleşimi</a></li>
+    <li><a href="#cbpf-okuma-ve-yiginlama">2. Gerçek cBPF Baytkodunu Okumak, NO_NEW_PRIVS ve Filtre Yığınlama</a></li>
+    <li><a href="#alti-seccomp-kacisi">3. Altı Gerçek Seccomp-BPF Kaçış Sınıfı ve Çekirdek Anatomisi</a></li>
+    <li><a href="#enosys-vs-eperm">4. ENOSYS vs EPERM , O_NOATIME ve Tesseract'ın sealed memfd Mimarisi</a></li>
+    <li><a href="#calisma-sorulari-04">5. Kıdemli Mimari Tasarım Eleştirileri (Çalışılmış Çözümler)</a></li>
   </ol>
 </nav>
         
-<h2 id="seccomp-cekirdek-yapisi">1. Çekirdeğin Giriş Kapısı: <code>struct seccomp_data</code> ve cBPF Makinesi</h2>
+<h2 id="seccomp-cekirdek-yapisi">1. Ring 3 → Ring 0 Geçişi ve <code>struct seccomp_data</code> İkili Yerleşimi</h2>
 <p>
-  x86_64 bir Linux sisteminde bir program dosya açmak istediğinde <code>RAX</code> yazmacına sistem çağrısı numarasını (ör. <code>openat = 257</code>), <code>RDI, RSI, RDX, R10, R8, R9</code> yazmaçlarına en fazla 6 adet 64-bit sayısal argümanı koyar ve işlemciye <code>syscall</code> buyruğunu verir. İşlemci ayrıcalık halkası 3'ten (user mode) halka 0'a (kernel mode) geçtiği anda, gerçek çekirdek fonksiyonu çalışmadan <strong>hemen önce</strong> çekirdek şu veri yapısını doldurup sürecin seccomp-BPF programını çalıştırır:
+  Linux'ta bir kullanıcı alanı süreci (Ring 3) çekirdekten hizmet istediğinde — örneğin dosya açmak veya soket kurmak — CPU üzerinde <code>syscall</code> makine komutunu yürütür. Donanım, ayrıcalık düzeyini Ring 0'a çevirir, kullanıcı dönüş adresini <code>RCX</code> yazmacına, bayrakları <code>R11</code>'e kaydeder ve <code>MSR_LSTAR</code> (Model-Specific Register) içindeki çekirdek giriş noktasına (<code>entry_SYSCALL_64</code>) atlar. Çekirdek henüz <code>sys_call_table[rax]</code> tablosundaki gerçek C fonksiyonunu (ör. <code>__x64_sys_openat</code>) çağırmadan hemen önce, <code>syscall_trace_enter()</code> içinde <strong>Seccomp-BPF</strong> kancasını çalıştırır.
 </p>
+<p>
+  <strong>Seccomp</strong> (<em>Secure Computing Mode</em>) iki tarihsel moda sahiptir:
+</p>
+<ul>
+  <li><strong><code>SECCOMP_MODE_STRICT</code> (2005, Linux 2.6.12):</strong> Yalnızca 4 sistem çağrısına izin verir: <code>read</code>, <code>write</code>, <code>_exit</code>, <code>sigreturn</code>. Başka herhangi bir çağrıda süreç anında <code>SIGKILL</code> alır. Çok güvenlidir ama Python, Node.js veya glibc çalıştıramaz.</li>
+  <li><strong><code>SECCOMP_MODE_FILTER</code> (2012, Linux 3.5 — Seccomp-BPF):</strong> Sürece klasik BPF (<strong>cBPF</strong> — <em>classic Berkeley Packet Filter</em>) baytkodundan oluşan, döngüsüz (<em>DAG</em>, geriye atlama yasak, en fazla 4096 komut) bir karar ağacı yüklenir. Çekirdek her sistem çağrısında bu baytkodu çalıştırır; programın gördüğü <strong>tek salt-okunur girdi</strong> 64 baytlık <code>struct seccomp_data</code> yapısıdır.</li>
+</ul>
 
 <figure class="specimen-plate">
   <figcaption id="spec-seccomp-data" class="specimen-caption">
-    <span>LINUX ÇEKİRDEĞİ // include/uapi/linux/seccomp.h</span>
-    <span class="specimen-tag">FİLTRENİN GÖREBİLDİĞİ TEK VERİ BUDUR</span>
+    <span>C ÇEKİRDEK YAPISI // include/uapi/linux/seccomp.h (64 BAYT)</span>
+    <span class="specimen-tag">POİNTER DEREFERENCE YOK!</span>
   </figcaption>
   <pre role="region" aria-labelledby="spec-seccomp-data" tabindex="0"><code>struct seccomp_data {
-    int   nr;                   // Offset 0:  Sistem çağrısı numarası (ör. x86_64'te openat = 257)
-    __u32 arch;                 // Offset 4:  Mimari kimliği (AUDIT_ARCH_X86_64 = 0xC000003E)
-    __u64 instruction_pointer;  // Offset 8:  Çağrıyı yapan CPU komut adresi (RIP)
-    __u64 args[6];              // Offset 16: 6 adet 64-bit ham yazmaç argümanı (pointer'ın İÇERİĞİ YOK!)
-};
+    int   nr;                   // Offset  0 (4 bayt): Sistem çağrısı numarası (x86_64: openat=257)
+    __u32 arch;                 // Offset  4 (4 bayt): AUDIT_ARCH_X86_64 = 0xc000003e
+    __u64 instruction_pointer;  // Offset  8 (8 bayt): Çağrıyı yapan kullanıcı alanı RIP adresi
+    __u64 args[6];              // Offset 16..63 (6 × 8 bayt): RDI, RSI, RDX, R10, R8, R9
+};                              // Toplam = 64 bayt
 
-/* Örnek bir cBPF (classic BPF) kuralının gerçek çekirdek bayt-kodu mantığı:
- *  1) A = seccomp_data.arch       (offset 4'ten 32-bit yükle)
- *  2) A == AUDIT_ARCH_X86_64 ?    Değilse -> SECCOMP_RET_KILL_PROCESS (32-bit/x32 hilesini anında öldür!)
- *  3) A = seccomp_data.nr         (offset 0'dan 32-bit yükle)
- *  4) A &amp; 0x40000000 != 0 ?       Evetse -> KILL (x32 ABI biti kontrolü!)
- *  5) A == __NR_read (0) ?        Evetse -> SECCOMP_RET_ALLOW
- *  6) ... (yalnız pozitif izin listesi)
- *  7) Varsayılan son satır:       SECCOMP_RET_ERRNO | EPERM
- */</code></pre>
+/* KRİTİK MİMARİ SINIR:
+ * cBPF 32-bit bir akümülatöre (A yazmacı) sahiptir!
+ * Bu yüzden args[0] gibi 64-bit bir argüman iki ayrı 32-bit parça halinde okunur:
+ *   - Alt 32 bit (little-endian x86_64): offset = 16 + 8*i
+ *   - Üst 32 bit (little-endian x86_64): offset = 16 + 8*i + 4
+ * VE cBPF HİÇBİR ZAMAN args[i] içindeki kullanıcı bellek işaretçisini (char *path)
+ * izleyip okuyamaz! (TOCTOU yarışını kökten önlemek için kasıtlı çekirdek tasarımı.) */</code></pre>
 </figure>
 
+<div class="callout">
+  <div class="callout-label">TEOREM — SECCOMP NEDEN DOSYA YOLUNU FİLTRELEYEMEZ?</div>
+  <p>
+    Birçok mühendis ilk başta şunu sorar: <em>"Seccomp ile <code>openat(AT_FDCWD, "/etc/shadow", ...)</code> çağrısında dosya adını kontrol edip engelleyemez miyiz?"</em> <strong>Hayır — ve bu kasıtlı bir güvenlik teoremidir.</strong> <code>args[1]</code> yalnızca kullanıcı belleğindeki bir adres (<code>0x7ffe...</code>) taşır. Aynı adres alanını paylaşan ikinci bir iş parçacığı (thread), Seccomp baytkodu adresi kontrol ettikten 10 nanosaniye sonra — ama gerçek <code>do_sys_openat2()</code> dizgeyi çekirdeğe kopyalamadan önce — o bellek adresindeki <code>"/tmp/masum"</code> dizgesini <code>"/etc/shadow"</code> ile değiştirebilir (<em>Time-of-Check to Time-of-Use / TOCTOU</em>). Bu nedenle Seccomp yalnızca <strong>yazmaçtaki tamsayıları</strong> (<code>nr</code>, <code>arch</code>, <code>args[0..5]</code>) görür; dosya yolu politikası için Mount Namespace (Ders 02), Landlock (Ders 05) veya <code>LSM</code> gerekir.
+  </p>
+</div>
+
+<h2 id="cbpf-okuma-ve-yiginlama">2. Gerçek cBPF Baytkodunu Okumak, <code>NO_NEW_PRIVS</code> ve Filtre Yığınlama</h2>
 <p>
-  <strong>Neden <code>args[6]</code> içinde dosya yolu yoktur?</strong> <code>openat(dirfd, pathname, flags, mode)</code> çağrısında <code>args[1]</code> yalnızca kullanıcı belleğindeki bir adres sayısıdır (ör. <code>0x7ffd8a201140</code>). Çekirdek seccomp-BPF'in o adresten metin okumasını bilerek yasaklar; çünkü (1) cBPF döngüsüz ve sabit sürede bitmek zorundadır, (2) çok iş parçacıklı (multi-threaded) bir programda başka bir thread tam seccomp kontrolü bittikten hemen sonra o bellek adresindeki <code>"/tmp/masum"</code> metnini <code>"/etc/shadow"</code> ile değiştirebilir (<strong>TOCTOU</strong>). Bu nedenle temel kuralımız değişmez: <em>Seccomp sistem çağrısı yüzeyini daraltır, dosya yolu sınırını ise mount namespace ve (isteğe bağlı) LSM/Landlock uygular.</em>
+  <code>libseccomp</code> kullanırken bile üretilen ham cBPF programını okuyabilmen şarttır; çünkü saldırı yüzeyi C sarmalayıcısında değil, çekirdeğe <code>seccomp(SECCOMP_SET_MODE_FILTER, ...)</code> ile yüklenen ham komut dizisindedir. Aşağıdaki 7 komutluk minimal cBPF programı üç temel kuralı uygular: mimari doğrulaması (<code>AUDIT_ARCH_X86_64</code>), <code>x32</code> bitinin reddi (<code>nr &amp; 0x40000000</code>) ve <code>ptrace</code> (nr=101) yasağı.
 </p>
 
-<h2 id="seccomp-aksiyonlar">2. Dönüş Aksiyonları: <code>KILL_PROCESS</code> vs <code>KILL_THREAD</code>, <code>EPERM</code> vs <code>ENOSYS</code></h2>
-<div class="table-wrapper" tabindex="0" role="region" aria-labelledby="t4-actions">
+<figure class="specimen-plate">
+  <figcaption id="spec-cbpf-asm" class="specimen-caption">
+    <span>HAM cBPF KOMUT DİZİSİ // MİMARİ + x32 + PTRACE ENGELİ</span>
+    <span class="specimen-tag">AKÜMÜLATÖR A (32-BİT)</span>
+  </figcaption>
+  <pre role="region" aria-labelledby="spec-cbpf-asm" tabindex="0"><code># line  opcode              jt  jf  k           // Anlamı
+  0000: BPF_LD|BPF_W|BPF_ABS 0   0  0x00000004  // A = seccomp_data.arch (offset 4)
+  0001: BPF_JMP|BPF_JEQ|BPF_K 1  0  0xc000003e  // A == AUDIT_ARCH_X86_64 ise line 0003'e atla
+  0002: BPF_RET|BPF_K        0   0  0x80000000  // Aksi halde SECCOMP_RET_KILL_PROCESS!
+  0003: BPF_LD|BPF_W|BPF_ABS 0   0  0x00000000  // A = seccomp_data.nr (offset 0)
+  0004: BPF_JMP|BPF_JGE|BPF_K 0  1  0x40000000  // nr &gt;= __X32_SYSCALL_BIT ise line 0005 (EPERM)
+  0005: BPF_RET|BPF_K        0   0  0x00050001  // SECCOMP_RET_ERRNO | (EPERM=1)
+  0006: BPF_JMP|BPF_JEQ|BPF_K 0  1  0x00000065  // nr == 101 (ptrace)? Evetse line 0007
+  0007: BPF_RET|BPF_K        0   0  0x00050001  // SECCOMP_RET_ERRNO | EPERM
+  0008: BPF_RET|BPF_K        0   0  0x7fff0000  // SECCOMP_RET_ALLOW (yalnız denylist örneği!)</code></pre>
+</figure>
+
+<h3>2.1. <code>PR_SET_NO_NEW_PRIVS</code> Neden Zorunludur? (Setuid Confused Deputy Önlemi)</h3>
+<p>
+  Root olmayan bir sürecin kendine Seccomp filtresi yüklemesi için önce <code>prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0)</code> çağırması zorunludur (veya <code>CAP_SYS_ADMIN</code> sahibi olması gerekir). Neden? Aksi halde ayrıcalıksız bir saldırgan, <code>setuid()</code> sistem çağrısını sessizce <code>EPERM</code> döndüren bir Seccomp filtresi yükleyip ardından <code>/usr/bin/sudo</code> veya <code>su</code> gibi bir <code>setuid-root</code> ikiliyi <code>execve()</code> edebilirdi! <code>setuid-root</code> program ayrıcalığını düşürmek için <code>setuid(1000)</code> çağırdığında hata dönüşünü düzgün kontrol etmezse, saldırgan programın root yetkisiyle devam etmesini sağlardı (<strong>Sendmail capabilities bug</strong> sınıfı). <code>NO_NEW_PRIVS</code> biti, süreç ve tüm torunları için <code>execve()</code> sırasında <code>setuid</code>/<code>setgid</code>/file-capabilities kazanımını sonsuza dek kapatır.
+</p>
+
+<h3>2.2. Filtre Yığınlama (Filter Stacking) ve Sabit Öncelik Matematiği</h3>
+<p>
+  Bir süreç birden fazla Seccomp filtresi yükleyebilir (örneğin dışarıda Bubblewrap profili, içeride Chromium/agent profili). Çekirdek bir filtreyi asla kaldıramaz veya gevşetemez; her sistem çağrısında yığındaki <strong>tüm filtreleri</strong> sondan başa değerlendirir ve <strong>en düşük sayısal değere (en katı eyleme)</strong> sahip sonucu uygular:
+</p>
+
+<div class="table-wrapper" tabindex="0">
   <table>
-    <caption id="t4-actions">Tablo 4.1 — Seccomp dönüş aksiyonları ve güvenlik ödünleşimleri</caption>
+    <caption>Tablo 4.1 — Seccomp Dönüş Eylemleri (Sayısal Değer Küçüldükçe Öncelik Artar)</caption>
     <thead>
       <tr>
-        <th scope="col">Aksiyon</th>
-        <th scope="col">Çekirdek Davranışı</th>
-        <th scope="col">Mühendislik Notu / Tuzak</th>
+        <th scope="col">Eylem Sabiti</th>
+        <th scope="col">Üst 16-Bit Kod</th>
+        <th scope="col">Çekirdek Davranışı ve Güvenlik Etkisi</th>
       </tr>
     </thead>
     <tbody>
       <tr>
-        <th scope="row"><code>SECCOMP_RET_ALLOW</code></th>
-        <td data-label="Davranış">Sistem çağrısı normal şekilde çekirdeğe geçer.</td>
-        <td data-label="Mühendislik Notu">Yalnızca ölçümle gerekliliği kanıtlanmış pozitif izin listesi için.</td>
+        <td data-label="Eylem Sabiti"><code>SECCOMP_RET_KILL_PROCESS</code></td>
+        <td data-label="Üst 16-Bit Kod"><code>0x80000000</code></td>
+        <td data-label="Çekirdek Davranışı ve Güvenlik Etkisi">En katı eylem (Linux 4.14+). Tüm thread grubunu (process) anında <code>SIGSYS</code> ile öldürür; başka thread kurtulamaz.</td>
       </tr>
       <tr>
-        <th scope="row"><code>SECCOMP_RET_ERRNO | EPERM</code></th>
-        <td data-label="Davranış">Çağrı hiç çalışmaz; kullanıcı alanına <code>-1 (errno=EPERM)</code> döner.</td>
-        <td data-label="Mühendislik Notu">Varsayılan temiz ret. Süreç yakalayıp hata mesajı verebilir.</td>
+        <td data-label="Eylem Sabiti"><code>SECCOMP_RET_KILL_THREAD</code></td>
+        <td data-label="Üst 16-Bit Kod"><code>0x00000000</code></td>
+        <td data-label="Çekirdek Davranışı ve Güvenlik Etkisi">Yalnızca çağıran tek thread'i öldürür. <strong>Dikkat:</strong> Çok-iş-parçacıklı programda süreç yarı-ölü / tutarsız kalabilir; üretimde <code>KILL_PROCESS</code> tercih edilir.</td>
       </tr>
       <tr>
-        <th scope="row"><code>SECCOMP_RET_ERRNO | ENOSYS</code></th>
-        <td data-label="Davranış">"Çekirdek bu yeni çağrıyı desteklemiyor" hatası döner.</td>
-        <td data-label="Mühendislik Notu"><code>clone3</code>, <code>openat2</code>, <code>fchmodat2</code> için hayati! Modern <code>glibc</code> yalnız <code>ENOSYS</code> görünce eski <code>clone</code>/<code>openat</code> çağrısına düşer; <code>EPERM</code> görünce çöker.</td>
+        <td data-label="Eylem Sabiti"><code>SECCOMP_RET_TRAP</code></td>
+        <td data-label="Üst 16-Bit Kod"><code>0x00030000</code></td>
+        <td data-label="Çekirdek Davranışı ve Güvenlik Etkisi">Sürece yakalanabilir <code>SIGSYS</code> sinyali gönderir; kullanıcı alanı sinyal işleyicisi taklit (emulation) yapabilir.</td>
       </tr>
       <tr>
-        <th scope="row"><code>SECCOMP_RET_KILL_PROCESS</code></th>
-        <td data-label="Davranış">Sürecin <strong>tüm thread grubunu</strong> anında <code>SIGSYS</code> ile öldürür.</td>
-        <td data-label="Mühendislik Notu">Yanlış mimari (<code>ACT_BADARCH</code>) gibi kesin saldırı belirtilerinde kullanılır.</td>
+        <td data-label="Eylem Sabiti"><code>SECCOMP_RET_ERRNO | err</code></td>
+        <td data-label="Üst 16-Bit Kod"><code>0x00050000</code></td>
+        <td data-label="Çekirdek Davranışı ve Güvenlik Etkisi">Çağrıyı çalıştırmaz, alt 16 bitteki <code>errno</code> (ör. <code>EPERM=1</code>, <code>ENOSYS=38</code>) değerini döner. Zarif geri çekilme (graceful fallback) için standarttır.</td>
       </tr>
       <tr>
-        <th scope="row"><code>SECCOMP_RET_KILL_THREAD</code></th>
-        <td data-label="Davranış">Yalnızca ihlali yapan tek thread'i öldürür!</td>
-        <td data-label="Mühendislik Notu"><strong>Tehlikeli:</strong> Sürecin diğer thread'leri tutarsız bellek/kilit durumuyla yaşamaya devam edebilir. Yeni sistemlerde <code>KILL_PROCESS</code> seçilir.</td>
+        <td data-label="Eylem Sabiti"><code>SECCOMP_RET_USER_NOTIF</code></td>
+        <td data-label="Üst 16-Bit Kod"><code>0x7fc00000</code></td>
+        <td data-label="Çekirdek Davranışı ve Güvenlik Etkisi">Süreci askıya alır, olayı bir dosya tanımlayıcısı (<code>notif_fd</code>) üzerinden dış supervisor'a iletir. (Bölüm 3.6'daki TOCTOU tehlikesine dikkat!)</td>
       </tr>
       <tr>
-        <th scope="row"><code>SECCOMP_RET_USER_NOTIF</code></th>
-        <td data-label="Davranış">Kararı bir FD üzerinden dışarıdaki kullanıcı alanı denetçisine sorar.</td>
-        <td data-label="Mühendislik Notu">Güçlüdür ama <em>argüman pointer okuma TOCTOU'suna</em> dikkat edilmezse (ör. <code>SECCOMP_ADDFD</code> olmadan) kolayca atlatılır.</td>
+        <td data-label="Eylem Sabiti"><code>SECCOMP_RET_TRACE</code></td>
+        <td data-label="Üst 16-Bit Kod"><code>0x7ff00000</code></td>
+        <td data-label="Çekirdek Davranışı ve Güvenlik Etkisi">Kararı <code>ptrace</code> izleyicisine devreder. İzleyici yoksa <code>ENOSYS</code> döner.</td>
+      </tr>
+      <tr>
+        <td data-label="Eylem Sabiti"><code>SECCOMP_RET_LOG</code></td>
+        <td data-label="Üst 16-Bit Kod"><code>0x7ffc0000</code></td>
+        <td data-label="Çekirdek Davranışı ve Güvenlik Etkisi">Çağrıya izin verir ama <code>auditd</code> / <code>dmesg</code>'e kaydeder (profil geliştirme/gözlem modu).</td>
+      </tr>
+      <tr>
+        <td data-label="Eylem Sabiti"><code>SECCOMP_RET_ALLOW</code></td>
+        <td data-label="Üst 16-Bit Kod"><code>0x7fff0000</code></td>
+        <td data-label="Çekirdek Davranışı ve Güvenlik Etkisi">Çağrıya izin verir. Bir filtre <code>ALLOW</code> dese bile yığındaki başka bir filtre <code>ERRNO</code>/<code>KILL</code> derse katı olan kazanır.</td>
       </tr>
     </tbody>
   </table>
 </div>
 
-<h2 id="bes-kacis">3. Saldırganın Gözünden: 5 Klasik Seccomp Kaçış Tekniği</h2>
 <p>
-  <code>pwn.college</code>'ın <em>Escaping seccomp</em> derslerinde ve gerçek dünya güvenlik denetimlerinde en sık görülen 5 filtre atlatma sınıfını bilmeden güvenli bir seccomp profili yazılamaz:
+  <strong><code>SECCOMP_FILTER_FLAG_TSYNC</code> Uyarısı:</strong> Normalde <code>seccomp()</code> yalnızca çağıran thread'e ve gelecekteki <code>clone()</code> çocuklarına uygulanır; halihazırda çalışmakta olan kardeş thread'lere uygulanmaz. Çok-thread'li bir süreçte filtre yükleniyorsa <code>TSYNC</code> bayrağı şarttır (Bubblewrap tek thread iken <code>execve</code> öncesi <code>--seccomp FD</code> yüklediği için tüm kafes ağacı baştan korunur).
 </p>
 
-<div class="attack-plate">
-  <div class="attack-plate-head">1. ve 2. Kaçış · 32-bit Uyumluluk (<code>int 0x80</code>) ve <code>x32</code> ABI Hileleri</div>
-  <p>
-    x86_64 Linux çekirdeği geriye dönük uyumluluk için aynı anda üç farklı sistem çağrısı tablosu destekleyebilir: 64-bit native (<code>AUDIT_ARCH_X86_64</code>), 32-bit x86 (<code>int 0x80</code>, <code>AUDIT_ARCH_I386</code>) ve <code>x32</code> (64-bit yazmaçlar ama 32-bit pointer'lar; çağrı numarasına <code>0x40000000</code> eklenir).
-  </p>
-  <p>
-    Örneğin 64-bit'te <code>execve = 59</code> yasaklanmış ama filtre <code>arch</code> alanını kontrol etmemişse, saldırgan <code>int 0x80</code> ile 32-bit tablodan <code>eax = 11</code> (32-bit <code>execve</code>!) çağırır. Filtre "11 numarası 64-bit'te <code>munmap</code>, zararsız" deyip geçirir ve çekirdek <code>execve</code> çalıştırır! <strong>Savunma:</strong> Filtrenin en başında <code>arch == AUDIT_ARCH_X86_64</code> ve <code>nr &lt; 0x40000000</code> zorunludur.
-  </p>
-</div>
+<h2 id="alti-seccomp-kacisi">3. Altı Gerçek Seccomp-BPF Kaçış Sınıfı ve Çekirdek Anatomisi</h2>
+<p>
+  Seccomp filtresi yazmak kolay, <em>delinmeyen</em> Seccomp filtresi yazmak zordur. Aşağıdaki 6 kaçış sınıfının her biri gerçek dünya güvenlik denetimlerinde (Docker/runc, Chrome, gVisor ve Tesseract'ın kendi 2. ve 5. denetim turlarında!) keşfedilmiştir:
+</p>
 
-<div class="attack-plate">
-  <div class="attack-plate-head">3. Kaçış · 64-bit Yazmaç vs. 32-bit Çekirdek Parametresi (Tesseract'ta Gerçek Ölçümlü Bulgu!)</div>
-  <p>
-    <code>src/seccomp_profile.py</code> içinde Codex 2. ve 5. tur incelemelerinde bizzat kanıtlanan bu teknik, uzman düzeyinde bir çekirdek ayrıntısıdır:
-  </p>
-  <ul>
-    <li><code>prlimit64(pid, resource, new_limit, old_limit)</code> çağrısında çekirdek <code>resource</code> parametresini <code>unsigned int</code> (32-bit) olarak okur; <code>RLIMIT_CORE = 4</code>'tür.</li>
-    <li>Eğer seccomp kuralın <em>"<code>args[1] != 4</code> ise izin ver"</em> biçiminde negatif yazılmışsa, saldırgan <code>args[1] = 0x100000004</code> yollar. Seccomp 64-bit bakar: <code>0x100000004 != 4</code> → <strong>ALLOW!</strong> Ardından çekirdek alt 32 biti kesip alır: <code>4</code> → <strong><code>RLIMIT_CORE</code> değiştirildi!</strong></li>
-    <li>Aynı tuzak <code>fcntl(fd, cmd, arg)</code> çağrısında da vardır: çekirdek <code>cmd</code>'nin alt 32 bitini (<code>0xFFFFFFFF</code> maskesiyle) kullanır.</li>
-  </ul>
-  <p>
-    <strong>Kesin savunma:</strong> Negatif ("şu değilse geç") kural yerine <strong>64-bit tam eşitlikli pozitif liste</strong> kullanmak: yalnızca <code>args[1] == 7</code> (<code>RLIMIT_NOFILE</code>) izinli, geri kalan tüm 64-bit değerler (üst bitleri dolu olanlar dâhil) varsayılan <code>EPERM</code>!
-  </p>
-</div>
+<h3>3.1. Kaçış 1 — <code>int 0x80</code> (32-bit IA32 Uyumluluk ABI)</h3>
+<p>
+  64-bit x86_64 Linux çekirdeği, 32-bit ikilileri desteklemek için <code>CONFIG_IA32_EMULATION=y</code> ile derlenmiştir. Bir saldırgan 64-bit süreç içinde bile <code>int 0x80</code> kesmesini tetikleyerek 32-bit sistem çağrısı tablosuna girebilir. Orada <code>nr = 11</code> artık <code>munmap</code> (64-bit) değil, <strong><code>execve</code> (32-bit)</strong>'dir! <code>nr = 26</code> artık <code>msync</code> değil, <strong><code>ptrace</code></strong>'tir! Eğer cBPF filtresi ilk komut olarak <code>seccomp_data.arch == AUDIT_ARCH_X86_64</code> kontrolü yapmıyorsa, yalnızca <code>nr</code> numarasına bakan tüm kurallar anında çöker.
+</p>
 
-<div class="attack-plate">
-  <div class="attack-plate-head">4. ve 5. Kaçış · Alternatif Çekirdek Kapıları ve Gizli Bayraklar</div>
-  <ul>
-    <li><strong><code>io_uring</code>:</strong> Tek bir paylaşımlı bellek halkası üzerinden çekirdeğe asenkron <code>openat</code>, <code>read</code>, <code>connect</code> yaptırabilir — normal <code>openat</code> seccomp kurallarını tamamen baypas eder! Bu yüzden <code>io_uring_setup / enter / register</code> kesin yasaklıdır.</li>
-    <li><strong><code>open_by_handle_at</code>, <code>ptrace</code>, <code>process_vm_writev</code>, <code>bpf</code>, <code>userfaultfd</code>:</strong> Dosya sistemi sınırını, aynı UID'deki kardeş süreçlerin belleğini veya çekirdek yarış pencerelerini istismar etmek için kullanılırlar; <code>FORBIDDEN</code> kümemizde hiçbir profile giremezler.</li>
-    <li><strong><code>O_NOATIME</code> gizleme hilesi:</strong> <code>openat</code> veya <code>fcntl(F_SETFL)</code> içinde <code>O_NOATIME</code> bayrağı geçilirse süreç tuzak dosyayı okuyup erişim saatini değiştirmeden izini saklayabilir; bu yüzden <code>agent-offline</code> ve <code>agent-gateway</code> profillerinde <code>O_NOATIME</code> biti maskelenerek reddedilir.</li>
-  </ul>
-</div>
+<h3>3.2. Kaçış 2 — <code>x32 ABI</code> (<code>0x40000000</code> Bit Hilesi)</h3>
+<p>
+  Linux x86_64'ün <code>x32</code> ABI'si (64-bit yazmaçlar + 32-bit işaretçiler) aynı <code>AUDIT_ARCH_X86_64</code> mimari kodunu kullanır, ancak sistem çağrısı numarasına <code>__X32_SYSCALL_BIT</code> (<code>0x40000000</code>) ekler! Yani <code>seccomp_data.arch</code> kontrolünü geçer, ama <code>nr = 0x4000003b</code> gönderdiğinde naive bir <code>nr == 59 (execve)</code> filtresini atlatıp çekirdekte yine <code>execve</code> çalıştırabilir. Bu yüzden her sağlam cBPF filtresi mutlaka <code>nr &lt; 0x40000000</code> (veya allowlist yaklaşımı) zorunlu kılar.
+</p>
 
-<h2 id="tesseract-seccomp">4. Tesseract'ta <code>sealed memfd</code> ve Profil Hash Sabitleme</h2>
+<h3>3.3. Kaçış 3 — 64-Bit vs 32-Bit Argüman Üst-Bit Aşımı (<code>0x100000004</code> — Tesseract Denetim Bulgusu!)</h3>
+<p>
+  Bu kaçış, teorik değil bizzat <strong>Tesseract'ın <code>src/seccomp_profile.py</code> 2. ve 5. bağımsız denetim turlarında</strong> yakalanan, ders kitabı değerinde bir çekirdek bug sınıfıdır! Birçok Linux sistem çağrısı (<code>prlimit64(pid, resource, ...)</code>, <code>fcntl(fd, cmd, ...)</code>, <code>ioctl(fd, request, ...)</code>, <code>openat(dirfd, path, flags, ...)</code>) 64-bit CPU yazmaçlarında (<code>RDI/RSI/RDX</code>) geçilir ama çekirdek içindeki C fonksiyon imzası ilgili parametreyi <strong>32-bit <code>int</code> veya <code>unsigned int</code></strong> olarak alır!
+</p>
+
+<figure class="specimen-plate">
+  <figcaption id="spec-upper32-bypass" class="specimen-caption">
+    <span>SALDIRI ANATOMİSİ // 0x100000004 ÜST-32-BİT MASKELEME KAÇIŞI</span>
+    <span class="specimen-tag">TESSERACT CODEX TUR 2 &amp; 5 BULGUSU</span>
+  </figcaption>
+  <pre role="region" aria-labelledby="spec-upper32-bypass" tabindex="0"><code>/* Çekirdek C imzası:
+ *   SYSCALL_DEFINE4(prlimit64, pid_t, pid, unsigned int, resource, ...)
+ *                                          ^^^^^^^^^^^^ 32-bit!
+ * RLIMIT_CORE = 4.
+ *
+ * HATALI libseccomp KURALI (64-bit tam eşitlik):
+ *   ctx.add_rule(ERRNO(EPERM), "prlimit64", Arg(1, EQ, 4))
+ *   -> cBPF kontrolü: (args[1].hi == 0) AND (args[1].lo == 4)
+ *
+ * SALDIRGANIN HAM SYSCALL ÇAĞRISI (C / Python ctypes):
+ *   syscall(SYS_prlimit64, 0, 0x100000004ULL, &amp;new_lim, NULL);
+ *
+ * NE OLUR?
+ * 1) Seccomp bakar: args[1].hi == 1 != 0  --&gt; Kural EŞLEŞMEZ --&gt; SECCOMP_RET_ALLOW!
+ * 2) Çekirdek __x64_sys_prlimit64'e girer:
+ *    unsigned int resource = (unsigned int)0x100000004ULL; // Üst 32 bit KESİLİR -&gt; 4!
+ * 3) Saldırgan RLIMIT_CORE (4) limitini başarıyla değiştirir!
+ *
+ * DOĞRU ÇÖZÜM (src/seccomp_profile.py):
+ *   libseccomp MASKED_EQ(0x00000000FFFFFFFF, 4) ile YALNIZCA alt 32 biti eşleştir
+ *   veya allowlist dışındaki tüm üst bitleri reddet! */</code></pre>
+</figure>
+
+<h3>3.4. Kaçış 4 — <code>io_uring</code> (Asenkron Halka Tamponla Seccomp'u Toptan Baypas Etmek)</h3>
+<p>
+  Linux 5.1'de gelen <code>io_uring</code>, yüksek performanslı asenkron I/O için kullanıcı alanı ile çekirdek arasında paylaşımlı iki halka tamponu (<em>Submission Queue / SQ</em> ve <em>Completion Queue / CQ</em>) kurar. Süreç <code>io_uring_setup(2)</code> ile halkayı bir kez oluşturduktan sonra, artık <code>openat</code>, <code>read</code>, <code>socket</code>, <code>connect</code>, <code>unlinkat</code> gibi onlarca operasyonu <strong>hiç sistem çağrısı yapmadan</strong> (<code>IORING_SETUP_SQPOLL</code> modunda çekirdek iş parçacığı halkayı kendisi okuyarak!) çalıştırabilir. Bu operasyonlar <code>entry_SYSCALL_64</code> yolundan geçmediği için <strong>Seccomp-BPF bunların hiçbirini göremez!</strong> Google, 2023'te Android ve ChromeOS'ta yüksek CVSS'li <code>io_uring</code> çekirdek açıkları (tüm Linux çekirdek ödüllerinin %60'ına yakını) nedeniyle <code>io_uring</code>'i varsayılan olarak kapattı. Tesseract profili <code>io_uring_setup</code>, <code>io_uring_enter</code> ve <code>io_uring_register</code> üçlüsünün tamamını koşulsuz engeller.
+</p>
+
+<h3>3.5. Kaçış 5 — <code>open_by_handle_at</code>, <code>ptrace</code> ve <code>process_vm_writev</code></h3>
+<ul>
+  <li><strong><code>open_by_handle_at(2)</code> (Docker <em>shocker</em> kaçışı):</strong> Dosya yolu yerine doğrudan dosya sistemi <em>inode</em> numarasını içeren bir <code>file_handle</code> yapısıyla dosya açar; böylece Mount Namespace ve <code>chroot</code> yol çözümlemesini tamamen atlar (<code>CAP_DAC_READ_SEARCH</code> gerektirir ama seccomp'ta da savunma derinliği olarak engellenmelidir).</li>
+  <li><strong><code>ptrace(2)</code> &amp; <code>process_vm_writev(2)</code>:</strong> Aynı UID'deki başka bir sürecin (ör. daha gevşek kısıtlı veya başka dosya tanımlayıcıları olan komşu bir sürecin) belleğine doğrudan kabuk kodu (shellcode) enjekte edebilir.</li>
+  <li><strong><code>userfaultfd(2)</code> &amp; <code>keyctl(2)</code> &amp; <code>bpf(2)</code> &amp; <code>perf_event_open(2)</code>:</strong> Çekirdek bellek zamanlama (race-condition) istismarlarının (<em>heap feng shui</em>, UAF penceresini milisaniyelere uzatma) temel alet çantasıdır; yapay zeka ajanı için sıfır meşru ihtiyacı vardır.</li>
+</ul>
+
+<h3>3.6. Kaçış 6 — <code>SECCOMP_RET_USER_NOTIF</code> TOCTOU ve <code>SECCOMP_ADDFD</code> Çözümü</h3>
+<p>
+  <code>SECCOMP_RET_USER_NOTIF</code> (Linux 5.0+) supervisor'ın engellenen bir sistem çağrısını kullanıcı alanında inceleyip izin vermesini (<code>SECCOMP_USER_NOTIF_FLAG_CONTINUE</code>) sağlar. Ancak <code>CONTINUE</code> bayrağı kullanıldığında <strong>klasik TOCTOU geri döner</strong>: hedef süreçteki ikinci bir thread, supervisor <code>/proc/pid/mem</code> üzerinden <code>openat</code> yolunu okuduktan sonra bellek içeriğini <code>/etc/passwd</code> ile değiştirir ve çekirdek <code>CONTINUE</code> aldığında zararlı yolu açar!
+</p>
+<p>
+  Güvenli çözüm şudur: Supervisor asla <code>CONTINUE</code> ile hedef sürecin kendi işaretçisini çekirdeğe okutturmamalı; bunun yerine istenen kaynağı <em>kendisi</em> doğrulayıp açmalı ve oluşan dosya tanımlayıcısını <code>SECCOMP_IOCTL_NOTIF_ADDFD</code> (Linux 5.9+) ile hedef sürecin FD tablosuna atomik enjekte etmelidir (Capability modeli — Ders 01!).
+</p>
+
+<h2 id="enosys-vs-eperm">4. <code>ENOSYS</code> vs <code>EPERM</code>, <code>O_NOATIME</code> ve Tesseract'ın <code>sealed memfd</code> Mimarisi</h2>
+<p>
+  Yeni nesil glibc (2.34+) ve modern diller (Python 3.12, Rust, Go), eski sistem çağrıları yerine önce yeni nesil eşdeğerlerini dener: <code>clone</code> yerine <code>clone3</code>, <code>openat</code> yerine <code>openat2</code>, <code>fchmodat</code> yerine <code>fchmodat2</code>. Burada döndürülen hata kodu sistemin çalışıp çalışmayacağını belirler:
+</p>
+<ul>
+  <li><strong><code>EPERM</code> (1 — İzin Reddedildi):</strong> glibc bunu <em>"Çekirdek <code>clone3</code>'ü biliyor ama güvenlik politikası seni reddetti"</em> diye yorumlar ve <strong>eski <code>clone()</code> çağrısına geri dönmez (fallback yapmaz)</strong>; <code>pthread_create()</code> veya <code>subprocess</code> anında çöker!</li>
+  <li><strong><code>ENOSYS</code> (38 — Sistem Çağrısı Uygulanmamış):</strong> glibc bunu <em>"Bu eski çekirdekte <code>clone3</code> yok"</em> diye yorumlar ve zarifçe eski, denetlenmiş <code>clone()</code> / <code>openat()</code> çağrısına geri döner!</li>
+</ul>
+<p>
+  Bu yüzden <code>src/seccomp_profile.py</code>, yeni sarmalayıcı çağrılar (<code>clone3</code>, <code>openat2</code>, <code>fchmodat2</code>) için kasıtlı olarak <code>ENOSYS</code>, tehlikeli saldırı çağrıları için <code>EPERM</code>/<code>KILL_PROCESS</code> döner.
+</p>
+
 <div class="code-bridge">
-  <div class="code-bridge-head">Tesseract Mimarisiyle Köprü (G024, C3, E1, Faz F)</div>
-  <div class="file-chips">
-    <span class="file-chip">src/seccomp_profile.py</span>
-    <span class="file-chip">docs/SECCOMP.md</span>
-    <span class="file-chip">docs/E1_TASARIM.md</span>
-  </div>
-  <p>
-    <code>src/seccomp_profile.py</code> filtreyi supervisor'ın kendisine yüklemez; <code>libseccomp 2.5.5</code> ile BPF bayt-kodunu üretir, <strong>hem JSON profil hash'ini hem de derlenmiş BPF'in ve <code>libseccomp.so.2</code> kütüphanesinin SHA-256 özetini</strong> kodda sabitlenen değerlerle karşılaştırır. Eşleşme sağlanırsa bayt-kod bir <code>memfd_create</code> bellek dosyasına yazılır, <code>F_SEAL_WRITE | F_SEAL_SHRINK | F_SEAL_GROW | F_SEAL_SEAL</code> ile mühürlenir ve <code>bwrap --seccomp FD</code> üzerinden kafese aktarılır.
-  </p>
-  <p>
-    Ayrıca <code>agent-gateway</code> profilinde yerel loopback köprüsü için <code>socket(AF_INET/AF_UNIX, SOCK_STREAM)</code> açılırken bile <code>STREAM_TYPE_MASK</code> ile yalnızca <code>SOCK_NONBLOCK</code> ve <code>SOCK_CLOEXEC</code> bayrakları serbest bırakılır; bilinmeyen soket tür bitleri reddedilir ve bu profil yalnızca <code>--unshare-net</code> içeren kurucuyla kullanılabilir.
-  </p>
+  <div class="code-bridge-head">Tesseract Köprüsü: <code>src/seccomp_profile.py</code> İç Mimarisi</div>
+  <div class="file-chips"><span class="file-chip">libseccomp 2.5.5</span><span class="file-chip">SHA-256</span><span class="file-chip">sealed memfd</span></div>
+  <ul>
+    <li><strong><code>O_NOATIME</code> Kısıtı (<code>agent-offline</code> &amp; <code>agent-gateway</code>):</strong> Saldırgan bir ajanın yem (lure) veya hassas bir dosyayı okuyup son erişim zaman damgasını (<code>atime</code>) değiştirmeden gizlenmesini ve bazı dosya sistemi zamanlama yan kanallarını önlemek için, <code>open</code>/<code>openat</code> bayraklarında <code>O_NOATIME</code> (<code>0x40000</code>) biti <code>MASKED_EQ</code> ile reddedilir.</li>
+    <li><strong><code>0x100000004</code> Üst-Bit Koruması:</strong> <code>prlimit64</code> ve <code>fcntl</code> argüman kontrolleri, ham 64-bit eşitlik yerine 32-bit alt maske (<code>0xFFFFFFFF</code>) kurallarıyla sabitlenmiştir; negatif test doğrudan <code>0x100000004</code> göndererek reddi kanıtlar.</li>
+    <li><strong><code>sealed memfd</code> + SHA-256 Pinleme:</strong> Supervisor, BPF baytkodunu diske geçici dosya olarak yazmak yerine bellekte <code>memfd_create("seccomp-bpf", MFD_ALLOW_SEALING)</code> ile oluşturur, baytların SHA-256 özetini pinned referans hash (<code>libseccomp 2.5.5</code>) ile doğrular, <code>F_ADD_SEALS(F_SEAL_WRITE | F_SEAL_SHRINK | F_SEAL_GROW | F_SEAL_SEAL)</code> ile salt-okunur ve değiştirilemez (immutable) mühürler ve FD'yi <code>bwrap --seccomp &lt;FD&gt;</code> üzerinden aktarır. Diskte yarış koşulu (TOCTOU) veya geçici dosya sızıntısı sıfırdır!</li>
+    <li><strong>Sürümlü Profil Ayrımı:</strong> <code>demo-offline</code> en sıkı ağsız çekirdek profilidir; <code>agent-offline</code> ve <code>agent-gateway</code> yalnızca gerekli olan ek sistem çağrılarını (ör. <code>AF_UNIX</code> / <code>AF_INET</code> yerel köprü soketi) dar argüman filtreleriyle açar.</li>
+  </ul>
 </div>
 
-<h2 id="calisma-sorulari-04">5. Akademik Çalışma Soruları</h2>
+<h2 id="calisma-sorulari-04">5. Kıdemli Mimari Tasarım Eleştirileri (Çalışılmış Çözümler)</h2>
+
 <div class="accordion-group">
-  <details>
-    <summary>Soru 4.1 — Neden root olmayan bir süreç <code>PR_SET_NO_NEW_PRIVS</code> açmadan <code>seccomp()</code> filtresi yükleyemez?</summary>
+<details>
+    <summary>ELEŞTİRİ 4.1 — Bir mühendis "Docker'ın varsayılan seccomp profili 300+ syscall'a izin veriyor, o zaman biz de denylist yazıp sadece 40 tehlikeli syscall'ı yasaklayalım, daha kolay bakım olur" diyor. Bu yaklaşımın çekirdek güncellemeleri karşısındaki yapısal zaafı nedir?</summary>
     <div class="details-body">
-      <p>
-        <strong>Çözüm:</strong> Klasik bir <em>setuid</em> saldırısını önlemek için! Eğer <code>no_new_privs</code> zorunlu olmasaydı, yetkisiz bir kullanıcı <code>setuid()</code> çağrısını sessizce başarısız yapan bir seccomp filtresi yükleyip ardından <code>/usr/bin/passwd</code> veya <code>sudo</code> gibi bir <code>setuid-root</code> ikilisini <code>execve()</code> ile başlatabilirdi. O root programı yetkisini düşürmek için <code>setuid(1000)</code> çağırdığında seccomp yüzünden yetki düşemez ve root olarak çalışmaya devam ederdi! <code>no_new_privs</code>, <code>execve</code> sırasında setuid bitlerinin etki etmesini tamamen kapatarak bu saldırıyı imkânsız kılar.
-      </p>
-    </div>
-  </details>
-  <details>
-    <summary>Soru 4.2 — Yeni bir Python veya Node sürümü geldi ve <code>openat2</code> çağrısı yüzünden kafeste çökmeye başladı. <code>openat2</code>'ye <code>ALLOW</code> mu vermelisin, <code>ENOSYS</code> mı?</summary>
+    <p><strong>1. Fail-Open Çürümesi:</strong> Linux her yıl 5–10 yeni sistem çağrısı ekler (<code>io_uring_setup</code>, <code>open_tree</code>, <code>move_mount</code>, <code>fsopen</code>, <code>pidfd_getfd</code>, <code>landlock_*</code>, <code>lsm_*</code>). Denylist (kara liste) yaklaşımında, çekirdek bir sonraki sürümde yeni bir güçlü sistem çağrısı eklediğinde (ör. Linux 5.1'de <code>io_uring</code> veya Linux 5.6'da <code>pidfd_getfd</code>) profiliniz güncellenene kadar bu çağrı <strong>otomatik olarak izinli (fail-open)</strong> olur!</p>
+    <p><strong>2. Allowlist + Varsayılan Ret:</strong> Üretim izolasyon profilleri mutlaka <code>SCMP_ACT_ERRNO(EPERM)</code> veya <code>SCMP_ACT_KILL_PROCESS</code> varsayılanıyla (<em>default-deny / allowlist</em>) başlamalı, yalnızca kanıtlanmış çağrıları açmalı ve <code>clone3/openat2</code> gibi modern sarmalayıcılar için açık <code>ENOSYS</code> kuralları tanımlamalıdır.</p>
+  </div>
+</details>
+
+<details>
+    <summary>ELEŞTİRİ 4.2 — Bir güvenlik aracı <code>socket(domain, type, protocol)</code> çağrısında yalnızca <code>domain == AF_UNIX (1)</code> izni vermek için cBPF'de <code>args[0] == 1</code> kontrolü yazıyor. Saldırgan x86_64'te <code>AF_INET (2)</code> açabilir mi? Ya <code>0x100000002</code> veya <code>0x100000001</code> gönderirse ne olur?</summary>
     <div class="details-body">
-      <p>
-        <strong>Çözüm:</strong> Önce <code>ENOSYS</code> denenmelidir! <code>openat2</code>, <code>struct open_how</code> işaretçisi aldığı için seccomp onun bayraklarını (örneğin <code>O_NOATIME</code>!) denetleyemez. <code>ENOSYS</code> döndürdüğünde <code>glibc</code> ve çalışma zamanları otomatik olarak eski <code>openat(dirfd, path, flags, mode)</code> çağrısına düşer; <code>openat</code>'ta ise <code>flags</code> doğrudan yazmaçta olduğu için <code>O_NOATIME</code> filtremiz eksiksiz çalışır.
-      </p>
-    </div>
-  </details>
-  <details>
-    <summary>Soru 4.3 — Bir seccomp filtresinde <code>libseccomp</code> kütüphanesinin kendi SHA-256 hash'ini neden sabitliyoruz?</summary>
+    <p><strong>İki yönlü analiz gerekir:</strong></p>
+    <ol>
+      <li><strong><code>allowlist</code> (<code>EQ 1</code>) vs <code>denylist</code> (<code>NEQ 2</code>) asimetrisi:</strong> Eğer kural <em>allowlist</em> ise ve 64-bit tam eşitlik (<code>hi == 0 &amp;&amp; lo == 1</code>) istiyorsa, saldırganın <code>0x100000002</code> göndermesi <code>lo == 2 != 1</code> olduğu için <strong>zaten reddedilir</strong>! <code>0x100000001</code> de <code>hi == 1 != 0</code> olduğu için reddedilir.</li>
+      <li><strong>Tuzak nerede doğar?</strong> Kural bir <em>denylist</em> ise (ör. <code>prlimit64</code>'te yalnızca <code>resource == 4</code> yasakla, kalanına izin ver; veya <code>socket</code>'ta yalnızca <code>domain == AF_INET</code> yasakla, kalanına izin ver) 64-bit tam eşitlik kuralı <code>0x100000002</code> ile anında delinir çünkü çekirdek <code>int family</code> parametresini 32 bite keserek <code>2 (AF_INET)</code> olarak görür! Aynı şekilde <code>SOCK_CLOEXEC</code> bayrakları maskelenirken üst 32 bit unutulursa yine bypass oluşur. Bu yüzden hem allowlist varsayılanı hem de 32-bit <code>int</code> parametrelerde <code>MASKED_EQ(0xFFFFFFFF, val)</code> disiplini birlikte uygulanır.</li>
+    </ol>
+  </div>
+</details>
+
+<details>
+    <summary>ELEŞTİRİ 4.3 — Tesseract neden BPF baytkodunu <code>/tmp/profile.bpf</code> dosyasına yazıp <code>bwrap --seccomp 3 3&lt;/tmp/profile.bpf</code> demek yerine <code>memfd_create</code> + <code>F_ADD_SEALS</code> kullanıyor?</summary>
     <div class="details-body">
-      <p>
-        <strong>Çözüm:</strong> Python kodumuzda eklediğimiz kural mantığı değişmese bile, sistem güncellemesiyle gelen yeni bir <code>libseccomp</code> sürümü kural sıralamasını veya BPF optimizasyonunu değiştirebilir. Kütüphane + derlenmiş BPF özetini sabitlemek (<code>EXPECTED_BPF</code>), üretim ortamında fark edilmeden farklı bir BPF programının yüklenmesini imkânsız kılar; güncelleme yapılacaksa bilinçli test ve yeniden sabitleme zorunlu olur.
-      </p>
-    </div>
-  </details>
-  <details>
-    <summary>Ekstra Destek — Kaçış Videoları, Lablar ve Birincil Belgeler</summary>
-    <div class="details-body">
-      <ul class="support-list">
-        <li>
-          <span class="support-kind">Video + Lab</span>
-          <a href="https://pwn.college/" target="_blank" rel="noopener noreferrer">pwn.college — Sandboxing (seccomp &amp; Escaping seccomp)</a>
-          <span class="support-meta">Ücretsiz dersler + canlı CTF zorlukları · 32-bit/64-bit ve <code>openat</code> kaçışlarını bizzat deneyerek içselleştirir.</span>
-        </li>
-        <li>
-          <span class="support-kind">Video · YouTube</span>
-          <a href="https://www.youtube.com/results?search_query=Michael+Kerrisk+Using+seccomp+to+limit+the+Linux+kernel+attack+surface" target="_blank" rel="noopener noreferrer">Michael Kerrisk — Using seccomp to limit the Linux kernel attack surface</a>
-          <span class="support-meta">NDC Security konuşması · cBPF mimarisi ve seccomp sınırları.</span>
-        </li>
-        <li>
-          <span class="support-kind">Resmî Belge</span>
-          <a href="https://docs.kernel.org/userspace-api/seccomp_filter.html" target="_blank" rel="noopener noreferrer">Linux Kernel Documentation — Seccomp BPF</a>
-          <span class="support-meta"><code>struct seccomp_data</code>, <code>SECCOMP_RET_*</code> ve <code>NO_NEW_PRIVS</code> birincil kaynağı.</span>
-        </li>
-      </ul>
-    </div>
-  </details>
+    <p>Üç somut güvenlik ve güvenilirlik gerekçesi vardır:</p>
+    <ul>
+      <li><strong>Dosya sistemi yüzeyi ve symlink/TOCTOU riski:</strong> <code>/tmp</code> veya paylaşılan çalışma dizinlerinde geçici dosya açmak izin yarışı, artık dosya sızıntısı ve aynı UID'deki başka bir sürecin dosyayı <code>bwrap</code> okumadan önce değiştirmesi riskini doğurur.</li>
+      <li><strong>Kriptografik değişmezlik (<code>F_SEAL_WRITE | F_SEAL_SEAL</code>):</strong> Mühürlenmiş bir <code>memfd</code>, çekirdek garantisiyle artık hiçbir süreç tarafından (dosya tanımlayıcısına sahip olsa bile!) değiştirilemez ve yeni mühür de eklenemez. Supervisor'ın SHA-256 doğruladığı baytlar ile çekirdeğe yüklenen baytların <strong>bit-düzeyinde özdeşliği</strong> garanti edilir.</li>
+      <li><strong>Disk ve temizlik bağımsızlığı:</strong> Supervisor aniden <code>SIGKILL</code> alsa bile diskte çöp dosya kalmaz; FD kapandığında çekirdek belleği otomatik geri alır.</li>
+    </ul>
+  </div>
+</details>
 </div>
 
         <nav class="pager-bar" aria-label="Bölüm geçişi">

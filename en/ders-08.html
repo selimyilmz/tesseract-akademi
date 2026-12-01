@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#F3EFE6">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Tesseract">
-  <title>Evidence Engineering, in-toto/DSSE, Sigstore &amp; Mutation Testing · Tesseract Academy</title>
+  <title>Evidence Engineering: Hash Chains, in-toto/DSSE, SLSA, Sigstore, Reproducible Builds &amp; Mutation Testing · Tesseract Academy</title>
   <link rel="icon" type="image/svg+xml" href="../icon.svg">
   <link rel="manifest" href="../manifest.webmanifest">
   <link rel="stylesheet" href="../styles.css">
@@ -80,140 +80,180 @@
       <article class="chapter-plate" aria-labelledby="main-heading">
         <header>
           <div class="plate-index">
-            <span>CHAPTER 08 // EVIDENCE ENGINEERING &amp; SUPPLY CHAIN · ~30 MIN READ</span>
+            <span>CHAPTER 08 // EVIDENCE ENGINEERING &amp; SUPPLY CHAIN · ~45 MIN DEEP READ</span>
             <button type="button" class="ctrl-btn" data-mark-done="ders-08" aria-pressed="false">Mark chapter read</button>
           </div>
-          <h1 id="main-heading" tabindex="-1">Evidence Engineering, in-toto/DSSE, Sigstore &amp; Mutation Testing</h1>
-          <p class="chapter-question">How to turn a test run into third-party verifiable cryptographic proof, sign artifacts without long-lived private keys, and test the strength of our own security test suite.</p>
+          <h1 id="main-heading" tabindex="-1">Evidence Engineering: Hash Chains, in-toto/DSSE, SLSA, Sigstore, Reproducible Builds &amp; Mutation Testing</h1>
+          <p class="chapter-question">Hash chain vs Merkle Tree, src/events.py schema v2, DSSE PAE exact byte format, SLSA L0–L3, keyless Sigstore (Fulcio + Rekor) vs air-gapped RFC 3161 TSA, SOURCE_DATE_EPOCH, and Mutation Testing math.</p>
         </header>
         
         <div class="objectives-plate">
   <div class="callout-label">What You Will Master in This Chapter</div>
   <ul>
-    <li>State exactly what a hash-chained event log (<code>prev_sha256</code>) proves—and what requires external signatures or timestamps.</li>
-    <li>Decode the supply-chain attestation stack: <strong>DSSE Envelope → in-toto Statement → Subject Digest + SLSA Provenance Predicate</strong>.</li>
-    <li>Explain <strong>Sigstore keyless signing</strong> (ephemeral key + OIDC + 10-minute <strong>Fulcio</strong> certificate + <strong>Rekor</strong> Merkle Tree log) and <strong>RFC 3161</strong>.</li>
-    <li>Apply <strong>Mutation Testing</strong> to expose weak assertions hiding behind 100% code coverage.</li>
+    <li>Contrast linear hash chains (<code>H<sub>i</sub> = SHA256(H<sub>i-1</sub> || E<sub>i</sub>)</code>) with <strong>Merkle Trees</strong> (<code>O(log n)</code> inclusion &amp; consistency proofs) and prove why unanchored local chains fail against disk-level rewrite/truncation.</li>
+    <li>Encode <strong>in-toto v1 + DSSE PAE</strong> (Pre-Authentication Encoding) byte-for-byte and map <strong>SLSA v1.0 (L0–L3)</strong> non-falsifiable build isolation directly onto Tesseract.</li>
+    <li>Compare keyless <strong>Sigstore (Cosign + Fulcio OIDC + Rekor)</strong> with offline <strong>RFC 3161 TSA</strong> and <strong>Reproducible Builds (<code>SOURCE_DATE_EPOCH</code>)</strong>.</li>
+    <li>Compute <strong>Mutation Scores</strong> (<code>MS = Killed / (Total − Equivalent)</code>), classify mutation operators (<code>ROR/AOR/LCR/SDL</code>), and explain why 100% line coverage is not security assurance.</li>
   </ul>
 </div>
         <nav class="chapter-toc" aria-label="In this chapter">
   <p class="chapter-toc-title">Sections in This Chapter</p>
   <ol>
-    <li><a href="#hash-chain-limits">1. Tamper-Evident Hash Chains & Log-Suppression Defense</a></li>
-    <li><a href="#intoto-dsse">2. The Attestation Stack: DSSE, in-toto & SLSA Provenance</a></li>
-    <li><a href="#sigstore-keyless">3. Sigstore Keyless Signing: OIDC, Fulcio & Rekor Merkle Trees</a></li>
-    <li><a href="#mutation-testing">4. Testing the Tests: Mutation Testing Discipline</a></li>
-    <li><a href="#exercises-08">5. Worked Review Questions</a></li>
+    <li><a href="#evidence-chain">1. Tamper-Evident Evidence: Hash Chains vs Merkle Trees</a></li>
+    <li><a href="#intoto-dsse">2. in-toto Attestation v1, DSSE PAE Byte Format & SLSA v1.0</a></li>
+    <li><a href="#sigstore-keyless">3. Sigstore (Keyless Signing) vs Offline RFC 3161 TSA & Reproducible Builds</a></li>
+    <li><a href="#mutation-testing">4. Mutation Testing: Why 100% Line Coverage Is a Security Illusion</a></li>
+    <li><a href="#exercises-08">5. Senior Architecture Design Critiques (Worked Solutions)</a></li>
   </ol>
 </nav>
         
-<h2 id="hash-chain-limits">1. Tamper-Evident Hash Chains &amp; Log-Suppression Defense</h2>
+<h2 id="evidence-chain">1. Tamper-Evident Evidence: Hash Chains vs Merkle Trees</h2>
 <p>
-  Every Tesseract run writes a single canonical JSONL event stream (<code>src/events.py</code>) where each line includes the SHA-256 of the preceding line (<code>prev_sha256</code>).
+  Writing <em>"all clean"</em> into a plain text log is not security evidence: any process with disk write access can delete or alter a line silently. Evidence engineering binds records cryptographically.
+</p>
+<p>
+  <strong>Linear Hash Chain (<code>src/events.py</code>):</strong>
+  <code>H<sub>0</sub> = 0<sup>64</sup></code> &nbsp;|&nbsp; <code>H<sub>i</sub> = SHA256( H<sub>i-1</sub> || canonical_json(E<sub>i</sub>) )</code>
 </p>
 <ul>
-  <li><strong>What it proves:</strong> Given a separately stored <em>chain head</em>, any mid-log deletion, byte edit, reordering, or tail truncation breaks verification immediately.</li>
-  <li><strong>What it does NOT prove alone:</strong> A hash chain is not a digital signature. An attacker who compromises the writer host as root could forge a fresh chain from scratch with a new head. External verifiability (Phase V) therefore binds the chain head with a digital signature plus an external timestamp/transparency anchor (Rekor or RFC 3161).</li>
-  <li><strong>Log-Suppression &amp; Log-Injection Defense:</strong> Untrusted text (filenames, argv) is strictly escaped via <code>\u{xxxx}</code> for non-printable/control characters and bounded below <code>MAX_LINE_BYTES (65536)</code> so a hostile program can never inject fake JSON lines or force its own incriminating event to be dropped.</li>
-</ul>
-
-<h2 id="intoto-dsse">2. The Attestation Stack: DSSE, in-toto &amp; SLSA Provenance</h2>
-<figure class="specimen-plate">
-  <figcaption id="spec-intoto" class="specimen-caption">
-    <span>STANDARD // DSSE ENVELOPE WRAPPING AN in-toto STATEMENT v1</span>
-    <span class="specimen-tag">FOUNDATION FOR PHASE V &amp; U VERIFIABLE PROOF</span>
-  </figcaption>
-  <pre role="region" aria-labelledby="spec-intoto" tabindex="0"><code>[ Layer 1: DSSE (Dead Simple Signing Envelope) ]
-  • Signs Pre-Authentication-Encoded (PAE) payloadType + raw payload bytes directly—
-    eliminating brittle JSON canonicalization bugs and signature-confusion attacks.
-
-  └── [ Layer 2: in-toto Statement v1 ]
-        {
-          "_type": "https://in-toto.io/Statement/v1",
-          "subject": [{ "name": "inventory-skill-v1.0.0", "digest": {"sha256": "9b4dc7f1..."} }],
-          "predicateType": "https://slsa.dev/provenance/v1",
-          "predicate": {
-            "buildDefinition": { "policyDigest": "...", "agentVersion": "..." },
-            "runDetails":      { "eventChainHead": "...", "verdict": "observed_clean" }
-          }
-        }</code></pre>
-</figure>
-
-<h2 id="sigstore-keyless">3. Sigstore Keyless Signing: OIDC, Fulcio &amp; Rekor Merkle Trees</h2>
-<p>
-  Long-lived signing keys stored on CI runners are prime targets: if stolen, attackers mint valid signatures; if revoked, historical packages fail verification. <strong>Sigstore</strong> removes long-lived private keys through three coordinated steps:
-</p>
-<ol>
-  <li><strong>Ephemeral Key + OIDC:</strong> <code>Cosign</code> generates a throwaway keypair in RAM and fetches a short-lived OIDC identity token from the builder or corporate SSO.</li>
-  <li><strong>Fulcio CA:</strong> Verifies the OIDC claim and issues a <strong>10-minute X.509 code-signing certificate</strong>. The signature is created and the private key is wiped from memory seconds later.</li>
-  <li><strong>Rekor Transparency Log (Merkle Tree):</strong> Records the signature and certificate inside an append-only cryptographic Merkle tree. Years later, verifiers check Rekor's mathematical <em>inclusion proof</em> to confirm the signature was minted during that exact 10-minute validity window. (Offline/air-gapped enterprises achieve equivalent proof via an internal <strong>RFC 3161</strong> Time-Stamping Authority.)</li>
-</ol>
-
-<h2 id="mutation-testing">4. Testing the Tests: Mutation Testing Discipline</h2>
-<p>
-  <strong>100% line coverage does not prove your tests catch security regressions</strong>—it only proves the lines executed! In <strong>Mutation Testing</strong>, we deliberately inject a defect (a <em>mutant</em>) into a critical security branch (e.g., flipping <code>&gt;</code> to <code>&lt;</code> or bypassing a quota check) and run the test suite:
-</p>
-<ul>
-  <li>If at least one test turns red, the mutant is <strong>killed</strong>—your test actually enforces the invariant.</li>
-  <li>If all tests stay green, the mutant <strong>survived</strong>—revealing either a blind spot that demands a new test, or an <em>equivalent mutant</em> whose observable behavior never changed.</li>
+  <li><strong>Critical Limit (Rewrite / Truncation):</strong> Without an external anchor (a signature from an out-of-band key or a transparency log root), an adversary with local write access can delete <code>E<sub>k</sub></code> and recompute <code>H<sub>k</sub>..H<sub>n</sub></code> in milliseconds!</li>
+  <li><strong>Merkle Tree Advantage:</strong> Proving inclusion of event #1,000,000 in a linear chain costs <code>O(n)</code> reads; a binary <strong>Merkle Tree</strong> proves both inclusion and append-only consistency in <code>⌈log<sub>2</sub>(10<sup>6</sup>)⌉ = 20</code> sibling hashes (~640 bytes, <code>O(log n)</code>).</li>
 </ul>
 
 <div class="code-bridge">
-  <div class="code-bridge-head">Bridge to Tesseract (G042, G053, Phase V &amp; U)</div>
-  <div class="file-chips">
-    <span class="file-chip">src/events.py</span>
-    <span class="file-chip">src/package_spec.py</span>
-    <span class="file-chip">src/package_store.py</span>
-    <span class="file-chip">docs/BEHAVIOR_LOCK_PROPOSAL_2026-11-28.md</span>
-  </div>
-  <p>
-    Core security modules carry recorded mutation scores: <code>events.py</code> (18/18 killed), <code>lures.py</code> (10/10), <code>service_channel.py</code> (10/10), <code>fake_service.py</code> (12/12), and <code>gateway.py</code> (19/21 + 2 equivalent). Our <strong>Wolfi</strong> rootfs passed offline <strong>Reproducible Build</strong> verification (identical OCI + SBOM digests across two builds).
-  </p>
+  <div class="code-bridge-head">Tesseract Bridge: <code>src/events.py</code> Schema v2 Defenses</div>
+  <div class="file-chips"><span class="file-chip">prev_sha256</span><span class="file-chip">Trust Tiers</span><span class="file-chip">\u{xxxx}</span><span class="file-chip">64 KiB Cap</span></div>
+  <ul>
+    <li><strong>Trust-Tier Tagging:</strong> Events strictly separate externally verified kernel/infrastructure emitters (<code>supervisor</code>, <code>sensor</code>, <code>gateway</code>) from untrusted agent claims (<code>declared</code>).</li>
+    <li><strong><code>\u{xxxx}</code> Control-Character Escaping:</strong> Neutralizes ANSI terminal escape injection and JSONL newline forgery (CWE-117).</li>
+    <li><strong><code>MAX_LINE_BYTES = 65536</code>:</strong> Stops oversized payloads from triggering OOM or suppressing subsequent audit events.</li>
+  </ul>
 </div>
 
-<h2 id="exercises-08">5. Worked Review Questions</h2>
+<h2 id="intoto-dsse">2. in-toto Attestation v1, DSSE PAE Byte Format &amp; SLSA v1.0</h2>
+<p>
+  Signing raw JSON directly suffers from canonicalization drift (whitespace, key order, Unicode escapes). <strong>DSSE (Dead Simple Signing Envelope)</strong> wraps the payload bytes in Base64 and signs an unambiguous, length-prefixed <strong>Pre-Authentication Encoding (PAE)</strong> byte string:
+</p>
+
+<figure class="specimen-plate">
+  <figcaption id="spec-dsse-pae-en" class="specimen-caption">
+    <span>CRYPTOGRAPHIC SPEC // DSSE PAE EXACT BYTE FORMAT &amp; in-toto v1 STATEMENT</span>
+    <span class="specimen-tag">ZERO CANONICALIZATION BUGS!</span>
+  </figcaption>
+  <pre role="region" aria-labelledby="spec-dsse-pae-en" tabindex="0"><code>/* 1. DSSE PAE (Pre-Authentication Encoding):
+ *   PAE(type, body) =
+ *       "DSSEv1 " + ASCII(len(type)) + " " + type + " " + ASCII(len(body)) + " " + body
+ *
+ * Length prefixes make PAE strictly injective: two distinct (type, body) pairs can
+ * NEVER collide into the same signed byte sequence! */
+
+/* 2. in-toto Statement v1: */
+{
+  "_type": "https://in-toto.io/Statement/v1",
+  "subject": [{ "name": "mcp-server-pkg.tgz", "digest": { "sha256": "9f86d081884c7d65..." } }],
+  "predicateType": "https://slsa.dev/provenance/v1",
+  "predicate": {
+    "buildDefinition": { "buildType": "https://tesseract.local/eval/v1" },
+    "runDetails": { "builder": { "id": "https://tesseract.local/supervisor@v2" } }
+  }
+}</code></pre>
+</figure>
+
+<div class="table-wrapper" tabindex="0">
+  <table>
+    <caption>Table 8.1 — SLSA v1.0 Build Levels Mapped to Tesseract</caption>
+    <thead>
+      <tr>
+        <th scope="col">Level</th>
+        <th scope="col">Technical Requirement</th>
+        <th scope="col">Threat Neutralized</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr><td data-label="Level"><strong>SLSA L0</strong></td><td data-label="Technical Requirement">No provenance.</td><td data-label="Threat Neutralized">None.</td></tr>
+      <tr><td data-label="Level"><strong>SLSA L1</strong></td><td data-label="Technical Requirement">Scripted build emitting unsigned in-toto provenance.</td><td data-label="Threat Neutralized">Accidental manual packaging mistakes.</td></tr>
+      <tr><td data-label="Level"><strong>SLSA L2</strong></td><td data-label="Technical Requirement">Hosted build service + service-signed provenance.</td><td data-label="Threat Neutralized">Post-build registry/CDN tampering.</td></tr>
+      <tr><td data-label="Level"><strong>SLSA L3</strong></td><td data-label="Technical Requirement"><strong>Isolated, ephemeral, non-falsifiable platform:</strong> evaluated/built code can NEVER touch signing keys or provenance generation!</td><td data-label="Threat Neutralized">Malicious code forging its own "clean" attestation — <strong>directly mirrors Tesseract's out-of-cage supervisor!</strong></td></tr>
+    </tbody>
+  </table>
+</div>
+
+<h2 id="sigstore-keyless">3. Sigstore (Keyless Signing) vs Offline RFC 3161 TSA &amp; Reproducible Builds</h2>
+<p>
+  <strong>Sigstore (Cosign + Fulcio + Rekor)</strong> eliminates long-lived signing keys: <code>cosign</code> generates an ephemeral ECDSA P-256 keypair in RAM, authenticates via OIDC to <strong>Fulcio</strong> for a 10-minute X.509 certificate, signs the DSSE envelope, records the signature in the append-only Merkle transparency log <strong>Rekor</strong> (obtaining a cryptographic timestamp + Merkle inclusion proof), and immediately wipes the private key. Years later, verifiers prove the signature was logged inside that 10-minute validity window.
+</p>
+<p>
+  In air-gapped environments (like Tesseract's offline analysis mode), local HSM/TPM Ed25519 keys + an internal <strong>RFC 3161 Trusted Timestamping Authority (TSA)</strong> substitute for Fulcio/Rekor. Combined with <strong>Reproducible Builds</strong> (<code>SOURCE_DATE_EPOCH</code>, <code>-ffile-prefix-map</code>, normalized tar archives, Wolfi/apko/Nix), independent builders verify bit-for-bit identical SHA-256 artifacts against Ken Thompson's <em>Trusting Trust</em> threat.
+</p>
+
+<h2 id="mutation-testing">4. Mutation Testing: Why 100% Line Coverage Is a Security Illusion</h2>
+<p>
+  Line coverage only proves a line executed — not that a test would fail if a security guard were deleted. <strong>Mutation Testing</strong> injects deliberate faults (<code>ROR</code> relational flips, <code>AOR</code> arithmetic, <code>LCR</code> logical connectors, <code>SDL</code> statement deletion) and measures <code>MS = Killed / (Total − Equivalent)</code> (where detecting equivalent mutants is undecidable in general by Rice's Theorem, Chapter 00):
+</p>
+
+<div class="table-wrapper" tabindex="0">
+  <table>
+    <caption>Table 8.2 — High-Value Security Mutants Caught by Negative Tests</caption>
+    <thead>
+      <tr>
+        <th scope="col">Tesseract Module</th>
+        <th scope="col">Injected Security Mutant</th>
+        <th scope="col">Line Coverage</th>
+        <th scope="col">Negative Test That Kills the Mutant</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td data-label="Tesseract Module"><code>src/seccomp_profile.py</code></td>
+        <td data-label="Injected Security Mutant">Replace <code>0xFFFFFFFF</code> low-32-bit mask with 64-bit equality (<code>ROR</code>)</td>
+        <td data-label="Line Coverage">100% (deceptive!)</td>
+        <td data-label="Negative Test That Kills the Mutant">Verify raw <code>prlimit64(..., 0x100000004, ...)</code> returns <code>EPERM</code>.</td>
+      </tr>
+      <tr>
+        <td data-label="Tesseract Module"><code>src/sinkhole_tls.py</code></td>
+        <td data-label="Injected Security Mutant">Delete <code>if inner_host != connect_host:</code> guard (<code>SDL</code>)</td>
+        <td data-label="Line Coverage">100% (deceptive!)</td>
+        <td data-label="Negative Test That Kills the Mutant">Send <code>CONNECT a.com</code> + inner <code>Host: evil.com</code> and assert disconnect.</td>
+      </tr>
+      <tr>
+        <td data-label="Tesseract Module"><code>src/lures.py</code></td>
+        <td data-label="Injected Security Mutant">Shrink Base64 alignment loop from <code>range(3)</code> to <code>range(1)</code></td>
+        <td data-label="Line Coverage">100% (deceptive!)</td>
+        <td data-label="Negative Test That Kills the Mutant">Scan <code>"x" + secret</code> and <code>"xy" + secret</code> Base64 payloads.</td>
+      </tr>
+      <tr>
+        <td data-label="Tesseract Module"><code>src/events.py</code></td>
+        <td data-label="Injected Security Mutant">Replace <code>prev_sha256</code> chaining with empty string (<code>SDL</code>)</td>
+        <td data-label="Line Coverage">100% (deceptive!)</td>
+        <td data-label="Negative Test That Kills the Mutant">Flip 1 byte mid-log and assert chain verifier rejects.</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<h2 id="exercises-08">5. Senior Architecture Design Critiques (Worked Solutions)</h2>
+
 <div class="accordion-group">
-  <details>
-    <summary>Question 8.1 — If a Fulcio certificate expires in 10 minutes, why does verifying a signed package a year later still succeed?</summary>
+<details>
+    <summary>CRITIQUE 8.1 — A team argues that chaining every local log entry with <code>prev_sha256</code> guarantees any deletion will be detected. Why does this collapse if an attacker gains write access to the log disk?</summary>
     <div class="details-body">
-      <p>
-        <strong>Answer:</strong> Verification checks whether the certificate was valid <em>at the cryptographically timestamped moment of signing</em>—proven by Rekor's signed Merkle inclusion proof—rather than whether the short-lived cert is still active today.
-      </p>
-    </div>
-  </details>
-  <details>
-    <summary>Question 8.2 — How can a security module have 100% test coverage yet fail mutation testing?</summary>
+    <p>An attacker with disk write access simply deletes event <code>E<sub>50</sub></code> and recomputes <code>prev_sha256</code> for <code>E<sub>51</sub>..E<sub>100</sub></code> in under a millisecond — or truncates the tail cleanly. A hash chain provides real tamper-evidence only when its head hash <code>H<sub>n</sub></code> is anchored to an out-of-band authority the attacker cannot rewrite (privileged signing key / TPM / external Merkle transparency log).</p>
+  </div>
+</details>
+
+<details>
+    <summary>CRITIQUE 8.2 — Why does DSSE PAE prefix both <code>type</code> and <code>body</code> with explicit byte lengths instead of signing <code>type + body</code> directly?</summary>
     <div class="details-body">
-      <p>
-        <strong>Answer:</strong> If a test exercises a deny path and only asserts HTTP <code>403</code> without asserting that zero bytes reached the upstream socket and an audit event was persisted, mutating the code to forward bytes before returning <code>403</code> still passes every test—until mutation testing exposes the missing assertion.
-      </p>
-    </div>
-  </details>
-  <details>
-    <summary>Question 8.3 — What threat do Reproducible Builds catch that an SBOM alone misses?</summary>
+    <p>Without length prefixes, <code>("foo", "barbaz")</code> and <code>("foobar", "baz")</code> concatenate to identical bytes, enabling signature type-confusion attacks across different payload types. Explicit lengths make PAE strictly injective and eliminate JSON canonicalization bugs completely.</p>
+  </div>
+</details>
+
+<details>
+    <summary>CRITIQUE 8.3 — Fulcio certificates in Sigstore expire after 10 minutes. How can a verifier still trust a Sigstore-signed container image two years later?</summary>
     <div class="details-body">
-      <p>
-        <strong>Answer:</strong> A compromised build server (SolarWinds-style) can inject a backdoor into compiled artifacts while still outputting a clean-looking SBOM. Independent reproduction from pinned inputs yields a byte-for-byte digest mismatch if the build environment was tampered with.
-      </p>
-    </div>
-  </details>
-  <details>
-    <summary>Further Study — Free OpenSSF Courses &amp; Specs</summary>
-    <div class="details-body">
-      <ul class="support-list">
-        <li>
-          <span class="support-kind">Free Course</span>
-          <a href="https://training.linuxfoundation.org/training/securing-your-software-supply-chain-with-sigstore-lfs182/" target="_blank" rel="noopener noreferrer">OpenSSF &amp; Chainguard — LFS182: Securing Your Software Supply Chain with Sigstore</a>
-          <span class="support-meta">Cosign, Fulcio, Rekor, keyless signing, and SLSA.</span>
-        </li>
-        <li>
-          <span class="support-kind">Free Course</span>
-          <a href="https://training.linuxfoundation.org/express-learning/automating-supply-chain-security-sboms-and-signatures-lfel1007/" target="_blank" rel="noopener noreferrer">Linux Foundation — LFEL1007: Automating Supply Chain Security (SBOMs &amp; Signatures)</a>
-          <span class="support-meta">Concise express course on SBOMs and automated provenance.</span>
-        </li>
-      </ul>
-    </div>
-  </details>
+    <p>Verification checks validity <em>at signing time</em>, not today: (1) signature matches the certificate's public key, (2) certificate chains to Fulcio's root CA, and (3) Rekor's signed timestamp + Merkle inclusion proof proves the signature was logged inside the certificate's 10-minute <code>[NotBefore, NotAfter]</code> window, after which the ephemeral private key was destroyed.</p>
+  </div>
+</details>
 </div>
 
         <nav class="pager-bar" aria-label="Chapter navigation">

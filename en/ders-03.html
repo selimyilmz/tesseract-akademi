@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#F3EFE6">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Tesseract">
-  <title>cgroup v2 Hierarchy, Resource Math &amp; OOM Evidence · Tesseract Academy</title>
+  <title>cgroup v2 Hierarchy, Memory/CPU Math, PSI &amp; OOM Evidence · Tesseract Academy</title>
   <link rel="icon" type="image/svg+xml" href="../icon.svg">
   <link rel="manifest" href="../manifest.webmanifest">
   <link rel="stylesheet" href="../styles.css">
@@ -20,7 +20,7 @@
 
   <header class="masthead">
     <div class="masthead-brand">
-      <span class="masthead-code">MONOGRAPH // CHAPTER 03 // LINUX ISOLATION II</span>
+      <span class="masthead-code">MONOGRAPH // CHAPTER 03 // LINUX KERNEL ISOLATION II</span>
       <a class="masthead-title" href="index.html">Tesseract Academy</a>
     </div>
     <div class="masthead-actions">
@@ -80,113 +80,85 @@
       <article class="chapter-plate" aria-labelledby="main-heading">
         <header>
           <div class="plate-index">
-            <span>CHAPTER 03 // LINUX ISOLATION II · ~25 MIN READ</span>
+            <span>CHAPTER 03 // LINUX KERNEL ISOLATION II · ~40 MIN DEEP READ</span>
             <button type="button" class="ctrl-btn" data-mark-done="ders-03" aria-pressed="false">Mark chapter read</button>
           </div>
-          <h1 id="main-heading" tabindex="-1">cgroup v2 Hierarchy, Resource Math &amp; OOM Evidence</h1>
-          <p class="chapter-question">How Linux caps memory, CPU, and fork storms across an entire process tree, preserves OOM forensic counters before cleanup, and proves zero leftover processes.</p>
+          <h1 id="main-heading" tabindex="-1">cgroup v2 Hierarchy, Memory/CPU Math, PSI &amp; OOM Evidence</h1>
+          <p class="chapter-question">Why cgroup v1 failed on writeback accounting, 5-layer memory accounting (anon + page-cache + slab + tmpfs), cpu.max vs cpu.weight, PSI (some/full), CollectMode=inactive, and WSL RLIMIT_CORE=1.</p>
         </header>
         
         <div class="objectives-plate">
   <div class="callout-label">What You Will Master in This Chapter</div>
   <ul>
-    <li>Explain why <code>rlimit</code> fails against process trees and how <strong>cgroup v2</strong> enforces the unified hierarchy and <em>no internal processes</em> rule.</li>
-    <li>Interpret <code>memory.high</code>, <code>memory.max</code>, <code>memory.swap.max=0</code>, <code>memory.oom.group</code>, and <code>cpu.max</code> (quota/period) math.</li>
-    <li>Apply the <code>systemd</code> single-writer rule, transient scopes, and <code>CollectMode=inactive</code> so OOM counters survive until recorded.</li>
-    <li>Verify zero leftovers via <code>cgroup.events</code> (<code>populated 0</code>) and explain the WSL <code>RLIMIT_CORE=1</code> pipe-handler finding.</li>
+    <li>Explain cgroup v1's multi-hierarchy writeback accounting flaw and prove cgroup v2's <strong>Unified Hierarchy + No Internal Processes</strong> invariants.</li>
+    <li>Interpret all 5 memory knobs (<code>min / low / high / max / swap.max</code>) and what actually counts toward <code>memory.current</code> (anon, page cache, <code>tmpfs</code>, kernel slab, sockets).</li>
+    <li>Distinguish <code>cpu.weight</code> (contention-only shares) from <code>cpu.max</code> (hard CFS bandwidth ceiling) and read <strong>PSI</strong> (<code>some</code> vs <code>full</code>).</li>
+    <li>Design forensic OOM preservation with <code>CollectMode=inactive</code>, prove zero leftovers via <code>cgroup.events: populated 0</code>, and explain WSL's <code>RLIMIT_CORE=1</code> discovery.</li>
   </ul>
 </div>
         <nav class="chapter-toc" aria-label="In this chapter">
   <p class="chapter-toc-title">Sections in This Chapter</p>
   <ol>
-    <li><a href="#cgroup-v2-architecture">1. Why rlimit Fails & How cgroup v2 Works</a></li>
-    <li><a href="#resource-math">2. Memory, CPU & PID Controller Mechanics</a></li>
-    <li><a href="#oom-evidence">3. The OOM Evidence Trap & CollectMode=inactive</a></li>
-    <li><a href="#exercises-03">4. Worked Review Questions</a></li>
+    <li><a href="#cgroup-v2-architecture">1. Why cgroup v1 Failed: Unified Hierarchy & "No Internal Processes"</a></li>
+    <li><a href="#resource-math">2. 5-Layer Memory Accounting, Page Cache & CPU Math</a></li>
+    <li><a href="#oom-evidence">3. OOM Forensics, CollectMode=inactive & WSL RLIMIT_CORE=1</a></li>
+    <li><a href="#exercises-03">4. Senior Design Critiques (Worked Solutions)</a></li>
   </ol>
 </nav>
         
-<h2 id="cgroup-v2-architecture">1. Why <code>rlimit</code> Fails &amp; How cgroup v2 Works</h2>
+<h2 id="cgroup-v2-architecture">1. Why cgroup v1 Failed: Unified Hierarchy &amp; "No Internal Processes"</h2>
 <p>
-  Traditional <code>setrlimit(2)</code> caps apply to a <strong>single process</strong>. A malicious payload spawning 50 children, each allocating 100 MiB, sails past per-process limits while consuming 5 GiB of host RAM. <strong>cgroup v2</strong> accounts and enforces limits across an entire process tree under two strict invariants:
+  Per-process <code>setrlimit(2)</code> fails trivially against fork trees. Linux introduced <strong>cgroup v1</strong> in 2007, but allowing <code>memory</code> and <code>blkio</code> to live in separate trees broke buffered writeback accounting: when a background <code>kworker</code> flushed dirty page-cache pages to disk, the kernel could not reliably charge that I/O back to the originating cgroup.
 </p>
-<ol>
-  <li><strong>Unified Hierarchy:</strong> Every controller (<code>cpu</code>, <code>memory</code>, <code>pids</code>, <code>io</code>) shares one tree rooted at <code>/sys/fs/cgroup</code>.</li>
-  <li><strong>No Internal Processes:</strong> Once a directory enables controllers for its children via <code>cgroup.subtree_control</code>, live processes may reside only in <em>leaf</em> nodes—guaranteeing unambiguous resource attribution.</li>
-</ol>
+<p>
+  <strong>cgroup v2</strong> fixes this with two hard invariants: (1) a single <strong>Unified Hierarchy</strong> under <code>/sys/fs/cgroup</code>, and (2) the <strong>No Internal Processes</strong> rule—once a parent enables child controllers in <code>cgroup.subtree_control</code>, live processes may reside only in <em>leaf</em> nodes, eliminating ambiguous competition between internal tasks and child cgroups.
+</p>
 
 <figure class="specimen-plate">
   <figcaption id="spec-cgroup-tree" class="specimen-caption">
-    <span>HIERARCHY // TRANSIENT SYSTEMD SCOPE UNDER /sys/fs/cgroup</span>
+    <span>HIERARCHY // DELEGATED SYSTEMD TRANSIENT SCOPE FILES</span>
     <span class="specimen-tag">SINGLE-WRITER RULE: SYSTEMD</span>
   </figcaption>
-  <pre role="region" aria-labelledby="spec-cgroup-tree" tabindex="0"><code>/sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/
-├── cgroup.subtree_control          # "+memory +pids +cpu" delegated
-└── app.slice/ajan-demo-a4f1.scope/ # Per-job disposable LEAF cgroup
-    ├── cgroup.procs                # Only cage PIDs
-    ├── cgroup.events               # populated 1 -&gt; MUST reach populated 0 on teardown
-    ├── memory.max                  # 268435456 (256 MiB hard ceiling)
-    ├── memory.swap.max             # 0 (disable swap so disk thrashing cannot bypass cap)
-    ├── memory.events               # low / high / max / oom / oom_kill / oom_group_kill
-    ├── memory.peak                 # High-water memory mark (bytes)
-    ├── pids.max                    # 16 (fork bomb receives EAGAIN on child #17)
-    └── cpu.max                     # 50000 100000 (50 ms per 100 ms period = 50% of 1 core)</code></pre>
+  <pre role="region" aria-labelledby="spec-cgroup-tree" tabindex="0"><code>/sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/app.slice/ajan-demo-a4f1.scope/
+├── cgroup.procs        # Cage PIDs only
+├── cgroup.events       # populated 1 -&gt; MUST read populated 0 on teardown
+├── memory.current      # anon + file page cache + tmpfs + kernel slab + socket buffers
+├── memory.max          # 268435456 (256 MiB hard cap)
+├── memory.swap.max     # 0 (no swap escape)
+├── memory.oom.group    # 1 = kill whole cgroup atomically
+├── memory.events       # low / high / max / oom / oom_kill / oom_group_kill
+├── memory.pressure     # PSI: some avg10=... / full avg10=...
+├── pids.max            # 16 (child #17 gets EAGAIN)
+└── cpu.max             # 50000 100000 (50 ms per 100 ms = 0.5 core hard ceiling)</code></pre>
 </figure>
 
-<h2 id="resource-math">2. Memory, CPU &amp; PID Controller Mechanics</h2>
+<h2 id="resource-math">2. 5-Layer Memory Accounting, Page Cache &amp; CPU Math</h2>
+<p>
+  In cgroup v2, <code>memory.current</code> charges far more than heap <code>malloc()</code>: it sums <strong>anonymous memory</strong> + <strong>file page cache &amp; <code>tmpfs</code> writes</strong> + <strong>kernel slab (dentries/inodes)</strong> + <strong>socket buffers</strong>. A payload writing 260 MiB to an unbounded <code>/tmp</code> (<code>tmpfs</code>) will trip a 256 MiB <code>memory.max</code> even while its Python heap is only 10 MiB!
+</p>
+
 <div class="table-wrapper" tabindex="0" role="region" aria-labelledby="t3-math">
   <table>
-    <caption id="t3-math">Table 3.1 — cgroup v2 knobs and exact kernel reactions</caption>
+    <caption id="t3-math">Table 3.1 — cgroup v2 memory layers and CPU controls</caption>
     <thead>
-      <tr>
-        <th scope="col">Control File</th>
-        <th scope="col">Example</th>
-        <th scope="col">Kernel Behavior</th>
-      </tr>
+      <tr><th scope="col">Knob</th><th scope="col">Category</th><th scope="col">Exact Kernel Behavior</th></tr>
     </thead>
     <tbody>
-      <tr>
-        <th scope="row"><code>memory.high</code></th>
-        <td data-label="Example"><code>200M</code></td>
-        <td data-label="Behavior"><strong>Soft throttle:</strong> Forces aggressive reclaim and slows allocations without killing yet.</td>
-      </tr>
-      <tr>
-        <th scope="row"><code>memory.max</code></th>
-        <td data-label="Example"><code>256M</code></td>
-        <td data-label="Behavior"><strong>Hard ceiling:</strong> Triggers cgroup-scoped <strong>OOM Killer</strong> (<code>SIGKILL / -9</code>) if reclaim fails.</td>
-      </tr>
-      <tr>
-        <th scope="row"><code>memory.swap.max</code></th>
-        <td data-label="Example"><code>0</code></td>
-        <td data-label="Behavior">Forbids spilling past RAM into swap; prevents disk-thrashing DoS.</td>
-      </tr>
-      <tr>
-        <th scope="row"><code>memory.oom.group</code></th>
-        <td data-label="Example"><code>1</code> vs <code>0</code></td>
-        <td data-label="Behavior"><code>0</code> kills the single largest consumer; <code>1</code> terminates the entire cgroup atomically.</td>
-      </tr>
-      <tr>
-        <th scope="row"><code>cpu.max</code></th>
-        <td data-label="Example"><code>50000 100000</code></td>
-        <td data-label="Behavior">CFS bandwidth control: 50 ms quota per 100 ms period (= 0.5 core); excess waits for next period and increments <code>cpu.stat:nr_throttled</code>.</td>
-      </tr>
-      <tr>
-        <th scope="row"><code>pids.max</code></th>
-        <td data-label="Example"><code>16</code></td>
-        <td data-label="Behavior">Caps total processes + threads; excess <code>clone()</code> returns <code>EAGAIN</code> and increments <code>pids.events:max</code>.</td>
-      </tr>
+      <tr><th scope="row"><code>memory.min</code> / <code>low</code></th><td data-label="Category">Floor Protection</td><td data-label="Behavior">Shields pages from global reclaim under host pressure (<code>min</code> hard, <code>low</code> best-effort).</td></tr>
+      <tr><th scope="row"><code>memory.high</code></th><td data-label="Category">Soft Throttle</td><td data-label="Behavior">Forces reclaim and allocation delays without killing yet; increments <code>events:high</code>.</td></tr>
+      <tr><th scope="row"><code>memory.max</code></th><td data-label="Category">Hard Ceiling</td><td data-label="Behavior">Invokes cgroup-scoped OOM Killer (<code>SIGKILL / -9</code>) if reclaim cannot satisfy allocation.</td></tr>
+      <tr><th scope="row"><code>memory.swap.max=0</code></th><td data-label="Category">Swap Ban</td><td data-label="Behavior">Prevents swap-thrashing DoS past RAM cap.</td></tr>
+      <tr><th scope="row"><code>cpu.weight</code></th><td data-label="Category">Relative Share</td><td data-label="Behavior">Applies <em>only under CPU contention</em>; an idle host still lets the cgroup burn 100% of all cores!</td></tr>
+      <tr><th scope="row"><code>cpu.max</code></th><td data-label="Category">Hard Bandwidth</td><td data-label="Behavior">Absolute cap even on an idle host (<code>50000 100000</code> = 50 ms per 100 ms); increments <code>nr_throttled</code>.</td></tr>
     </tbody>
   </table>
 </div>
 
-<h2 id="oom-evidence">3. The OOM Evidence Trap &amp; <code>CollectMode=inactive</code></h2>
+<h2 id="oom-evidence">3. OOM Forensics, <code>CollectMode=inactive</code> &amp; WSL <code>RLIMIT_CORE=1</code></h2>
 <div class="attack-plate">
-  <div class="attack-plate-head">Forensic Pitfall · How <code>systemd-run --collect</code> Erases OOM Proof</div>
+  <div class="attack-plate-head">Forensic Pitfall · <code>--collect</code> Erases OOM Counters</div>
   <p>
-    Passing <code>--collect</code> tells <code>systemd</code> to unload and delete the transient scope the instant its process dies. When a payload gets OOM-killed (<code>-9</code>), the cgroup directory vanishes before the supervisor can read <code>memory.events</code>, making an OOM kill indistinguishable from an external timeout kill.
-  </p>
-  <p>
-    <strong>Solution (G023):</strong> Configure <code>CollectMode=inactive</code>. Failed units remain retained until the supervisor reads and records the external OOM status and counters, then explicitly cleans up with <code>reset-failed</code>.
+    <code>systemd-run --scope --collect</code> deletes the scope and its cgroup directory the moment the process dies, leaving only an ambiguous <code>-9</code>. Using <code>CollectMode=inactive</code> keeps failed units pinned until the outer supervisor reads <code>Result=oom-kill</code> and counters, then explicitly cleans up via <code>reset-failed</code>.
   </p>
 </div>
 
@@ -198,43 +170,40 @@
     <span class="file-chip">docs/OOM_KANITI.md</span>
   </div>
   <p>
-    Both the outer supervisor and the inner launcher double-check live kernel files before exec (refusing <code>max</code>/missing limits with zero fallback). On teardown, <code>cgroup.events</code> must report <code>populated 0</code> and the unit must be <code>inactive/not-found</code>, else <code>CLEANUP_ERROR</code> is raised.
-  </p>
-  <p>
-    <strong>Measured WSL Core-Dump Discovery (<code>RLIMIT_CORE=1</code>):</strong> When Linux <code>core_pattern</code> points to a pipe handler (<code>|...</code>), setting <code>RLIMIT_CORE=0</code> can still trigger host crash dumps under WSL (<code>%LOCALAPPDATA%\Temp\wsl-crashes</code>). Setting <strong><code>RLIMIT_CORE=1</code></strong> (1 byte) halts the pipe handler—and our seccomp profile forbids lowering <code>RLIMIT_CORE</code> back to <code>0</code>!
+    Both supervisor and inner launcher verify live kernel files (refusing <code>max</code>/missing limits with zero fallback) and require <code>cgroup.events: populated 0</code> on teardown. Under WSL's piped <code>core_pattern</code>, setting <code>RLIMIT_CORE=0</code> can still emit crash dumps to <code>%LOCALAPPDATA%\Temp\wsl-crashes</code>; every cage therefore sets <strong><code>RLIMIT_CORE=1</code></strong> (1-byte ceiling halting the pipe handler) and blocks lowering it via <code>seccomp</code>.
   </p>
 </div>
 
 <div class="horizon-plate">
-  <div class="horizon-plate-head">Research Frontier · Pressure Stall Information (PSI)</div>
+  <div class="horizon-plate-head">Research Frontier · Pressure Stall Information (PSI: <code>some</code> vs. <code>full</code>)</div>
   <p>
-    Modern cgroup v2 exposes <code>memory.pressure</code>, <code>cpu.pressure</code>, and <code>io.pressure</code> (<strong>PSI</strong>), measuring the exact percentage of wall-clock time tasks spend stalled waiting for a resource. Fleet-scale multi-tenant systems (like <code>systemd-oomd</code>) act on PSI thresholds to shed abusive workloads before host-wide lockup occurs.
+    <code>memory.pressure</code> reports <strong><code>some</code></strong> (fraction of time at least one task stalled) and <strong><code>full</code></strong> (fraction of time <em>all</em> tasks stalled simultaneously) across 10s/60s/300s windows. Fleet orchestrators like <code>systemd-oomd</code> terminate runaway jobs on PSI thresholds long before host lockup.
   </p>
 </div>
 
-<h2 id="exercises-03">4. Worked Review Questions</h2>
+<h2 id="exercises-03">4. Senior Design Critiques (Worked Solutions)</h2>
 <div class="accordion-group">
   <details>
-    <summary>Question 3.1 — If <code>memory.max=128M</code> is set but <code>memory.swap.max</code> stays at default <code>max</code>, how can a hostile package degrade the host?</summary>
+    <summary>Critique 3.1 — A team set <code>cpu.weight=100</code> expecting a 10% cap, yet a cryptominer still pegs all 8 host cores at 100%. Why?</summary>
     <div class="details-body">
       <p>
-        <strong>Answer:</strong> Beyond 128 MiB, the kernel pages memory to swap instead of invoking the OOM killer. Randomly touching pages induces continuous swap thrashing, saturating host disk I/O without dying promptly. Always pair <code>memory.max</code> with <code>memory.swap.max=0</code>.
+        <strong>Solution:</strong> <code>cpu.weight</code> only divides CPU when other tasks compete for it. On an idle host, weights never cap usage—always use <strong><code>cpu.max</code></strong> (<code>CPUQuota=</code>) for an absolute upper bound.
       </p>
     </div>
   </details>
   <details>
-    <summary>Question 3.2 — Both <code>25000 100000</code> and <code>250000 1000000</code> grant 25% CPU. How do their runtime behaviors differ?</summary>
+    <summary>Critique 3.2 — A cage with <code>memory.max=256M</code> and <code>swap=0</code> gets OOM-killed while Python's heap is only 10 MiB, right as it writes 260 MiB to <code>/tmp/big.bin</code>. Why?</summary>
     <div class="details-body">
       <p>
-        <strong>Answer:</strong> A 100 ms period caps bursts at 25 ms with 75 ms pauses—smooth and low-latency. A 1-second period permits 250 ms bursts followed by jarring 750 ms stalls that skew timeouts and interactive responsiveness.
+        <strong>Solution:</strong> <code>/tmp</code> is a RAM-backed <code>tmpfs</code>, charged directly against the cgroup's <code>memory.current</code>. Always pair <code>memory.max</code> with a tight <code>--size</code> on <code>tmpfs</code> so runaway writes hit clean <code>ENOSPC</code> rather than triggering OOM.
       </p>
     </div>
   </details>
   <details>
-    <summary>Question 3.3 — Why does <code>RLIMIT_CORE=1</code> stop piped core dumps where <code>RLIMIT_CORE=0</code> failed under WSL?</summary>
+    <summary>Critique 3.3 — Manually writing <code>memory.max</code> inside a systemd-managed scope silently reverts a week later. Why?</summary>
     <div class="details-body">
       <p>
-        <strong>Answer:</strong> In Linux's piped <code>core_pattern</code> handling, <code>RLIMIT_CORE == 0</code> may still invoke the pipe helper; a non-zero 1-byte limit tells the helper the core exceeds the ceiling, preventing crash files from being written to the host.
+        <strong>Solution:</strong> Violates cgroup v2's <strong>Single Writer Rule</strong>: <code>systemd</code> owns that subtree and re-applies its unit properties on reload. Always mutate via <code>systemd</code> APIs and read cgroup files strictly for verification.
       </p>
     </div>
   </details>
@@ -245,12 +214,12 @@
         <li>
           <span class="support-kind">Official Docs</span>
           <a href="https://docs.kernel.org/admin-guide/cgroup-v2.html" target="_blank" rel="noopener noreferrer">Linux Kernel Documentation — Control Group v2</a>
-          <span class="support-meta">Definitive reference for delegation, memory, CPU, PIDs, and PSI.</span>
+          <span class="support-meta">Unified Hierarchy, No Internal Processes, Delegation, Memory, CPU, PIDs, PSI.</span>
         </li>
         <li>
           <span class="support-kind">Interactive Lab</span>
           <a href="https://labs.iximiuz.com/" target="_blank" rel="noopener noreferrer">iximiuz Labs — Cgroups v2 &amp; Resource Control</a>
-          <span class="support-meta">Live Linux experiments with OOM and CPU throttling.</span>
+          <span class="support-meta">Live Linux OOM and bandwidth-throttling experiments.</span>
         </li>
       </ul>
     </div>

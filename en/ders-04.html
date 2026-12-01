@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#F3EFE6">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Tesseract">
-  <title>Seccomp-BPF, struct seccomp_data, ABI Tricks &amp; Escape Anatomy · Tesseract Academy</title>
+  <title>Seccomp-BPF, struct seccomp_data, cBPF Decoding &amp; 6 Real Escape Classes · Tesseract Academy</title>
   <link rel="icon" type="image/svg+xml" href="../icon.svg">
   <link rel="manifest" href="../manifest.webmanifest">
   <link rel="stylesheet" href="../styles.css">
@@ -20,7 +20,7 @@
 
   <header class="masthead">
     <div class="masthead-brand">
-      <span class="masthead-code">MONOGRAPH // CHAPTER 04 // LINUX ISOLATION III</span>
+      <span class="masthead-code">MONOGRAPH // CHAPTER 04 // LINUX KERNEL ISOLATION III</span>
       <a class="masthead-title" href="index.html">Tesseract Academy</a>
     </div>
     <div class="masthead-actions">
@@ -80,196 +80,264 @@
       <article class="chapter-plate" aria-labelledby="main-heading">
         <header>
           <div class="plate-index">
-            <span>CHAPTER 04 // LINUX ISOLATION III · ~30 MIN READ</span>
+            <span>CHAPTER 04 // LINUX KERNEL ISOLATION III · ~45 MIN DEEP READ</span>
             <button type="button" class="ctrl-btn" data-mark-done="ders-04" aria-pressed="false">Mark chapter read</button>
           </div>
-          <h1 id="main-heading" tabindex="-1">Seccomp-BPF, struct seccomp_data, ABI Tricks &amp; Escape Anatomy</h1>
-          <p class="chapter-question">How the kernel's bytecode gatekeeper inspects every syscall—and how attackers bypass weak filters with 32-bit ABIs, x32 bits, and 64-bit upper-word tricks.</p>
+          <h1 id="main-heading" tabindex="-1">Seccomp-BPF, struct seccomp_data, cBPF Decoding &amp; 6 Real Escape Classes</h1>
+          <p class="chapter-question">Ring 3 → Ring 0 syscall entry (MSR_LSTAR), struct seccomp_data byte offsets, reading raw cBPF bytecode, filter stacking precedence, 64/32-bit 0x100000004 upper-bit bypass, io_uring, USER_NOTIF TOCTOU, and ENOSYS vs EPERM.</p>
         </header>
         
         <div class="objectives-plate">
   <div class="callout-label">What You Will Master in This Chapter</div>
   <ul>
-    <li>Read the exact <code>struct seccomp_data</code> layout and prove why seccomp-BPF cannot safely filter file path strings.</li>
-    <li>Distinguish <code>SECCOMP_RET_ALLOW</code>, <code>ERRNO</code> (<code>EPERM</code> vs <code>ENOSYS</code>), <code>KILL_PROCESS</code> vs <code>KILL_THREAD</code>, and <code>USER_NOTIF</code>.</li>
-    <li>Walk through 5 classic seccomp bypasses: <code>int 0x80</code>, <code>x32</code>, 64/32-bit upper-bit spoofing (<code>0x100000004</code>), <code>io_uring</code>, and <code>O_NOATIME</code>.</li>
-    <li>Explain sealed <code>memfd</code> filter handoff and pinning both <code>libseccomp</code> and compiled BPF hashes.</li>
+    <li>Trace the x86_64 <code>syscall</code> transition via <code>MSR_LSTAR</code> and read the exact 64-byte binary layout of <code>struct seccomp_data</code> (offsets 0, 4, 8, 16..56).</li>
+    <li>Decode raw classic BPF (cBPF) instructions (<code>BPF_LD</code>, <code>BPF_JMP</code>, <code>BPF_RET</code>) and prove filter stacking precedence (<code>KILL_PROCESS &gt; KILL_THREAD &gt; TRAP &gt; ERRNO &gt; USER_NOTIF &gt; TRACE &gt; LOG &gt; ALLOW</code>).</li>
+    <li>Analyze <strong>six real Seccomp escape classes</strong> (<code>int 0x80</code>, <code>x32 ABI</code>, <code>0x100000004</code> upper-32-bit truncation, <code>io_uring</code>, <code>open_by_handle_at / ptrace / process_vm_writev</code>, <code>USER_NOTIF</code> TOCTOU).</li>
+    <li>Explain <code>O_NOATIME</code> blocking, <code>ENOSYS</code> vs <code>EPERM</code> for <code>clone3</code>/<code>openat2</code>, <code>PR_SET_NO_NEW_PRIVS</code>, and Tesseract's <code>sealed memfd</code> + SHA-256 profile pinning (<code>src/seccomp_profile.py</code>).</li>
   </ul>
 </div>
         <nav class="chapter-toc" aria-label="In this chapter">
   <p class="chapter-toc-title">Sections in This Chapter</p>
   <ol>
-    <li><a href="#seccomp-data-layout">1. Inside the Kernel Gate: struct seccomp_data & cBPF</a></li>
-    <li><a href="#seccomp-actions">2. Return Actions: KILL_PROCESS vs. KILL_THREAD , EPERM vs. ENOSYS</a></li>
-    <li><a href="#five-escapes">3. Adversary Perspective: 5 Classic Seccomp Escapes</a></li>
-    <li><a href="#exercises-04">4. Worked Review Questions</a></li>
+    <li><a href="#seccomp-data-layout">1. Ring 3 → Ring 0 Entry & Binary Layout of struct seccomp_data</a></li>
+    <li><a href="#cbpf-and-stacking">2. Reading Raw cBPF Bytecode, NO_NEW_PRIVS & Filter Stacking</a></li>
+    <li><a href="#six-seccomp-escapes">3. Six Real Seccomp-BPF Escape Classes</a></li>
+    <li><a href="#enosys-and-memfd">4. ENOSYS vs EPERM , O_NOATIME & Tesseract's sealed memfd</a></li>
+    <li><a href="#exercises-04">5. Senior Architecture Design Critiques (Worked Solutions)</a></li>
   </ol>
 </nav>
         
-<h2 id="seccomp-data-layout">1. Inside the Kernel Gate: <code>struct seccomp_data</code> &amp; cBPF</h2>
+<h2 id="seccomp-data-layout">1. Ring 3 → Ring 0 Entry &amp; Binary Layout of <code>struct seccomp_data</code></h2>
 <p>
-  On x86_64 Linux, user space places the syscall number in <code>RAX</code> and up to six 64-bit register arguments in <code>RDI, RSI, RDX, R10, R8, R9</code>, then executes <code>syscall</code>. Before dispatching to the kernel handler, Linux populates <code>struct seccomp_data</code> and runs the task's classic BPF (cBPF) filter:
+  Whenever a user-space process (Ring 3) requests a kernel service on x86_64, the CPU executes the <code>syscall</code> instruction. Hardware elevates privilege to Ring 0, saves the user return RIP in <code>RCX</code> and flags in <code>R11</code>, and jumps to the kernel handler pointed to by <code>MSR_LSTAR</code> (<code>entry_SYSCALL_64</code>). Before dispatching through <code>sys_call_table[rax]</code> to the actual C handler (e.g., <code>__x64_sys_openat</code>), <code>syscall_trace_enter()</code> invokes the <strong>Seccomp-BPF</strong> hook.
+</p>
+<ul>
+  <li><strong><code>SECCOMP_MODE_STRICT</code> (2005, Linux 2.6.12):</strong> Permits only four syscalls (<code>read</code>, <code>write</code>, <code>_exit</code>, <code>sigreturn</code>). Anything else triggers immediate <code>SIGKILL</code>. Rock-solid, but incompatible with Python, Node.js, or glibc runtimes.</li>
+  <li><strong><code>SECCOMP_MODE_FILTER</code> (2012, Linux 3.5 — Seccomp-BPF):</strong> Attaches a classic BPF (<strong>cBPF</strong>) bytecode decision program — strictly acyclic (a DAG, no backward jumps, max 4096 instructions). On every syscall, the kernel feeds this program a single read-only 64-byte structure: <code>struct seccomp_data</code>.</li>
+</ul>
+
+<figure class="specimen-plate">
+  <figcaption id="spec-seccomp-data-en" class="specimen-caption">
+    <span>KERNEL UAPI STRUCT // include/uapi/linux/seccomp.h (64 BYTES)</span>
+    <span class="specimen-tag">NO POINTER DEREFERENCE!</span>
+  </figcaption>
+  <pre role="region" aria-labelledby="spec-seccomp-data-en" tabindex="0"><code>struct seccomp_data {
+    int   nr;                   // Offset  0 (4 bytes): Syscall number (x86_64: openat=257)
+    __u32 arch;                 // Offset  4 (4 bytes): AUDIT_ARCH_X86_64 = 0xc000003e
+    __u64 instruction_pointer;  // Offset  8 (8 bytes): Calling user-space RIP
+    __u64 args[6];              // Offset 16..63 (6 × 8 bytes): RDI, RSI, RDX, R10, R8, R9
+};                              // Total = 64 bytes
+
+/* ARCHITECTURAL BOUNDARY:
+ * cBPF has a 32-bit accumulator (register A)!
+ * Every 64-bit arg is inspected as two 32-bit loads (little-endian x86_64):
+ *   - Low  32 bits: offset = 16 + 8*i
+ *   - High 32 bits: offset = 16 + 8*i + 4
+ * AND cBPF CAN NEVER DEREFERENCE A USER POINTER (e.g. char *pathname in args[1])!
+ * This is an intentional kernel invariant to prevent TOCTOU memory races. */</code></pre>
+</figure>
+
+<div class="callout">
+  <div class="callout-label">THEOREM — WHY SECCOMP CANNOT FILTER FILE PATHS</div>
+  <p>
+    A recurring architectural mistake is trying to block <code>openat(AT_FDCWD, "/etc/shadow", ...)</code> inside Seccomp. <code>args[1]</code> holds only a user-space virtual address (<code>0x7ffe...</code>). A concurrent sibling thread sharing the same address space can overwrite <code>"/tmp/benign"</code> with <code>"/etc/shadow"</code> 10 nanoseconds after Seccomp inspects it and before <code>do_sys_openat2()</code> copies the string into kernel space (<em>Time-of-Check to Time-of-Use / TOCTOU</em>). Seccomp therefore operates strictly on <strong>register-level integers</strong>; path-level confinement belongs to Mount Namespaces (Chapter 02), Landlock (Chapter 05), or kernel LSMs.
+  </p>
+</div>
+
+<h2 id="cbpf-and-stacking">2. Reading Raw cBPF Bytecode, <code>NO_NEW_PRIVS</code> &amp; Filter Stacking</h2>
+<p>
+  Even when authoring profiles via <code>libseccomp</code>, a systems security engineer must be able to audit the raw cBPF stream loaded into the kernel. The minimal 9-instruction program below verifies architecture (<code>AUDIT_ARCH_X86_64</code>), rejects the <code>x32</code> bit (<code>nr &gt;= 0x40000000</code>), and denies <code>ptrace</code> (nr=101):
 </p>
 
 <figure class="specimen-plate">
-  <figcaption id="spec-seccomp-data" class="specimen-caption">
-    <span>LINUX KERNEL // include/uapi/linux/seccomp.h</span>
-    <span class="specimen-tag">THE ONLY DATA A SECCOMP FILTER CAN INSPECT</span>
+  <figcaption id="spec-cbpf-asm-en" class="specimen-caption">
+    <span>RAW cBPF BYTECODE // ARCH + x32 + PTRACE GUARD</span>
+    <span class="specimen-tag">32-BIT ACCUMULATOR A</span>
   </figcaption>
-  <pre role="region" aria-labelledby="spec-seccomp-data" tabindex="0"><code>struct seccomp_data {
-    int   nr;                   // Offset 0:  Syscall number (e.g., x86_64 openat = 257)
-    __u32 arch;                 // Offset 4:  Architecture ID (AUDIT_ARCH_X86_64 = 0xC000003E)
-    __u64 instruction_pointer;  // Offset 8:  Caller RIP
-    __u64 args[6];              // Offset 16: Six raw 64-bit register values (NO pointer deref!)
-};
-
-/* Core cBPF allowlist skeleton:
- *  1) Load arch (offset 4) -&gt; if != AUDIT_ARCH_X86_64: SECCOMP_RET_KILL_PROCESS
- *  2) Load nr   (offset 0) -&gt; if (nr &amp; 0x40000000):    SECCOMP_RET_KILL_PROCESS (block x32)
- *  3) Match explicit allowlisted syscalls -&gt; SECCOMP_RET_ALLOW
- *  4) Default tail -&gt; SECCOMP_RET_ERRNO | EPERM
- */</code></pre>
+  <pre role="region" aria-labelledby="spec-cbpf-asm-en" tabindex="0"><code># line  opcode              jt  jf  k           // Meaning
+  0000: BPF_LD|BPF_W|BPF_ABS 0   0  0x00000004  // A = seccomp_data.arch (offset 4)
+  0001: BPF_JMP|BPF_JEQ|BPF_K 1  0  0xc000003e  // If A == AUDIT_ARCH_X86_64 jump to 0003
+  0002: BPF_RET|BPF_K        0   0  0x80000000  // Otherwise SECCOMP_RET_KILL_PROCESS!
+  0003: BPF_LD|BPF_W|BPF_ABS 0   0  0x00000000  // A = seccomp_data.nr (offset 0)
+  0004: BPF_JMP|BPF_JGE|BPF_K 0  1  0x40000000  // If nr &gt;= __X32_SYSCALL_BIT goto 0005
+  0005: BPF_RET|BPF_K        0   0  0x00050001  // SECCOMP_RET_ERRNO | (EPERM=1)
+  0006: BPF_JMP|BPF_JEQ|BPF_K 0  1  0x00000065  // If nr == 101 (ptrace) goto 0007
+  0007: BPF_RET|BPF_K        0   0  0x00050001  // SECCOMP_RET_ERRNO | EPERM
+  0008: BPF_RET|BPF_K        0   0  0x7fff0000  // SECCOMP_RET_ALLOW (illustrative only!)</code></pre>
 </figure>
 
+<h3>2.1. Why <code>PR_SET_NO_NEW_PRIVS</code> Is Mandatory</h3>
 <p>
-  <strong>Why can't seccomp filter filenames?</strong> In <code>openat(dirfd, pathname, flags, mode)</code>, <code>args[1]</code> is merely a user-space pointer address. Even if cBPF could dereference it, a second thread could mutate the string between check and kernel copy (<strong>TOCTOU</strong>). Mount namespaces restrict file visibility; seccomp restricts the kernel syscall surface.
+  An unprivileged process cannot attach a Seccomp filter unless it first calls <code>prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0)</code> (or holds <code>CAP_SYS_ADMIN</code>). Without this rule, an attacker could attach a filter returning <code>EPERM</code> on <code>setuid()</code> and then <code>execve()</code> a <code>setuid-root</code> binary like <code>sudo</code>; if the binary failed to check the return code when dropping privileges, it would keep running as root (the classic <em>Sendmail capabilities</em> vulnerability class). <code>NO_NEW_PRIVS</code> irrevocably disables privilege elevation via <code>setuid</code>/<code>setgid</code>/file capabilities across <code>execve()</code> for the entire subtree.
 </p>
 
-<h2 id="seccomp-actions">2. Return Actions: <code>KILL_PROCESS</code> vs. <code>KILL_THREAD</code>, <code>EPERM</code> vs. <code>ENOSYS</code></h2>
-<div class="table-wrapper" tabindex="0" role="region" aria-labelledby="t4-actions">
+<h3>2.2. Filter Stacking &amp; Strict Precedence Order</h3>
+<p>
+  Filters form an append-only stack per process — a child can tighten policy further, never loosen or remove an inherited filter. On every syscall, the kernel evaluates <strong>every filter in the stack</strong> and enforces the verdict with the <strong>lowest numeric action value</strong> (most restrictive):
+</p>
+
+<div class="table-wrapper" tabindex="0">
   <table>
-    <caption id="t4-actions">Table 4.1 — Seccomp filter verdicts and engineering trade-offs</caption>
+    <caption>Table 4.1 — Seccomp Return Actions (Lower Numeric Value Wins Precedence)</caption>
     <thead>
       <tr>
-        <th scope="col">Action</th>
-        <th scope="col">Kernel Effect</th>
-        <th scope="col">Engineering Caution</th>
+        <th scope="col">Action Constant</th>
+        <th scope="col">Upper 16-Bit Code</th>
+        <th scope="col">Kernel Behavior &amp; Security Semantics</th>
       </tr>
     </thead>
     <tbody>
       <tr>
-        <th scope="row"><code>SECCOMP_RET_ALLOW</code></th>
-        <td data-label="Effect">Permits syscall execution.</td>
-        <td data-label="Caution">Reserve strictly for measured allowlist entries.</td>
+        <td data-label="Action Constant"><code>SECCOMP_RET_KILL_PROCESS</code></td>
+        <td data-label="Upper 16-Bit Code"><code>0x80000000</code></td>
+        <td data-label="Kernel Behavior &amp; Security Semantics">Strictest (Linux 4.14+). Atomically terminates the entire thread group with <code>SIGSYS</code>.</td>
       </tr>
       <tr>
-        <th scope="row"><code>ERRNO | EPERM</code></th>
-        <td data-label="Effect">Skips syscall, returns <code>-1 (EPERM)</code>.</td>
-        <td data-label="Caution">Clean default-deny for unpermitted operations.</td>
+        <td data-label="Action Constant"><code>SECCOMP_RET_KILL_THREAD</code></td>
+        <td data-label="Upper 16-Bit Code"><code>0x00000000</code></td>
+        <td data-label="Kernel Behavior &amp; Security Semantics">Kills only the offending thread. <strong>Hazard:</strong> Leaves multithreaded processes half-alive; prefer <code>KILL_PROCESS</code>.</td>
       </tr>
       <tr>
-        <th scope="row"><code>ERRNO | ENOSYS</code></th>
-        <td data-label="Effect">Signals "syscall not implemented".</td>
-        <td data-label="Caution">Crucial for <code>clone3</code>, <code>openat2</code>, <code>fchmodat2</code>: <code>glibc</code> falls back to legacy <code>clone</code>/<code>openat</code> only on <code>ENOSYS</code>, crashing on <code>EPERM</code>.</td>
+        <td data-label="Action Constant"><code>SECCOMP_RET_TRAP</code></td>
+        <td data-label="Upper 16-Bit Code"><code>0x00030000</code></td>
+        <td data-label="Kernel Behavior &amp; Security Semantics">Delivers catchable <code>SIGSYS</code> to user space for in-process emulation.</td>
       </tr>
       <tr>
-        <th scope="row"><code>KILL_PROCESS</code></th>
-        <td data-label="Effect">Terminates the entire thread group with <code>SIGSYS</code>.</td>
-        <td data-label="Caution">Mandatory for hostile anomalies like <code>ACT_BADARCH</code>.</td>
+        <td data-label="Action Constant"><code>SECCOMP_RET_ERRNO | err</code></td>
+        <td data-label="Upper 16-Bit Code"><code>0x00050000</code></td>
+        <td data-label="Kernel Behavior &amp; Security Semantics">Blocks execution and returns <code>errno</code> in the low 16 bits (<code>EPERM=1</code>, <code>ENOSYS=38</code>). Standard for graceful fallback.</td>
       </tr>
       <tr>
-        <th scope="row"><code>KILL_THREAD</code></th>
-        <td data-label="Effect">Kills only the offending thread.</td>
-        <td data-label="Caution"><strong>Hazard:</strong> Sibling threads keep running with corrupted locks/state; avoid in favor of <code>KILL_PROCESS</code>.</td>
+        <td data-label="Action Constant"><code>SECCOMP_RET_USER_NOTIF</code></td>
+        <td data-label="Upper 16-Bit Code"><code>0x7fc00000</code></td>
+        <td data-label="Kernel Behavior &amp; Security Semantics">Suspends the thread and delegates decision to an external supervisor over <code>notif_fd</code>. (See TOCTOU hazard in Section 3.6.)</td>
       </tr>
       <tr>
-        <th scope="row"><code>USER_NOTIF</code></th>
-        <td data-label="Effect">Delegates decision to a supervisor over an FD.</td>
-        <td data-label="Caution">Vulnerable to argument-pointer TOCTOU unless the supervisor performs the operation itself and injects an FD (<code>SECCOMP_ADDFD</code>).</td>
+        <td data-label="Action Constant"><code>SECCOMP_RET_TRACE</code></td>
+        <td data-label="Upper 16-Bit Code"><code>0x7ff00000</code></td>
+        <td data-label="Kernel Behavior &amp; Security Semantics">Hands off to a <code>ptrace</code> tracer; returns <code>ENOSYS</code> if no tracer is attached.</td>
+      </tr>
+      <tr>
+        <td data-label="Action Constant"><code>SECCOMP_RET_LOG</code></td>
+        <td data-label="Upper 16-Bit Code"><code>0x7ffc0000</code></td>
+        <td data-label="Kernel Behavior &amp; Security Semantics">Allows execution while logging to audit/dmesg (profiling mode).</td>
+      </tr>
+      <tr>
+        <td data-label="Action Constant"><code>SECCOMP_RET_ALLOW</code></td>
+        <td data-label="Upper 16-Bit Code"><code>0x7fff0000</code></td>
+        <td data-label="Kernel Behavior &amp; Security Semantics">Permits the syscall, unless any other filter in the stack returns a stricter verdict.</td>
       </tr>
     </tbody>
   </table>
 </div>
 
-<h2 id="five-escapes">3. Adversary Perspective: 5 Classic Seccomp Escapes</h2>
-<div class="attack-plate">
-  <div class="attack-plate-head">Escapes 1 &amp; 2 · 32-Bit Compatibility (<code>int 0x80</code>) and <code>x32</code> ABI</div>
-  <p>
-    An x86_64 kernel can dispatch three syscall tables: native 64-bit, 32-bit i386 (<code>int 0x80</code>), and <code>x32</code> (bit <code>0x40000000</code> set in <code>nr</code>). If a filter forgets to pin <code>arch == AUDIT_ARCH_X86_64</code>, an attacker executes <code>int 0x80</code> with <code>eax = 11</code> (32-bit <code>execve</code>), which the filter misreads as harmless 64-bit syscall #11 (<code>munmap</code>)!
-  </p>
-</div>
+<p>
+  <strong><code>SECCOMP_FILTER_FLAG_TSYNC</code> Note:</strong> By default, <code>seccomp()</code> applies only to the calling thread and future children. Multithreaded callers must pass <code>TSYNC</code> to synchronize sibling threads (Bubblewrap loads <code>--seccomp FD</code> while single-threaded immediately before <code>execve</code>, protecting the entire sandbox tree from birth).
+</p>
 
-<div class="attack-plate">
-  <div class="attack-plate-head">Escape 3 · 64-Bit Register vs. 32-Bit Kernel Parameter (Measured in Tesseract!)</div>
-  <p>
-    Caught directly during Codex round-2/5 reviews of <code>src/seccomp_profile.py</code>:
-  </p>
-  <ul>
-    <li>The kernel reads <code>prlimit64</code>'s <code>resource</code> argument as a 32-bit <code>unsigned int</code> (<code>RLIMIT_CORE = 4</code>).</li>
-    <li>A naive negative rule <em>"allow if <code>args[1] != 4</code>"</em> is bypassed by passing <code>0x100000004</code>: seccomp compares all 64 bits (<code>!= 4</code> → ALLOW), then the kernel truncates to the low 32 bits (<code>4</code> → <code>RLIMIT_CORE</code> modified!). The exact same 32-bit truncation affects <code>fcntl(fd, cmd, arg)</code>.</li>
-    <li><strong>Fix:</strong> Never use negative exclusions—use a <strong>64-bit exact-equality positive allowlist</strong> (only <code>RLIMIT_NOFILE = 7</code> writable; any upper-bit spoof gets <code>EPERM</code>).</li>
-  </ul>
-</div>
+<h2 id="six-seccomp-escapes">3. Six Real Seccomp-BPF Escape Classes</h2>
 
-<div class="attack-plate">
-  <div class="attack-plate-head">Escapes 4 &amp; 5 · Side-Door Subsystems &amp; Stealth Flags</div>
-  <ul>
-    <li><strong><code>io_uring</code>:</strong> Submits asynchronous <code>openat</code>/<code>connect</code>/<code>read</code> operations via shared ring buffers, bypassing syscall-level filters entirely—permanently in <code>FORBIDDEN</code>.</li>
-    <li><strong><code>open_by_handle_at</code>, <code>ptrace</code>, <code>process_vm_writev</code>, <code>bpf</code>, <code>userfaultfd</code>:</strong> Classic breakout primitives, banned across every profile.</li>
-    <li><strong><code>O_NOATIME</code> stealth reads:</strong> Blocked via masked flag checks on <code>open</code>/<code>openat</code> and <code>fcntl(F_SETFL)</code> so a package cannot read lure files without updating <code>atime</code>.</li>
-  </ul>
-</div>
+<h3>3.1. Escape 1 — <code>int 0x80</code> (32-bit IA32 Compatibility ABI)</h3>
+<p>
+  Most x86_64 kernels ship with <code>CONFIG_IA32_EMULATION=y</code>. A 64-bit process can execute <code>int 0x80</code> to enter the 32-bit syscall table, where <code>nr = 11</code> is <strong><code>execve</code></strong> (not 64-bit <code>munmap</code>) and <code>nr = 26</code> is <strong><code>ptrace</code></strong> (not <code>msync</code>). Any filter that checks <code>nr</code> without first verifying <code>arch == AUDIT_ARCH_X86_64</code> collapses immediately.
+</p>
+
+<h3>3.2. Escape 2 — <code>x32 ABI</code> (<code>0x40000000</code> Bit Trick)</h3>
+<p>
+  Linux's <code>x32</code> ABI shares <code>AUDIT_ARCH_X86_64</code> but ORs <code>__X32_SYSCALL_BIT</code> (<code>0x40000000</code>) into <code>nr</code>. Calling <code>0x4000003b</code> passes a naive <code>arch</code> check while evading a denylist checking <code>nr == 59</code>. Every hardened cBPF filter must reject <code>nr &gt;= 0x40000000</code> (or enforce an explicit allowlist).
+</p>
+
+<h3>3.3. Escape 3 — 64-Bit vs 32-Bit Upper-Bit Argument Truncation (<code>0x100000004</code> — Tesseract Audit Finding!)</h3>
+<p>
+  Caught during <strong>Tesseract's independent Codex audit rounds 2 and 5</strong> against <code>src/seccomp_profile.py</code>: many syscalls (<code>prlimit64</code>, <code>fcntl</code>, <code>ioctl</code>, <code>openat</code>) arrive in 64-bit CPU registers, yet the kernel's C handler declares the argument as a <strong>32-bit <code>int</code> or <code>unsigned int</code></strong>!
+</p>
+
+<figure class="specimen-plate">
+  <figcaption id="spec-upper32-bypass-en" class="specimen-caption">
+    <span>EXPLOIT ANATOMY // 0x100000004 UPPER-32-BIT BYPASS</span>
+    <span class="specimen-tag">TESSERACT AUDIT ROUNDS 2 &amp; 5</span>
+  </figcaption>
+  <pre role="region" aria-labelledby="spec-upper32-bypass-en" tabindex="0"><code>/* Kernel C signature:
+ *   SYSCALL_DEFINE4(prlimit64, pid_t, pid, unsigned int, resource, ...)
+ *                                          ^^^^^^^^^^^^ 32-bit!
+ * RLIMIT_CORE = 4.
+ *
+ * BROKEN libseccomp RULE (full 64-bit equality):
+ *   ctx.add_rule(ERRNO(EPERM), "prlimit64", Arg(1, EQ, 4))
+ *   -&gt; cBPF checks: (args[1].hi == 0) AND (args[1].lo == 4)
+ *
+ * ATTACKER RAW SYSCALL:
+ *   syscall(SYS_prlimit64, 0, 0x100000004ULL, &amp;new_lim, NULL);
+ *
+ * RESULT:
+ * 1) Seccomp sees args[1].hi == 1 != 0  --&gt; Rule DOES NOT MATCH --&gt; ALLOW!
+ * 2) Kernel enters __x64_sys_prlimit64:
+ *    unsigned int resource = (unsigned int)0x100000004ULL; // Truncated to 4!
+ * 3) Attacker modifies RLIMIT_CORE (4) unhindered!
+ *
+ * FIX (src/seccomp_profile.py):
+ *   Match low 32 bits with MASKED_EQ(0x00000000FFFFFFFF, 4), or default-deny! */</code></pre>
+</figure>
+
+<h3>3.4. Escape 4 — <code>io_uring</code> (Bypassing Syscalls via Shared Ring Buffers)</h3>
+<p>
+  Introduced in Linux 5.1, <code>io_uring</code> creates shared memory Submission/Completion Queues between user space and the kernel. Once <code>io_uring_setup(2)</code> succeeds, a process can execute <code>openat</code>, <code>read</code>, <code>socket</code>, <code>connect</code>, and <code>unlinkat</code> through ring entries — in <code>IORING_SETUP_SQPOLL</code> mode without invoking <strong>any</strong> syscall at all. Because those operations never pass through <code>entry_SYSCALL_64</code>, <strong>Seccomp-BPF is completely blind to them</strong>. Google disabled <code>io_uring</code> by default on Android/ChromeOS after it accounted for roughly 60% of Linux kernel vulnerability bounty payouts in 2023. Tesseract unconditionally blocks <code>io_uring_setup</code>, <code>io_uring_enter</code>, and <code>io_uring_register</code>.
+</p>
+
+<h3>3.5. Escape 5 — <code>open_by_handle_at</code>, <code>ptrace</code> &amp; <code>process_vm_writev</code></h3>
+<ul>
+  <li><strong><code>open_by_handle_at(2)</code> (Docker <em>shocker</em> escape):</strong> Opens files directly by filesystem inode handle, bypassing mount namespace / <code>chroot</code> path resolution (requires <code>CAP_DAC_READ_SEARCH</code>, blocked in Seccomp as defense-in-depth).</li>
+  <li><strong><code>ptrace(2)</code> &amp; <code>process_vm_writev(2)</code>:</strong> Injects arbitrary code into sibling same-UID processes that may hold stronger file descriptors or looser confinement.</li>
+  <li><strong><code>userfaultfd</code>, <code>keyctl</code>, <code>bpf</code>, <code>perf_event_open</code>:</strong> Core primitives for kernel heap feng shui and race-window stretching; zero legitimate need inside an AI agent sandbox.</li>
+</ul>
+
+<h3>3.6. Escape 6 — <code>SECCOMP_RET_USER_NOTIF</code> TOCTOU &amp; <code>SECCOMP_ADDFD</code></h3>
+<p>
+  <code>USER_NOTIF</code> allows a supervisor to inspect a paused syscall and resume it with <code>SECCOMP_USER_NOTIF_FLAG_CONTINUE</code>. However, <code>CONTINUE</code> reintroduces the classic multithreaded pointer TOCTOU race: a sibling thread swaps the path buffer in memory after the supervisor reads <code>/proc/pid/mem</code> and before the kernel executes the syscall. The safe capability pattern is for the supervisor to open the validated resource itself and atomically inject the resulting descriptor via <code>SECCOMP_IOCTL_NOTIF_ADDFD</code> (Linux 5.9+).
+</p>
+
+<h2 id="enosys-and-memfd">4. <code>ENOSYS</code> vs <code>EPERM</code>, <code>O_NOATIME</code> &amp; Tesseract's <code>sealed memfd</code></h2>
+<p>
+  Modern glibc (2.34+) tries newer wrapper syscalls before falling back to legacy ones: <code>clone3</code> before <code>clone</code>, <code>openat2</code> before <code>openat</code>, <code>fchmodat2</code> before <code>fchmodat</code>. The error code returned by Seccomp dictates runtime stability:
+</p>
+<ul>
+  <li><strong><code>EPERM</code> (1):</strong> glibc interprets this as <em>"the kernel supports <code>clone3</code>, and policy rejected you"</em> — it does <strong>not</strong> fall back, crashing <code>pthread_create()</code> immediately.</li>
+  <li><strong><code>ENOSYS</code> (38):</strong> glibc interprets this as <em>"older kernel without <code>clone3</code>"</em> and transparently falls back to the audited legacy <code>clone()</code> / <code>openat()</code> path.</li>
+</ul>
 
 <div class="code-bridge">
-  <div class="code-bridge-head">Bridge to Tesseract (G024, C3, E1, Phase F)</div>
-  <div class="file-chips">
-    <span class="file-chip">src/seccomp_profile.py</span>
-    <span class="file-chip">docs/SECCOMP.md</span>
-    <span class="file-chip">docs/E1_TASARIM.md</span>
-  </div>
-  <p>
-    Three immutable profile families—<code>demo</code>, <code>agent-offline</code>, and <code>agent-gateway</code>—are pinned by JSON digest, <code>libseccomp.so.2</code> SHA-256, and compiled BPF SHA-256. The supervisor writes BPF bytes into a <code>memfd_create</code> descriptor, locks it with <code>F_SEAL_WRITE | F_SEAL_SHRINK | F_SEAL_GROW | F_SEAL_SEAL</code>, and passes it via <code>bwrap --seccomp FD</code>.
-  </p>
+  <div class="code-bridge-head">Tesseract Bridge: Inside <code>src/seccomp_profile.py</code></div>
+  <div class="file-chips"><span class="file-chip">libseccomp 2.5.5</span><span class="file-chip">SHA-256</span><span class="file-chip">sealed memfd</span></div>
+  <ul>
+    <li><strong><code>O_NOATIME</code> Block (<code>agent-offline</code> &amp; <code>agent-gateway</code>):</strong> Denies <code>O_NOATIME</code> (<code>0x40000</code>) on <code>open</code>/<code>openat</code> via <code>MASKED_EQ</code> so an agent cannot silently read lure files without updating access metadata.</li>
+    <li><strong><code>0x100000004</code> Upper-Bit Defense:</strong> 32-bit kernel parameters on <code>prlimit64</code> and <code>fcntl</code> are masked to <code>0xFFFFFFFF</code> and verified by negative tests explicitly passing <code>0x100000004</code>.</li>
+    <li><strong><code>sealed memfd</code> + SHA-256 Pinning:</strong> Rather than writing temporary BPF files to <code>/tmp</code>, the supervisor creates an anonymous in-memory descriptor via <code>memfd_create(..., MFD_ALLOW_SEALING)</code>, verifies the compiled bytecode's SHA-256 digest against pinned <code>libseccomp 2.5.5</code> hashes, applies <code>F_SEAL_WRITE | F_SEAL_SHRINK | F_SEAL_GROW | F_SEAL_SEAL</code>, and passes the immutable FD to <code>bwrap --seccomp &lt;FD&gt;</code>.</li>
+  </ul>
 </div>
 
-<h2 id="exercises-04">4. Worked Review Questions</h2>
+<h2 id="exercises-04">5. Senior Architecture Design Critiques (Worked Solutions)</h2>
+
 <div class="accordion-group">
-  <details>
-    <summary>Question 4.1 — Why does Linux require <code>PR_SET_NO_NEW_PRIVS</code> before an unprivileged process can install a seccomp filter?</summary>
+<details>
+    <summary>CRITIQUE 4.1 — An engineer argues: "Docker's default seccomp profile allows 300+ syscalls, so maintaining a 40-syscall denylist is simpler and functionally equivalent." What structural flaw breaks this across kernel upgrades?</summary>
     <div class="details-body">
-      <p>
-        <strong>Answer:</strong> Without <code>no_new_privs</code>, an unprivileged attacker could install a filter making <code>setuid()</code> fail silently, then <code>execve()</code> a <code>setuid-root</code> binary. When that binary tries to drop privileges back to the user, seccomp blocks the drop and the binary continues running with unintended root rights. <code>no_new_privs</code> disables <code>setuid</code> elevation across <code>execve</code> permanently.
-      </p>
-    </div>
-  </details>
-  <details>
-    <summary>Question 4.2 — A newer runtime calls <code>openat2</code>. Should you return <code>ALLOW</code> or <code>ENOSYS</code>?</summary>
+    <p><strong>Fail-Open Rot:</strong> Linux adds 5–10 new syscalls every year (<code>io_uring_setup</code>, <code>pidfd_getfd</code>, <code>open_tree</code>, <code>move_mount</code>). Under a denylist, every newly introduced kernel primitive is <strong>automatically permitted (fail-open)</strong> until the policy is manually patched. Production sandboxes must default-deny (<code>ERRNO(EPERM)</code> or <code>KILL_PROCESS</code>), allowlist only audited syscalls, and emit explicit <code>ENOSYS</code> on newer wrapper syscalls like <code>clone3</code>/<code>openat2</code>.</p>
+  </div>
+</details>
+
+<details>
+    <summary>CRITIQUE 4.2 — A seccomp filter enforces <code>args[0] == AF_UNIX (1)</code> on <code>socket()</code>. Can an x86_64 attacker open <code>AF_INET (2)</code> using <code>0x100000002</code> or <code>0x100000001</code>? Where exactly does the upper-32-bit trap strike?</summary>
     <div class="details-body">
-      <p>
-        <strong>Answer:</strong> Return <code>ENOSYS</code>. Because <code>openat2</code> passes flags inside a user-space <code>struct open_how *</code> pointer, seccomp cannot inspect or block <code>O_NOATIME</code> inside it. Returning <code>ENOSYS</code> cleanly forces fallback to <code>openat</code>, where register flags remain filterable.
-      </p>
-    </div>
-  </details>
-  <details>
-    <summary>Question 4.3 — Why pin the SHA-256 of <code>libseccomp.so.2</code> in addition to our Python policy file?</summary>
+    <p>Under a strict <strong>allowlist</strong> checking 64-bit equality (<code>hi == 0 &amp;&amp; lo == 1</code>), both <code>0x100000002</code> and <code>0x100000001</code> fail to match and are rejected. The trap strikes whenever a rule is written as a <strong>denylist</strong> (e.g., deny <code>prlimit64</code> when <code>resource == 4</code>, allow all else; or deny <code>socket</code> when <code>domain == AF_INET</code>): passing <code>0x100000002</code> evades the 64-bit equality deny rule because <code>hi == 1 != 0</code>, while the kernel truncates the 32-bit <code>int</code> parameter down to <code>2 (AF_INET)</code>. Combining default-deny with <code>MASKED_EQ(0xFFFFFFFF, val)</code> closes the entire bug class.</p>
+  </div>
+</details>
+
+<details>
+    <summary>CRITIQUE 4.3 — Why does Tesseract load BPF bytecode via <code>memfd_create</code> + <code>F_ADD_SEALS</code> instead of writing <code>/tmp/profile.bpf</code> and passing <code>--seccomp 3 3&lt;/tmp/profile.bpf</code>?</summary>
     <div class="details-body">
-      <p>
-        <strong>Answer:</strong> An OS update to <code>libseccomp</code> can silently alter generated BPF rule ordering or optimizations. Pinning both the library and compiled BPF digest guarantees that any change fails closed until intentionally re-tested and re-pinned.
-      </p>
-    </div>
-  </details>
-  <details>
-    <summary>Further Study — Escape Labs &amp; Kernel Docs</summary>
-    <div class="details-body">
-      <ul class="support-list">
-        <li>
-          <span class="support-kind">Video + Lab</span>
-          <a href="https://pwn.college/" target="_blank" rel="noopener noreferrer">pwn.college — Sandboxing: seccomp &amp; Escaping seccomp</a>
-          <span class="support-meta">Hands-on ABI and filter-bypass challenges.</span>
-        </li>
-        <li>
-          <span class="support-kind">Video · YouTube</span>
-          <a href="https://www.youtube.com/results?search_query=Michael+Kerrisk+Using+seccomp+to+limit+the+Linux+kernel+attack+surface" target="_blank" rel="noopener noreferrer">Michael Kerrisk — Using seccomp to limit the Linux kernel attack surface</a>
-          <span class="support-meta">NDC Security technical talk.</span>
-        </li>
-        <li>
-          <span class="support-kind">Official Docs</span>
-          <a href="https://docs.kernel.org/userspace-api/seccomp_filter.html" target="_blank" rel="noopener noreferrer">Linux Kernel Documentation — Seccomp BPF</a>
-          <span class="support-meta">Primary specification.</span>
-        </li>
-      </ul>
-    </div>
-  </details>
+    <p>Three reasons: (1) Eliminates filesystem TOCTOU/symlink races and leftover temporary files in shared <code>/tmp</code>; (2) <code>F_SEAL_WRITE | F_SEAL_SEAL</code> provides a kernel-enforced immutability guarantee that the exact bytes whose SHA-256 digest was verified are bit-for-bit identical to the bytes loaded into the kernel; (3) Automatic kernel reclamation even if the supervisor dies via <code>SIGKILL</code>.</p>
+  </div>
+</details>
 </div>
 
         <nav class="pager-bar" aria-label="Chapter navigation">
