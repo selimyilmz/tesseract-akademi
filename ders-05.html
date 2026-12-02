@@ -222,6 +222,33 @@
   </ul>
 </div>
 
+
+<aside class="whiteboard-plate" aria-label="Kara Kutuyu Açalım: 24 Baytlık fanotify Paketi ve FIFO Kilitlenme Senaryosu">
+  <div class="whiteboard-head">
+    <span>KARA KUTUYU AÇALIM // 24 BAYTLIK FANOTIFY PAKETİNİ HEX'TEN ÇÖZMEK VE FIFO KİLİTLENMESİ</span>
+    <span class="whiteboard-sub">DERS 05 · PYTHON STRUCT '=IBBHQii' VE ROOT OPEN_BY_HANDLE_AT TEHLİKESİ</span>
+  </div>
+  <p>
+    <code>struct.unpack("=IBBHQii", buf[:24])</code> ifadesindeki her harf bir C veri tipinin bayt genişliğidir (<code>=</code> hizalama dolgusu olmadan makine byte-sırası, <code>I</code>=4B u32, <code>B</code>=1B u8, <code>H</code>=2B u16, <code>Q</code>=8B u64, <code>i</code>=4B s32 → toplam <code>4+1+1+2+8+4+4 = 24 bayt</code>). Çekirdekten gelen gerçek bir yem-okuma olayı bellekte şöyle görünür:
+  </p>
+  <pre><code>Ham 24 bayt (little-endian):
+  38 00 00 00  |  03  |  00  |  18 00  |  20 00 00 00 00 00 00 00  |  ff ff ff ff  |  d2 04 00 00
+  ^event_len=56  ^v3   ^pad   ^meta=24   ^mask=0x20 (FAN_OPEN!)       ^fd = -1!!      ^pid = 1234
+
+  Hemen arkasından gelen 32 bayt (56 - 24):
+    info_type = FAN_EVENT_INFO_TYPE_DFID_NAME
+    fsid      = (0x9a12..., 0x4b01...)     # Hangi disk bölümü?
+    handle    = b"\x08\x00\x00\x00..."     # Çekirdeğin opak inode kimliği!
+    filename  = b"id_ed25519\0"            # Açılan dosya adı!
+
+NEDEN ROOT SENSÖR open_by_handle_at() ÇAĞIRIRSA DONAR?
+  Saldırgan kafeste: mkfifo("/workspace/tuzak_boru") yazar.
+  POSIX kuralı: Bir FIFO'yu O_RDONLY (O_NONBLOCK olmadan) açan süreç, başka bir süreç o boruyu
+  yazmak için açana kadar SONSUZA DEK UYUR (BLOKLANIR)! Saldırgan asla yazıcı açmaz -&gt; Root
+  sensör kalıcı olarak felç olur! Oysa ham (fsid, handle) baytlarını bellekte kıyaslamak 0 syscall,
+  0 kilitlenme riski taşır!</code></pre>
+</aside>
+
 <h2 id="landlock-lsm">3. Landlock LSM (ABI v1–v5): Ayrıcalıksız Çekirdek İçi MAC</h2>
 <p>
   Geleneksel Linux Güvenlik Modülleri (SELinux, AppArmor) yalnızca <code>root</code> tarafından sistem genelinde yapılandırılabilir; sıradan bir geliştirici aracı kendi çocuğuna "sadece <code>./workspace</code> dizinini okuyabilsin" diyemezdi. <strong>Landlock</strong> (Linux 5.13+, Mickaël Salaün), <em>ayrıcalıksız (unprivileged)</em> bir sürecin kendi kendine yığınlanabilir (stackable) erişim kontrol kuralları koyabilmesini sağlayan ilk çekirdek LSM'idir.
@@ -296,6 +323,33 @@
     Tesseract'ın gelecek araştırma ufkundaki (<code>K044</code>) en zor soru şudur: <em>Ajan gizli bir yem dosyasını okudu, içeriği XOR ile şifreledi, <code>/tmp/cache.bin</code>'e yazdı, başka bir Python alt süreci onu okuyup HTTPS'e gönderdi — bu bilgi akışını nasıl kanıtlarsın?</em> Statik imza taraması şifreli veriyi kaçırır; ancak <strong>BPF-LSM + eBPF RingBuf</strong> ile çekirdek içinde <em>süreç-düzeyi leke takibi (process-level taint propagation)</em> yapılabilir: hassas inode'u okuyan PID'ye çekirdek haritasında <code>TAINTED</code> etiketi yapıştırılır, <code>fork/exec/pipe/file-write</code> ile dokunduğu her çocuk süreç ve geçici dosya da lekelenir; lekeli herhangi bir süreç ağ soketine <code>connect()</code> denerse BPF-LSM çağrıyı anında engeller! (Bunun sınırları Ders 07'deki CaMeL ile birleşir.)
   </p>
 </div>
+
+
+<aside class="whiteboard-plate" aria-label="Kara Kutuyu Açalım: eBPF Verifier Soyut Yorumlama Nasıl Çalışır?">
+  <div class="whiteboard-head">
+    <span>KARA KUTUYU AÇALIM // eBPF VERİFİER KODU ÇALIŞTIRMADAN GÜVENLİĞİ NASIL İSPATLAR?</span>
+    <span class="whiteboard-sub">DERS 05 · SOYUT YORUMLAMA (ABSTRACT INTERPRETATION) VE [UMIN, UMAX] TAKİBİ</span>
+  </div>
+  <p>
+    "eBPF Verifier soyut yorumlama yapar ve <code>tnum</code> / <code>[tmin, tmax]</code> takip eder" cümlesini somut bir 4 satırlık programla görünür kılalım. eBPF kodu <strong>Ring 0 çekirdek belleğinde</strong> çalışır; tek bir dizi taşması tüm makineyi mavi ekrana (Kernel Panic) düşürür. Verifier programı <em>hiç çalıştırmadan</em> tüm olası yolları (dalları) matematiksel aralıklarla simüle eder:
+  </p>
+  <pre><code>char buf[64];                         // Yığın üzerinde 64 baytlık dizi (geçerli indeks: 0..63)
+u64 idx = get_untrusted_index();      // Verifier kaydı: R1 = SCALAR, [umin=0, umax=18446744073709551615]
+
+// DURUM A (Sınır kontrolsüz):
+buf[idx] = 1;
+// Verifier der ki: "R1'in umax değeri 63'ten büyük! Çekirdek yığınını taşırabilirsin!"
+// --&gt; bpf(BPF_PROG_LOAD) = -EACCES (PROGRAM REDDEDİLDİ, ÇEKİRDEĞE HİÇ YÜKLENMEDİ!)
+
+// DURUM B (Sınır kontrollü):
+if (idx &lt; 64) {                       // Verifier iki dalı AYRI analiz eder:
+                                      //   DOĞRU dalda R1 daralır: [umin=0, umax=63] !
+    buf[idx] = 1;                     //   0 &lt;= R1 &lt;= 63 &lt; sizeof(buf) --&gt; KANITLANDI, GÜVENLİ!
+}                                     // --&gt; JIT derleyici doğal x86_64 makine koduna çevirir!</code></pre>
+  <p>
+    <strong><code>tnum</code> (Tristate Number) nedir?</strong> Her bitin üç olası durumunu (kesin <code>0</code>, kesin <code>1</code>, bilinmiyor <code>?</code>) tutan iki 64-bit maske çiftidir. Örneğin <code>idx &amp;= 63</code> yazdığında Verifier üst 58 bitin kesin <code>0</code> olduğunu <code>tnum</code> üzerinden anında kanıtlar ve programı kabul eder!
+  </p>
+</aside>
 
 <h2 id="calisma-sorulari-05">5. Kıdemli Mimari Tasarım Eleştirileri (Çalışılmış Çözümler)</h2>
 

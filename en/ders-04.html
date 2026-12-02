@@ -144,6 +144,23 @@
   </p>
 </div>
 
+
+<aside class="whiteboard-plate" aria-label="Opening the Black Box: Register-to-cBPF Byte Journey">
+  <div class="whiteboard-head">
+    <span>OPENING THE BLACK BOX // TRACING OPENAT(..., O_NOATIME) FROM CPU REGISTERS TO cBPF</span>
+    <span class="whiteboard-sub">CHAPTER 04 · BYTE-BY-BYTE SYSCALL DISSECTION</span>
+  </div>
+  <pre><code>1. USER SPACE (Ring 3): RAX=257 (openat), RDI=-100 (AT_FDCWD), RSI=0x7ffe1234, RDX=0x40000 (O_NOATIME)
+2. KERNEL ENTRY (Ring 0): Kernel fills 64-byte struct seccomp_data:
+     offset  0.. 3: nr=257   | offset  4.. 7: arch=0xc000003e
+     offset 32..35: args[2].lo = 0x00040000 (low 32 bits of RDX, little-endian)
+     offset 36..39: args[2].hi = 0x00000000
+3. cBPF VM (32-bit accumulator A):
+     BPF_LD|BPF_W|BPF_ABS, k=32       -&gt; A = 0x00040000
+     BPF_ALU|BPF_AND|BPF_K, k=0x40000 -&gt; A = 0x00040000 (!= 0)
+     BPF_RET|BPF_K, 0x00050001        -&gt; SECCOMP_RET_ERRNO | EPERM (kernel handler NEVER runs!)</code></pre>
+</aside>
+
 <h2 id="cbpf-and-stacking">2. Reading Raw cBPF Bytecode, <code>NO_NEW_PRIVS</code> &amp; Filter Stacking</h2>
 <p>
   Even when authoring profiles via <code>libseccomp</code>, a systems security engineer must be able to audit the raw cBPF stream loaded into the kernel. The minimal 9-instruction program below verifies architecture (<code>AUDIT_ARCH_X86_64</code>), rejects the <code>x32</code> bit (<code>nr &gt;= 0x40000000</code>), and denies <code>ptrace</code> (nr=101):
@@ -295,6 +312,21 @@
 <p>
   <code>USER_NOTIF</code> allows a supervisor to inspect a paused syscall and resume it with <code>SECCOMP_USER_NOTIF_FLAG_CONTINUE</code>. However, <code>CONTINUE</code> reintroduces the classic multithreaded pointer TOCTOU race: a sibling thread swaps the path buffer in memory after the supervisor reads <code>/proc/pid/mem</code> and before the kernel executes the syscall. The safe capability pattern is for the supervisor to open the validated resource itself and atomically inject the resulting descriptor via <code>SECCOMP_IOCTL_NOTIF_ADDFD</code> (Linux 5.9+).
 </p>
+
+
+<aside class="whiteboard-plate" aria-label="Opening the Black Box: Bit-Level View of the 0x100000004 Bypass">
+  <div class="whiteboard-head">
+    <span>OPENING THE BLACK BOX // BIT-LEVEL ANATOMY OF THE 0x100000004 UPPER-32-BIT BYPASS</span>
+    <span class="whiteboard-sub">CHAPTER 04 · 64-BIT REGISTER VS 32-BIT KERNEL PARAMETER</span>
+  </div>
+  <pre><code>Attacker loads RSI = 0x00000001_00000004 (2^32 + 4):
+  Upper 32 bits (args[1].hi, offset 28): 00000000 00000000 00000000 00000001 (1)
+  Lower 32 bits (args[1].lo, offset 24): 00000000 00000000 00000000 00000100 (4)
+
+1) BROKEN 64-bit deny rule: requires (hi == 0) AND (lo == 4) -&gt; FAILS TO MATCH -&gt; ALLOW!
+2) Kernel C handler takes 32-bit `unsigned int resource` -&gt; reads 32-bit ESI = 4 (RLIMIT_CORE)!
+3) FIX: MASKED_EQ(0x00000000FFFFFFFF, 4) ignores upper bits and catches every truncated alias!</code></pre>
+</aside>
 
 <h2 id="enosys-and-memfd">4. <code>ENOSYS</code> vs <code>EPERM</code>, <code>O_NOATIME</code> &amp; Tesseract's <code>sealed memfd</code></h2>
 <p>

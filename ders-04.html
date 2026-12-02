@@ -147,6 +147,33 @@
   </p>
 </div>
 
+
+<aside class="whiteboard-plate" aria-label="Kara Kutuyu Açalım: Yazmaçtan struct seccomp_data'ya ve cBPF Akümülatörüne Yolculuk">
+  <div class="whiteboard-head">
+    <span>KARA KUTUYU AÇALIM // SYSCALL YAZMAÇLARINDAN cBPF AKÜMÜLATÖRÜNE (A) GERÇEK BAYT YOLCULUĞU</span>
+    <span class="whiteboard-sub">DERS 04 · OPENAT(..., O_NOATIME) ÇAĞRISINI NANOSANİYE NANOSANİYE İZLEME</span>
+  </div>
+  <p>
+    <code>MSR_LSTAR</code>, <code>struct seccomp_data</code> ve <code>BPF_LD | BPF_W | BPF_ABS</code> terimleri ilk bakışta çok yoğun görünür. Somut tek bir çağrının — <code>openat(AT_FDCWD, "/tmp/lure", O_RDONLY | O_NOATIME)</code> — işlemci içindeki gerçek yolculuğunu çizelim:
+  </p>
+  <pre><code>1. KULLANICI ALANI (Ring 3) — Ajan CPU yazmaçlarını doldurur ve 'syscall' çalıştırır:
+   RAX = 257 (SYS_openat)    | RDI = -100 (AT_FDCWD)
+   RSI = 0x7ffe1234 ("/tmp") | RDX = 0x0000000000040000 (O_NOATIME biti = 1 &lt;&lt; 18!)
+
+2. ÇEKİRDEK GİRİŞİ (Ring 0 — entry_SYSCALL_64) — Çekirdek 64 baytlık seccomp_data kutusunu doldurur:
+   [offset  0.. 3] nr      = 257                (0x00000101)
+   [offset  4.. 7] arch    = AUDIT_ARCH_X86_64  (0xc000003e)
+   [offset 16..23] args[0] = RDI = -100
+   [offset 24..31] args[1] = RSI = 0x7ffe1234   &lt;-- YALNIZCA ADRES! cBPF bunu okuyamaz!
+   [offset 32..35] args[2].lo = 0x00040000      &lt;-- RDX'in ALT 32 biti (little-endian!)
+   [offset 36..39] args[2].hi = 0x00000000      &lt;-- RDX'in ÜST 32 biti
+
+3. cBPF FİLTRESİ (32-bit tek yazmaç: A akümülatörü):
+   BPF_LD | BPF_W | BPF_ABS, k=32   --&gt; A = 0x00040000  (32. ofsetten 4 bayt oku)
+   BPF_ALU | BPF_AND | BPF_K, k=0x40000 --&gt; A = A &amp; O_NOATIME = 0x00040000 (!= 0!)
+   BPF_RET | BPF_K, 0x00050001      --&gt; SECCOMP_RET_ERRNO | EPERM!  (__x64_sys_openat HİÇ ÇAĞRILMADI!)</code></pre>
+</aside>
+
 <h2 id="cbpf-okuma-ve-yiginlama">2. Gerçek cBPF Baytkodunu Okumak, <code>NO_NEW_PRIVS</code> ve Filtre Yığınlama</h2>
 <p>
   <code>libseccomp</code> kullanırken bile üretilen ham cBPF programını okuyabilmen şarttır; çünkü saldırı yüzeyi C sarmalayıcısında değil, çekirdeğe <code>seccomp(SECCOMP_SET_MODE_FILTER, ...)</code> ile yüklenen ham komut dizisindedir. Aşağıdaki 7 komutluk minimal cBPF programı üç temel kuralı uygular: mimari doğrulaması (<code>AUDIT_ARCH_X86_64</code>), <code>x32</code> bitinin reddi (<code>nr &amp; 0x40000000</code>) ve <code>ptrace</code> (nr=101) yasağı.
@@ -305,6 +332,32 @@
 <p>
   Güvenli çözüm şudur: Supervisor asla <code>CONTINUE</code> ile hedef sürecin kendi işaretçisini çekirdeğe okutturmamalı; bunun yerine istenen kaynağı <em>kendisi</em> doğrulayıp açmalı ve oluşan dosya tanımlayıcısını <code>SECCOMP_IOCTL_NOTIF_ADDFD</code> (Linux 5.9+) ile hedef sürecin FD tablosuna atomik enjekte etmelidir (Capability modeli — Ders 01!).
 </p>
+
+
+<aside class="whiteboard-plate" aria-label="Kara Kutuyu Açalım: 0x100000004 Üst-32-Bit Aşımı Bit Düzeyinde">
+  <div class="whiteboard-head">
+    <span>KARA KUTUYU AÇALIM // 0x100000004 AŞIMI İKİLİ (BİNARY) BİT DÜZEYİNDE NASIL ÇALIŞIR?</span>
+    <span class="whiteboard-sub">DERS 04 · 64-BİT YAZMAÇ VS 32-BİT C PARAMETRESİ</span>
+  </div>
+  <p>
+    Saldırgan 64-bit <code>RSI</code> yazmacına <code>4</code> yerine neden tam olarak <code>0x100000004</code> (yani <code>2<sup>32</sup> + 4 = 4.294.967.300</code>) koyar? Gel 64 bitin tamamını yan yana görelim:
+  </p>
+  <pre><code>Saldırganın RSI yazmacı (64 bit = Üst 32 bit | Alt 32 bit):
+  Üst 32 bit (args[1].hi, offset 28):  00000000 00000000 00000000 00000001  (= 0x00000001)
+  Alt 32 bit (args[1].lo, offset 24):  00000000 00000000 00000000 00000100  (= 0x00000004)
+
+1) HATALI SECCOMP KURALI ("resource == 4 ise yasakla"):
+   Kural kontrol eder:  (args[1].hi == 0)  VE  (args[1].lo == 4)
+   Burada args[1].hi == 1 != 0 olduğu için KURAL EŞLEŞMEZ --&gt; ÇAĞRI GEÇER (ALLOW)!
+
+2) ÇEKİRDEK C FONKSİYONU __x64_sys_prlimit64(..., unsigned int resource, ...):
+   x86_64 derleyicisi 32-bit 'unsigned int' okurken 64-bit RSI yerine 32-bit ESI yazmacını okur:
+     ESI = 00000000 00000000 00000000 00000100  (= 4 = RLIMIT_CORE !!)
+   Üst 32 bitteki o tek "1" biti DONANIM TARAFINDAN ÇÖPE ATILDI!
+
+3) TESSERACT ÇÖZÜMÜ (MASKED_EQ(0x00000000FFFFFFFF, 4)):
+   cBPF artık args[1].hi'ye hiç bakmaz (maske = 0); YALNIZCA alt 32 biti (args[1].lo == 4) yakalar!</code></pre>
+</aside>
 
 <h2 id="enosys-vs-eperm">4. <code>ENOSYS</code> vs <code>EPERM</code>, <code>O_NOATIME</code> ve Tesseract'ın <code>sealed memfd</code> Mimarisi</h2>
 <p>

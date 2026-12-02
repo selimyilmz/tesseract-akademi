@@ -210,6 +210,32 @@
   <li><strong>Biba Modeli (1977 — Bütünlük / Integrity):</strong> Bell-LaPadula'nın tam tersidir: <em>"No Read Down"</em> (yüksek güvenilirlikli bir karar mekanizması, güvenilmeyen düşük bütünlüklü bir kaynaktan talimat okuyamaz!) ve <em>"No Write Up"</em> (güvenilmeyen veri yüksek bütünlüklü kontrol düzlemine yazamaz). <strong>AI Ajan tercümesi:</strong> Dış web sayfası (Düşük Bütünlük), ajanın araç çağırma kontrol akışını (Yüksek Bütünlük) belirleyemez — Google DeepMind'ın 2025 <strong>CaMeL</strong> mimarisi aslında Biba + Capability birleşiminin LLM'lere uyarlanmış hâlidir!</li>
 </ul>
 
+
+<aside class="whiteboard-plate" aria-label="Kara Kutuyu Açalım: Bell-LaPadula ve Biba Kafesleri">
+  <div class="whiteboard-head">
+    <span>KARA KUTUYU AÇALIM // BELL-LAPADULA VE BİBA NEDEN BİRBİRİNİN TAM TERSİDİR?</span>
+    <span class="whiteboard-sub">DERS 01 · GİZLİLİK VS BÜTÜNLÜK SEZGİSİ</span>
+  </div>
+  <p>
+    "No Read Up, No Write Down" ve "No Read Down, No Write Up" kuralları ezberlendiğinde sürekli birbirine karışır. Bunun yerine <strong>iki somut soru</strong> sorarsan ömür boyu unutmazsın:
+  </p>
+  <pre><code>Seviye YÜKSEK = [GİZLİ / GÜVENİLİR]   (ör. ~/.ssh/id_rsa, Sistem Promptu, Supervisor)
+Seviye ALÇAK  = [HERKESE AÇIK / KİRLİ] (ör. İnternetten gelen rastgele PDF / web sayfası)
+
+1) BELL-LAPADULA (1973) — Amaç: GİZLİLİK (Sır dışarı sızmasın!)
+   · No Read Up:    ALÇAK bir ajan, YÜKSEK gizli dosyayı OKUYAMAZ. (Mantıklı!)
+   · No Write Down: YÜKSEK gizli dosyayı okumuş bir ajan, ALÇAK halka açık yere YAZAMAZ!
+                    (Neden? Çünkü okuduğu sırrı kopyalayıp halka açık web'e yapıştırır!)
+
+2) BİBA (1977) — Amaç: BÜTÜNLÜK (Kirli veri, temiz karar mekanizmasını zehirlemesin!)
+   · No Read Down:  YÜKSEK güvenilir bir ajan (ör. P-LLM), ALÇAK kirli web verisini OKUYAMAZ!
+                    (Okuduğu anda zehirlenir — işte doğrudan PROMPT INJECTION!)
+   · No Write Up:   ALÇAK kirli bir süreç, YÜKSEK sistem dosyasına/koduna YAZAMAZ!</code></pre>
+  <p>
+    <strong>Büyük Bağlantı:</strong> Ders 07'de göreceğin Google DeepMind'ın <strong>CaMeL</strong> mimarisi aslında 1977'deki <strong>Biba "No Read Down"</strong> teoreminin 2025 yapay zeka uyarlamasıdır: Ayrıcalıklı LLM (P-LLM) <em>asla aşağıdan kirli veri okumaz</em>; kirli veriyi yalnızca düşük bütünlüklü Karantinalı LLM (Q-LLM) okur!
+  </p>
+</aside>
+
 <h2 id="confused-deputy">4. Norm Hardy (1988) ve Capsicum (2010): Şaşkın Vekilin Anatomisi</h2>
 <p>
   1970'lerin sonunda Tymshare şirketinde bir Fortran derleyicisi, derleme istatistiklerini <code>SYSX/BILL</code> adlı sistem faturalama dosyasına yazma yetkisine sahipti. Bir kullanıcı derleyiciye çıktı dosyası olarak <code>SYSX/BILL</code> adını verdi. İşletim sistemi <em>"derleyicinin bu dosyaya yazma yetkisi var mı?"</em> diye sordu — vardı! Ama <em>"derleyici bu yetkiyi kullanıcının verdiği parametre için mi kullanıyor?"</em> diye sormadı ve kullanıcının girdisi derleyiciyi kandırarak faturalama dosyasını sildirdi.
@@ -299,6 +325,31 @@ getsockopt(client_fd, SOL_SOCKET, SO_PEERCRED, &amp;cred, &amp;len);
     Eşzamanlı iki iş çalıştığında sistemde dört benzersiz geçici UID yaşar (<code>W1, S1, W2, S2</code>). İş 1'in işçisi İş 2'nin soketine uzanırsa <code>EACCES</code>, çapraz jeton denerse <code>HTTP 401</code> alır. Üstelik <code>verify_service</code> yalnız <code>systemd</code> ayarını değil, çalışan sürecin <code>/proc/&lt;pid&gt;/mountinfo</code> topolojisini (<code>src/mount_view.py</code>) fiilen ölçmeden kafesi açmaz.
   </p>
 </div>
+
+
+<aside class="whiteboard-plate" aria-label="Kara Kutuyu Açalım: SCM_RIGHTS ve SO_PEERCRED Çekirdek Belleği">
+  <div class="whiteboard-head">
+    <span>KARA KUTUYU AÇALIM // SCM_RIGHTS VE SO_PEERCRED ÇEKİRDEK BELLEĞİNDE NE YAPAR?</span>
+    <span class="whiteboard-sub">DERS 01 · DOSYA TANIMLAYICISI NASIL SÜREÇTEN SÜRECE UÇAR?</span>
+  </div>
+  <p>
+    Bir sürecin başka bir sürece "dosya tanımlayıcısı (FD) göndermesi" ilk bakışta sihir gibi görünür. Neden A süreci soketten <code>"5"</code> sayısını düz metin olarak gönderince B süreci <code>read(5)</code> yapamaz? Çünkü <code>5</code> sayısı dosyanın kendisi değil, <strong>yalnızca A sürecinin kendi özel dizisindeki (<code>files_struct.fd_array[5]</code>) satır numarasıdır!</strong> B sürecindeki 5. satır ya boştur ya da bambaşka bir dosyayı işaret eder.
+  </p>
+  <pre><code>Süreç A'nın FD Tablosu                Çekirdek Ortak Bellek (RAM)                Süreç B'nin FD Tablosu
+  [5] ----------------------------&gt;  struct file { inode: "secret.txt",       &lt;--- [7] (YENİ BAĞ!)
+                                       f_mode: O_RDONLY, f_count: 1 -&gt; 2 }
+  A: sendmsg(sock, cmsg=SCM_RIGHTS, fd=5)  ===&gt;  Çekirdek f_count'u 2 yapar ve
+                                                 B'nin boş [7] yuvasına aynı struct file* yazar!
+
+PEKİ SO_PEERCRED NEDİR?
+  · B süreci, soketten gelen veriye "sen kimsin?" diye sormaz (saldırgan "ben root'um!" diye yalan söyler!).
+  · B, çekirdeğe getsockopt(sock, SOL_SOCKET, SO_PEERCRED, &amp;ucred) sorar.
+  · Çekirdek, bağlantıyı connect() anında bizzat kurmuş olan A sürecinin KENDİ task_struct'ından
+    gerçek (pid, uid, gid) değerlerini okuyup ucred'e doldurur --&gt; SALDIRGAN BUNU ASLA TAKLİT EDEMEZ!</code></pre>
+  <p>
+    <strong>Neden Harika Bir Güvenlik İlkelidir?</strong> Süreç B'nin (ör. kafesteki ajanın) dosya sisteminde <code>secret.txt</code>'e erişim hakkı <em>sıfır</em> bile olsa (Mount Namespace tamamen boş olsa bile), Supervisor ona <code>SCM_RIGHTS</code> ile <em>yalnızca salt-okunur tek bir dosya</em> (Capability!) uzatabilir — ne bir klasör fazlası, ne yazma hakkı!
+  </p>
+</aside>
 
 <h2 id="mimari-denetim-01">6. Kıdemli Mühendis Mimari Denetim Vakaları (Çözümlü)</h2>
 <div class="accordion-group">

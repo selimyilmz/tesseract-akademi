@@ -166,6 +166,28 @@
   <strong>Neden Ubuntu 24.04 AppArmor ile userns'i kısıtlıyor?</strong> User namespace host dosyalarını açmaz ama çekirdeğin normalde yalnızca root'un ulaşabildiği <code>netfilter/nftables</code> ve <code>overlayfs</code> kod yollarını yetkisiz kullanıcılara erişilebilir kılar; 2022–2025 arası pek çok Linux yerel yetki yükseltme (LPE) istismarı bu yolu kullandı. Bu yüzden Ubuntu 24.04 <code>kernel.apparmor_restrict_unprivileged_userns=1</code> ile userns'i yalnızca AppArmor profili onaylı araçlara (<code>bwrap</code>) açar — ortam kanıtımızda (<code>G010</code>) bunu mutlaka ölçeriz.
 </p>
 
+
+<aside class="whiteboard-plate" aria-label="Kara Kutuyu Açalım: user_ns İçindeki UID 0 Neden Gerçek Root Değildir?">
+  <div class="whiteboard-head">
+    <span>KARA KUTUYU AÇALIM // USER_NS İÇİNDE "UID 0" OLMAK NEDEN HOST'TA GERÇEK ROOT DEĞİLDİR?</span>
+    <span class="whiteboard-sub">DERS 02 · KUID_T ÇEVİRİSİ VE OWNING USER_NS</span>
+  </div>
+  <p>
+    Linux öğrenen herkesin kafasını karıştıran en büyük paradoks şudur: <em>"Ayrıcalıksız kullanıcıyım, <code>unshare -Ur</code> çalıştırdım, <code>id</code> yazınca <code>uid=0(root)</code> gördüm — e o zaman <code>/etc/shadow</code>'u neden okuyamıyorum?"</em> Cevap çekirdekteki <strong>iki katmanlı kimlik çevirisinde</strong> yatar:
+  </p>
+  <pre><code>Kafes içi görünüm (sanal UID)          /proc/self/uid_map           Çekirdek gerçek kimliği (kuid_t)
+  uid = 0 (kafes içi "root")   ---[ 0  1000  1 ]---&gt;                 kuid = 1000 (host'taki normal kullanıcı!)
+
+Kafes içindeki ajan open("/etc/shadow", O_RDONLY) çağırdığında çekirdek 2 soru sorar:
+  Soru 1: Dosyanın sahibi kim?        -&gt; /etc/shadow sahibi: kuid = 0 (gerçek host root), sahibi olan ns: init_user_ns!
+  Soru 2: Ajanın CAP_DAC_OVERRIDE'ı   -&gt; Ajanın yetkisi YALNIZCA kendi child_user_ns'i içinde geçerlidir!
+          init_user_ns üzerinde mi?      init_user_ns üzerinde YETKİSİ YOKTUR!
+  SONUÇ:  Çekirdek ajanı normal kuid=1000 olarak değerlendirir -&gt; -EACCES (İZİN REDDEDİLDİ)!</code></pre>
+  <p>
+    <strong>Kritik Sezgi:</strong> <code>user_ns</code> sana host üzerinde yeni yetki <em>vermez</em>; yalnızca <strong>kendi oluşturduğun yeni nesneler</strong> (yeni mount namespace, yeni net namespace, kendi oluşturduğun dosyalar) üzerinde yönetici hakları verir. Host'taki gerçek <code>kuid=0</code> dosyaları her zaman <code>init_user_ns</code>'e aittir ve dışarıdan dokunulmaz kalır!
+  </p>
+</aside>
+
 <h2 id="mount-pivot">3. 4 Mount Propagation Modu, Gerçek <code>chroot</code> Kaçışı ve <code>pivot_root</code></h2>
 <p>
   <code>systemd</code> kullanan hemen her modern Linux dağıtımı <code>/</code> kökünü <strong><code>MS_SHARED</code></strong> olarak bağlar. Yeni mount namespace açtığında bağlama yayılım (<em>mount propagation</em>) kurallarını bilmezsen, kafes içinde yaptığın bir bağlama veya sökme olayı host'a sıçrayabilir!
@@ -211,6 +233,34 @@ chroot(".");                        // 5) Gerçek host kökünü yeniden "/" yap
 <p>
   <code>bubblewrap</code> yeni mount namespace içinde <code>MS_PRIVATE</code> yaptıktan sonra geçici bir <code>tmpfs</code> kök oluşturur, içine yalnızca kilitli Wolfi kökünü salt-okunur bağlar ve <code>pivot_root(new_root, put_old)</code> çağırır. Bu çağrı eski host kökünü <code>put_old</code> altına taşır; hemen ardından <code>chdir("/")</code> ve <strong><code>umount2("/put_old", MNT_DETACH)</code></strong> ile eski host kökünü mount tablosundan <strong>tamamen söker</strong>. Artık içeride ne kadar <code>..</code> yaparsan yap host dosya ağacına giden tek bir çekirdek düğümü bile kalmamıştır!
 </p>
+
+
+<aside class="whiteboard-plate" aria-label="Kara Kutuyu Açalım: chroot Kaçışı Çekirdek İşaretçileriyle Nasıl Çalışır?">
+  <div class="whiteboard-head">
+    <span>KARA KUTUYU AÇALIM // 7 SATIRLIK CHROOT KAÇIŞI ÇEKİRDEKTE NASIL GERÇEKLEŞİR?</span>
+    <span class="whiteboard-sub">DERS 02 · FS-&gt;ROOT VS FS-&gt;PWD İŞARETÇİLERİ VE PIVOT_ROOT FARKI</span>
+  </div>
+  <p>
+    Linux çekirdeğinde her sürecin <code>task_struct-&gt;fs</code> yapısında <strong>birbirinden bağımsız iki dizin işaretçisi</strong> vardır: kök dizini gösteren <code>fs-&gt;root</code> ve mevcut çalışma dizinini gösteren <code>fs-&gt;pwd</code>. Çekirdek <code>chdir("..")</code> yaparken yalnızca şunu kontrol eder: <em>"Şu anki <code>fs-&gt;pwd</code> tam olarak <code>fs-&gt;root</code>'a eşit mi? Eşitse daha yukarı çıkma."</em>
+  </p>
+  <pre><code>Başlangıç (ilk chroot("/kafes")):
+  fs-&gt;root = /kafes      |  fs-&gt;pwd = /kafes       (Eşitler -&gt; ".." çalışmaz!)
+
+Adım 1: mkdir("tuzak"); chroot("tuzak");   &lt;-- DİKKAT: chroot() SADECE fs-&gt;root'u taşır, fs-&gt;pwd'ye DOKUNMAZ!
+  fs-&gt;root = /kafes/tuzak |  fs-&gt;pwd = /kafes      (ARTIK EŞİT DEĞİLLER! pwd, root'un ÜSTÜNDE!)
+
+Adım 2: for (i=0; i&lt;100; i++) chdir("..");
+  Her ".." adımında çekirdek bakar: pwd == /kafes/tuzak mı? HAYIR! Yukarı çık!
+  /kafes -&gt; / (GERÇEK HOST KÖKÜ!)  --&gt; Artık fs-&gt;pwd = / (host kökü!)
+
+Adım 3: chroot(".");
+  fs-&gt;root = / (GERÇEK HOST KÖKÜ!) --&gt; KAFES TAMAMEN YIKILDI!
+
+PIVOT_ROOT NEDEN KURŞUN GEÇİRMEZDİR?
+  pivot_root(yeni_kok, eski_kok) çağrısının hemen ardından umount2(eski_kok, MNT_DETACH) yapılır.
+  Eski host dosya ağacı bu mount namespace'in belleğinden TAMAMEN KOPARILIR — yukarı tırmanacak bir
+  host kökü artık fiziksel olarak bu namespace'te VAR DEĞİLDİR!</code></pre>
+</aside>
 
 <h2 id="kurulum-ve-yasam-dongusu">4. Kurulum Saldırı Yüzeyi: <code>TIOCSTI</code>, <code>PR_SET_PDEATHSIG</code> ve <code>CVE-2026-87766</code></h2>
 <ul>

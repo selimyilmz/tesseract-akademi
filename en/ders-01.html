@@ -176,6 +176,28 @@
   <li><strong>Biba (1977 — Integrity):</strong> <em>No Read Down</em> and <em>No Write Up</em>. In agent terms: Low-integrity untrusted web pages must never steer High-integrity tool control flow—precisely the lattice behind Google DeepMind's 2025 <strong>CaMeL</strong> architecture (Chapter 07).</li>
 </ul>
 
+
+<aside class="whiteboard-plate" aria-label="Opening the Black Box: Bell-LaPadula vs Biba">
+  <div class="whiteboard-head">
+    <span>OPENING THE BLACK BOX // WHY BELL-LAPADULA AND BIBA ARE EXACT DUALS</span>
+    <span class="whiteboard-sub">CHAPTER 01 · CONFIDENTIALITY VS INTEGRITY INTUITION</span>
+  </div>
+  <pre><code>HIGH = [SECRET / TRUSTED]      (e.g. ~/.ssh/id_rsa, System Prompt, Supervisor)
+LOW  = [PUBLIC / UNTRUSTED]    (e.g. Random web page or untrusted PDF)
+
+1) BELL-LAPADULA (1973) — Goal: CONFIDENTIALITY (Stop leaks downward!)
+   · No Read Up:    LOW agent cannot read HIGH secret.
+   · No Write Down: HIGH agent holding a secret cannot write to LOW public sink.
+
+2) BIBA (1977) — Goal: INTEGRITY (Stop taint flowing upward!)
+   · No Read Down:  HIGH trusted planner (P-LLM) must NEVER read LOW untrusted web input!
+                    (Reading untrusted input = PROMPT INJECTION!)
+   · No Write Up:   LOW untrusted process cannot modify HIGH system binaries/policies.</code></pre>
+  <p>
+    <strong>The payoff:</strong> DeepMind's <strong>CaMeL</strong> (Chapter 07) is literally Biba's 1977 <em>No Read Down</em> principle rebuilt for LLMs: the Privileged LLM never reads untrusted data!
+  </p>
+</aside>
+
 <h2 id="confused-deputy">4. Norm Hardy (1988), Capsicum (2010) &amp; OKWS (2004)</h2>
 <figure class="quote-plate">
   <blockquote lang="en">
@@ -237,6 +259,23 @@ getsockopt(client_fd, SOL_SOCKET, SO_PEERCRED, &amp;cred, &amp;len);
     Two concurrent jobs run across four ephemeral UIDs (<code>W1, S1, W2, S2</code>). Cross-job socket access hits <code>EACCES</code>; cross-job tokens return HTTP <code>401</code>; and <code>verify_service</code> inspects live <code>/proc/&lt;pid&gt;/mountinfo</code> topology before launching any cage.
   </p>
 </div>
+
+
+<aside class="whiteboard-plate" aria-label="Opening the Black Box: SCM_RIGHTS and SO_PEERCRED in Kernel RAM">
+  <div class="whiteboard-head">
+    <span>OPENING THE BLACK BOX // WHAT SCM_RIGHTS &amp; SO_PEERCRED PHYSICALLY DO IN KERNEL RAM</span>
+    <span class="whiteboard-sub">CHAPTER 01 · HOW A FILE DESCRIPTOR CROSSES PROCESS BOUNDARIES</span>
+  </div>
+  <p>
+    Sending the integer <code>"5"</code> over a socket fails because <code>5</code> is merely an index into Process A's private <code>files_struct.fd_array[]</code>. <code>SCM_RIGHTS</code> asks the <strong>kernel</strong> to increment the reference count of the underlying <code>struct file *</code> object and install a pointer to it in Process B's next free FD slot (say <code>[7]</code>) — transferring an unforgeable <strong>Capability</strong> even when B's mount namespace cannot see the path!
+  </p>
+  <pre><code>Process A FD Table                     Kernel RAM                                Process B FD Table
+  [5] ----------------------------&gt; struct file { inode: "input.txt",       &lt;--- [7] (INSTALLED!)
+                                      f_mode: O_RDONLY, f_count: 1 -&gt; 2 }
+
+SO_PEERCRED: B calls getsockopt(sock, SOL_SOCKET, SO_PEERCRED, &amp;ucred).
+The kernel fills (pid, uid, gid) directly from the peer's task_struct at connect() time — UNFORGEABLE!</code></pre>
+</aside>
 
 <h2 id="exercises-01">6. Senior Design Critiques (Worked Solutions)</h2>
 <div class="accordion-group">

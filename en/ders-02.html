@@ -146,6 +146,24 @@
   </p>
 </div>
 
+
+<aside class="whiteboard-plate" aria-label="Opening the Black Box: Why UID 0 in user_ns Is Not Host Root">
+  <div class="whiteboard-head">
+    <span>OPENING THE BLACK BOX // WHY "UID 0" INSIDE USER_NS IS NOT REAL HOST ROOT</span>
+    <span class="whiteboard-sub">CHAPTER 02 · KUID_T TRANSLATION &amp; OWNING USER_NS</span>
+  </div>
+  <pre><code>Inside Sandbox (virtual UID)         /proc/self/uid_map            Kernel Real Identity (kuid_t)
+  uid = 0 ("root" inside cage)  ---[ 0  1000  1 ]---&gt;              kuid = 1000 (ordinary host user!)
+
+When the sandboxed agent calls open("/etc/shadow", O_RDONLY):
+  1) File owner: kuid = 0 (real host root), owning namespace = init_user_ns.
+  2) Agent's CAP_DAC_OVERRIDE applies ONLY to objects owned by its child_user_ns!
+  3) Against init_user_ns objects, the kernel treats the agent as plain kuid=1000 -&gt; -EACCES!</code></pre>
+  <p>
+    A user namespace grants capabilities <em>strictly inside newly created namespaces owned by it</em> — never upward against <code>init_user_ns</code> host resources.
+  </p>
+</aside>
+
 <h2 id="mount-pivot">3. 4 Mount Propagation Modes, Real <code>chroot</code> Escape &amp; <code>pivot_root</code></h2>
 <div class="table-wrapper" tabindex="0" role="region" aria-labelledby="t2-prop">
   <table>
@@ -179,6 +197,25 @@ chroot(".");                        // 5) Re-anchor "/" at real host root -&gt; 
 <p>
   <strong><code>pivot_root(2)</code> eliminates this completely:</strong> Bubblewrap sets <code>MS_PRIVATE</code>, prepares a minimal <code>tmpfs</code> root with read-only Wolfi, calls <code>pivot_root(new_root, put_old)</code>, then executes <code>chdir("/")</code> + <code>umount2("/put_old", MNT_DETACH)</code>—physically removing the host mount tree from the namespace.
 </p>
+
+
+<aside class="whiteboard-plate" aria-label="Opening the Black Box: How the 7-Line chroot Escape Works in Kernel Pointers">
+  <div class="whiteboard-head">
+    <span>OPENING THE BLACK BOX // HOW THE 7-LINE CHROOT ESCAPE WORKS IN KERNEL POINTERS</span>
+    <span class="whiteboard-sub">CHAPTER 02 · FS-&gt;ROOT VS FS-&gt;PWD POINTERS &amp; WHY PIVOT_ROOT WINS</span>
+  </div>
+  <pre><code>Every task maintains TWO separate pointers: task-&gt;fs-&gt;root and task-&gt;fs-&gt;pwd.
+The kernel stops ".." traversal ONLY when pwd == root!
+
+Start:  fs-&gt;root = /cage        | fs-&gt;pwd = /cage        (Equal -&gt; ".." blocked)
+Step 1: mkdir("sub"); chroot("sub");  // Moves ONLY fs-&gt;root; leaves fs-&gt;pwd ABOVE it!
+        fs-&gt;root = /cage/sub    | fs-&gt;pwd = /cage        (NO LONGER EQUAL!)
+Step 2: chdir("..") × 100 -&gt; Never hits /cage/sub -&gt; climbs straight to REAL host "/"!
+Step 3: chroot(".")       -&gt; Resets fs-&gt;root to real host "/"!
+
+Why pivot_root() is bulletproof: it swaps the namespace root AND calls umount2(old_root, MNT_DETACH),
+completely detaching the host filesystem tree so there is nothing above "/" left to climb to!</code></pre>
+</aside>
 
 <h2 id="setup-surface">4. Setup Surfaces: <code>TIOCSTI</code>, <code>PR_SET_PDEATHSIG</code> &amp; <code>CVE-2026-87766</code></h2>
 <ul>

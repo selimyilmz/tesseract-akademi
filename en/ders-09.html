@@ -145,6 +145,23 @@ for (;;) {
 }</code></pre>
 </figure>
 
+
+<aside class="whiteboard-plate" aria-label="Opening the Black Box: Counting All 24 Memory Accesses in a 2D EPT Walk">
+  <div class="whiteboard-head">
+    <span>OPENING THE BLACK BOX // WHERE DOES "24 MEMORY ACCESSES" IN A 2D EPT WALK COME FROM?</span>
+    <span class="whiteboard-sub">CHAPTER 09 · COUNTING 1 TO 24 ON ONE COLD MOV RAX, [0x401000]</span>
+  </div>
+  <pre><code>Each of the 4 guest page-table levels lives at a GPA that itself needs a 4-level Host EPT walk:
+  Step 1 (Guest PML4): 4 EPT reads + 1 Guest PML4 read = 5 accesses
+  Step 2 (Guest PDPT): 4 EPT reads + 1 Guest PDPT read = 5 accesses
+  Step 3 (Guest PD):   4 EPT reads + 1 Guest PD   read = 5 accesses
+  Step 4 (Guest PT):   4 EPT reads + 1 Guest PT   read = 5 accesses
+  Step 5 (Data page):  4 EPT reads (GPA_data -&gt; HPA)   = 4 accesses
+  ------------------------------------------------------------------
+  TOTAL TRANSLATION COST: 5 + 5 + 5 + 5 + 4 = EXACTLY 24 MEMORY ACCESSES!
+Hardware TLB + VPID tagging prevent flushing those cached translations on every VM Exit/Entry!</code></pre>
+</aside>
+
 <h2 id="virtio-and-firecracker">2. <code>virtio</code> Split Virtqueue, <code>virtio-vsock</code> &amp; Firecracker (NSDI 2020)</h2>
 <p>
   Legacy QEMU emulates hundreds of 1990s hardware devices (IDE, floppy, USB, SoundBlaster), creating a massive VM-escape surface (e.g., VENOM CVE-2015-3456). Paravirtualized <strong><code>virtio</code> Split Virtqueues</strong> replace hardware emulation with three shared-memory DMA rings (<strong>Descriptor Table</strong>, <strong>Available Ring</strong>, <strong>Used Ring</strong>) notified via <code>ioeventfd</code>. Better still, <strong><code>virtio-vsock</code></strong> (Host <code>CID = 2</code>, Guest <code>CID &gt;= 3</code>) establishes stream sockets between guest and host Model Gateway / Sinkhole with <strong>zero guest TCP/IP stack</strong>!
@@ -154,6 +171,18 @@ for (;;) {
   <li><strong>Jailer Defense-in-Depth:</strong> Wraps the Firecracker VMM process itself inside <code>chroot + namespaces + cgroup v2 + Seccomp-BPF</code> (Chapters 02–04) so even a VMM escape lands in a tight Linux cage.</li>
   <li><strong><code>userfaultfd</code> CoW Snapshots (~5 ms restore) &amp; PRNG Cloning Hazard:</strong> Restoring hundreds of microVMs from one frozen RAM image lazily faults 4 KiB pages on demand — but cloned VMs start with identical kernel PRNG states unless the hypervisor triggers <strong><code>VMGenID</code></strong> + <code>virtio-rng</code> reseeding!</li>
 </ul>
+
+
+<aside class="whiteboard-plate" aria-label="Opening the Black Box: virtio Split Virtqueue 3-Ring Zero-Copy DMA">
+  <div class="whiteboard-head">
+    <span>OPENING THE BLACK BOX // HOW VIRTIO SPLIT VIRTQUEUE MOVES 64 PACKETS IN 1 VM EXIT</span>
+    <span class="whiteboard-sub">CHAPTER 09 · SHARED-MEMORY 3-RING HANDSHAKE</span>
+  </div>
+  <pre><code>1. DESCRIPTOR TABLE: Guest places 64 buffer addresses (GPA + len) in shared RAM.
+2. AVAILABLE RING:   Guest appends indices [0..63], bumps avail.idx, fires ONE ioeventfd kick (1 VM Exit!).
+3. USED RING:        Firecracker reads all 64 buffers zero-copy from shared guest RAM, writes
+                     completed indices into Used Ring, and injects ONE virtual interrupt (irqfd)!</code></pre>
+</aside>
 
 <h2 id="isolation-spectrum">3. Complete Isolation Spectrum: bwrap vs gVisor vs Kata vs Firecracker vs WASM</h2>
 

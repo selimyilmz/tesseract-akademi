@@ -151,6 +151,32 @@ for (;;) {
 }</code></pre>
 </figure>
 
+
+<aside class="whiteboard-plate" aria-label="Kara Kutuyu Açalım: 2D EPT Yürüyüşünde 24 Bellek Erişimi Nereden Geliyor?">
+  <div class="whiteboard-head">
+    <span>KARA KUTUYU AÇALIM // 2D EPT SAYFA YÜRÜYÜŞÜNDE "24 BELLEK ERİŞİMİ" SAYISI NEREDEN GELİYOR?</span>
+    <span class="whiteboard-sub">DERS 09 · TEK BİR MOV RAX, [0x401000] KOMUTUNUN 1'DEN 24'E SAYIMI</span>
+  </div>
+  <p>
+    Konuk VM içindeki bir program tek bir <code>mov rax, [0x401000]</code> komutu çalıştırır ve TLB önbelleği tamamen boştur. Normal (VM'siz) bir bilgisayarda x86_64 4 seviyeli sayfa tablosu (<code>PML4 → PDPT → PD → PT</code>) için yalnızca <strong>4 bellek okuması</strong> gerekir. Peki sanal makinede bu sayı neden tam olarak <strong>24'e</strong> fırlar? Birlikte sayalım:
+  </p>
+  <pre><code>Hedef: Konuk Sanal Adresi (GVA = 0x401000) --&gt; Gerçek Host Fiziksel Adresi (HPA) bulmak!
+Tuzak: Konuğun kendi 4 sayfa tablosunun HER BİRİNİN adresi (GPA) de Host'ta sanaldır;
+       yani her biri için Host'un 4 seviyeli EPT tablosunda yürümen gerekir!
+
+  Adım 1 (Konuk PML4'ü bul):    4 EPT okuması (GPA_PML4 -&gt; HPA) + 1 Konuk PML4 okuması =  5 erişim
+  Adım 2 (Konuk PDPT'yi bul):   4 EPT okuması (GPA_PDPT -&gt; HPA) + 1 Konuk PDPT okuması =  5 erişim
+  Adım 3 (Konuk PD'yi bul):     4 EPT okuması (GPA_PD   -&gt; HPA) + 1 Konuk PD   okuması =  5 erişim
+  Adım 4 (Konuk PT'yi bul):     4 EPT okuması (GPA_PT   -&gt; HPA) + 1 Konuk PT   okuması =  5 erişim
+  Adım 5 (Nihai Veri GPA'sı):   4 EPT okuması (GPA_Veri -&gt; HPA_Veri)                   =  4 erişim
+  -----------------------------------------------------------------------------------------------
+  TOPLAM SAYFA ÇEVİRİSİ MALİYETİ: 5 + 5 + 5 + 5 + 4 = TAM 24 BELLEK ERİŞİMİ! (+1 gerçek veri okuması)
+
+  İşte bu yüzden donanım TLB + VPID (Virtual Processor ID) hayati önemdedir:
+  TLB bir kez dolunca sonraki milyonlarca erişimde 24 değil 0 ekstra bellek erişimi yapılır;
+  VPID etiketi ise her VM Exit/Entry'de TLB'nin çöpe atılmasını önler!</code></pre>
+</aside>
+
 <h2 id="virtio-ve-firecracker">2. <code>virtio</code> Split Virtqueue, <code>virtio-vsock</code> ve Firecracker (NSDI 2020)</h2>
 <p>
   Geleneksel QEMU, 1990'lardan kalma yüzlerce karmaşık donanım cihazını (IDE disk, floppy, USB, SoundBlaster, PS/2, PCI köprüleri) milyonlarca satır C koduyla taklit eder; bu yüzden geçmişte pek çok kritik <em>VM Escape</em> açığı (ör. VENOM floppy CVE-2015-3456) CPU sanallaştırmasında değil, QEMU cihaz emülatöründe çıkmıştır!
@@ -173,6 +199,31 @@ for (;;) {
   <li><strong>Jailer (Savunma Derinliği):</strong> Firecracker VMM sürecinin <em>kendisi</em> de bir VM kaçışına karşı <strong><code>chroot</code> + Namespaces + cgroup v2 + Seccomp-BPF</strong> kafesine konur — yani Ders 02–04'te öğrendiğin her şey Firecracker çağında da yok olmaz, VMM'i saran ikinci kalkan olur!</li>
   <li><strong><code>userfaultfd</code> Copy-on-Write Anlık Görüntüleri (~5 ms açılış):</strong> Önceden ısıtılmış (Python + kütüphaneler yüklü) bir mikro-VM'in bellek dosyası dondurulur; yeni iş geldiğinde tüm 256 MiB RAM kopyalanmaz, <code>userfaultfd</code> ile yalnızca dokunulan 4 KiB sayfalar anında yüklenir! <strong>Kritik Kriptografik Tuzak (Snapshot Cloning Bug):</strong> Aynı anlık görüntüden iki VM klonlanırsa ikisinin de çekirdek rastgele sayı üreteci (PRNG) <strong>birebir aynı durumda başlar</strong> ve aynı TLS nonce / oturum anahtarını üretebilir! Bu yüzden Linux'ta <code>VMGenID</code> donanım kesmesi ile klonlama anında çekirdek entropisi zorunlu olarak yeniden tohumlanır (<em>reseed</em>).</li>
 </ul>
+
+
+<aside class="whiteboard-plate" aria-label="Kara Kutuyu Açalım: virtio Split Virtqueue 3 Halkası Nasıl Çalışır?">
+  <div class="whiteboard-head">
+    <span>KARA KUTUYU AÇALIM // VİRTİO SPLİT VİRTQUEUE: 3 HALKA İLE SIFIR-KOPYA DMA NASIL İŞLER?</span>
+    <span class="whiteboard-sub">DERS 09 · NEDEN HER BAYTTA PAHALI VM EXIT OLMUYOR?</span>
+  </div>
+  <p>
+    Eski QEMU cihaz emülasyonunda konuğun bir disk veya ağ portuna yazdığı her birkaç baytta pahalı bir <code>VM Exit</code> tetikleniyordu. <code>virtio</code> bunu ortak RAM'de duran <strong>3 basit tablo/halka</strong> ile çözer (Konuk ve Firecracker VMM aynı fiziksel RAM'e bakar!):
+  </p>
+  <pre><code>1. DESCRIPTOR TABLE (Veri nerede?):
+   Konuk RAM'de 4 KiB veri tamponu hazırlar ve tabloya yazar:
+     desc[0] = { addr: GPA 0x200000, len: 4096, flags: READ_ONLY }
+     desc[1] = { addr: GPA 0x201000, len: 4096, flags: READ_ONLY }  ... (64 paket birden!)
+
+2. AVAILABLE RING (Konuk -&gt; VMM: "Bunlar hazır!"):
+   Konuk, hazır indeksleri Available Ring'e yazar: avail.ring = [0, 1, ..., 63]; avail.idx += 64
+   Ardından TEK BİR hafif ioeventfd dürtmesi (1 VM Exit) ile Firecracker'a "uyandır" sinyali yollar!
+
+3. USED RING (VMM -&gt; Konuk: "Hepsini işledim!"):
+   Firecracker ortak RAM'den 64 paketi SIFIR KOPYALAMA (zero-copy) ile doğrudan okur/yazar,
+   indeksleri Used Ring'e yazar (used.idx += 64) ve konuğa tek bir sanal kesme (irqfd) yollar!
+
+SONUÇ: 64 paket (256 KiB) için 64 ayrı VM Exit yerine YALNIZCA 1 VM Exit!</code></pre>
+</aside>
 
 <h2 id="izolasyon-spektrumu">3. Tam İzolasyon Spektrumu: bwrap vs gVisor vs Kata vs Firecracker vs WASM/WASI</h2>
 

@@ -133,6 +133,37 @@
   </ul>
 </div>
 
+
+<aside class="whiteboard-plate" aria-label="Kara Kutuyu Açalım: 8 Yapraklı Merkle Ağacı Dahil-Olma Kanıtı">
+  <div class="whiteboard-head">
+    <span>KARA KUTUYU AÇALIM // 8 OLAYLI MERKLE AĞACINDA 3 ÖZETLE DAHİL-OLMA KANITI (INCLUSION PROOF)</span>
+    <span class="whiteboard-sub">DERS 08 · O(N) YERİNE O(LOG N) NASIL ÇALIŞIR?</span>
+  </div>
+  <p>
+    "Merkle ağacı 1 milyon olayda yalnızca 20 özetle kanıt verir" cümlesini <strong>8 olaylı (E0..E7)</strong> küçük bir ağaç üstünde elimizle hesaplayalım. Diyelim ki yalnızca <strong><code>E2</code> olayının</strong> gerçekten bu kayıt defterinde olduğunu kanıtlamak istiyoruz (ve herkeste yalnızca en tepedeki 32 baytlık <strong><code>Kök (Root)</code></strong> özeti var):
+  </p>
+  <pre><code>                        [ Root = H(H03 || H47) ]
+                        /                      \
+           [ H03 = H(H01||H23) ]          [ H47 = H(H45||H67) ]  &lt;-- (3) Kardeş 3: H47
+             /              \               /              \
+      [ H01 ]  &lt;--(2)     [ H23 ]        [ H45 ]          [ H67 ]
+      /     \             /     \        /     \          /     \
+    H0      H1         [H2]    [H3]    H4      H5       H6      H7
+    E0      E1          E2    &lt;--(1)   E4      E5       E6      E7
+
+DOĞRULAYICIYA GÖNDERİLEN KANIT (E0, E1, E4, E5, E6, E7'YE HİÇ GEREK YOK!):
+  Yalnızca E2 + 3 kardeş özet = [ H3,  H01,  H47 ]  (log2(8) = 3 özet = 96 bayt!)
+
+DOĞRULAYICININ 3 SATIRLIK HESABI:
+  1) h23_hesap = SHA256( SHA256(E2) || H3 )
+  2) h03_hesap = SHA256( H01 || h23_hesap )
+  3) root_hesap = SHA256( h03_hesap || H47 )
+  Eğer root_hesap == bilinen_Root ise: E2'nin defterde olduğu KRİPTOGRAFİK OLARAK İSPATLANDI!</code></pre>
+  <p>
+    <strong>Büyüklük Hissi:</strong> Defter 8 değil <strong>1.048.576 (2<sup>20</sup>)</strong> olaylı olsa bile, doğrulayıcı diğer 1.048.575 olayı indirmeden yalnızca <strong>20 adet 32-baytlık kardeş özet (640 bayt)</strong> ile aynı kesin kanıtı doğrular! Sigstore'un <strong>Rekor</strong> sunucusu tam olarak bunu yapar.
+  </p>
+</aside>
+
 <h2 id="intoto-dsse-slsa">2. in-toto Attestation v1, DSSE PAE Bayt Biçimi ve SLSA v1.0</h2>
 <p>
   Bir yazılım paketini veya AI ajanını Tesseract içinde test edip "bu SHA-256 özetli paket, şu Seccomp + ağ politikası altında koştu ve şu kanıtı üretti" dediğinde, bunu başka sistemlerin (CI/CD, kurumsal kabul kapısı) makine-okunur biçimde doğrulayabilmesi için endüstri standardı <strong>in-toto Attestation Framework + DSSE (Dead Simple Signing Envelope)</strong> kullanılır.
@@ -223,6 +254,29 @@
 <p>
   <strong>Reproducible Builds (Tekrarlanabilir Derlemeler — <code>SOURCE_DATE_EPOCH</code>):</strong> Ken Thompson'ın 1984 Turing Ödülü konuşmasındaki <em>Reflections on Trusting Trust</em> saldırısına karşı en güçlü pratik silahtır: aynı kaynak koddan iki bağımsız makinede yapılan derleme <strong>bit-düzeyinde özdeş SHA-256</strong> vermelidir. Bunun için derleme zaman damgaları <code>SOURCE_DATE_EPOCH</code> sabitlenir, dosya yolu önekleri (<code>-ffile-prefix-map</code>) silinir, tar arşiv sıralaması ve dosya izinleri normalleştirilir (modern örnekler: Debian Reproducible Builds, Nix, Chainguard <strong>Wolfi / apko</strong>).
 </p>
+
+
+<aside class="whiteboard-plate" aria-label="Kara Kutuyu Açalım: DSSE PAE Çakışması ve Sigstore 10-Dakikalık Sertifika Zaman Çizelgesi">
+  <div class="whiteboard-head">
+    <span>KARA KUTUYU AÇALIM // DSSE PAE ÇAKIŞMA KANITI VE SİGSTORE'UN 10 DAKİKALIK SERTİFİKA SIRRI</span>
+    <span class="whiteboard-sub">DERS 08 · İKİLİ BAYT EŞLEME VE ZAMAN DAMGASI MANTIĞI</span>
+  </div>
+  <pre><code>1) NEDEN UZUNLUK ÖNEKİ OLMADAN sign(type + body) KIRILIR?
+   Belge 1: type = "app/json"    | body = ".evil{...}"  -&gt; Birleşim: "app/json.evil{...}"
+   Belge 2: type = "app/json.ev" | body = "il{...}"     -&gt; Birleşim: "app/json.evil{...}" (AYNI BAYTLAR!)
+   --&gt; Belge 1'in geçerli imzası Belge 2'de de GEÇERLİ ÇIKAR!
+
+   DSSE PAE ile ("DSSEv1 " + len(type) + " " + type + " " + len(body) + " " + body):
+   Belge 1: "DSSEv1 8 app/json 10 .evil{...}"
+   Belge 2: "DSSEv1 11 app/json.ev 7 il{...}"           -&gt; ÇAKIŞMA MATEMATİKSEL OLARAK İMKANSIZ!
+
+2) SİGSTORE 10 DAKİKALIK SERTİFİKA 2 YIL SONRA NASIL DOĞRULANIR?
+   2026-01-01 10:00:00  Fulcio sertifikası doğdu (NotBefore=10:00, NotAfter=10:10)
+   2026-01-01 10:00:04  cosign imzaladı + Rekor Merkle ağacına yazdı (Rekor zaman damgası = 10:00:04!)
+   2026-01-01 10:00:05  cosign özel anahtarı RAM'den SİLDİ (artık evrende kimse bu anahtara sahip değil!)
+   2026-01-01 10:10:00  Sertifika süresi doldu.
+   2028-06-15 (2 yıl sonra): Doğrulayıcı sorar: "10:00:04 ∈ [10:00, 10:10] mi?" -&gt; EVET! GEÇERLİ!</code></pre>
+</aside>
 
 <h2 id="mutasyon-testi">4. Mutasyon Testi: %100 Satır Kapsamı Neden Güvenlik İllüzyonudur?</h2>
 <p>

@@ -144,6 +144,30 @@
         └── cpu.max                 # 50000 100000 (100 ms periyotta 50 ms = %50 çekirdek)</code></pre>
 </figure>
 
+
+<aside class="whiteboard-plate" aria-label="Kara Kutuyu Açalım: Dirty Pages, kworker Writeback ve cgroup v1 Çöküşü">
+  <div class="whiteboard-head">
+    <span>KARA KUTUYU AÇALIM // DİRTY PAGES + KWORKER WRITEBACK: CGROUP V1 NEDEN DELİNİYORDU?</span>
+    <span class="whiteboard-sub">DERS 03 · RAM SAYFA ÖNBELLEĞİNDEN DİSKE GİDEN GERÇEK YOL</span>
+  </div>
+  <p>
+    Bir Python programı <code>f.write(200_MB)</code> çağırdığında çoğu kişi o 200 MB'ın o anda SSD'ye yazıldığını sanır. <strong>Gerçekte öyle olmaz!</strong> SSD RAM'den ~1000 kat yavaştır; bu yüzden Linux <code>write()</code> çağrısını nanosaniyeler içinde RAM'deki <strong>Page Cache</strong>'e kopyalar, bu 4 KiB'lık RAM sayfalarını <strong>kirli sayfa (dirty page)</strong> olarak işaretler ve programa hemen <em>"tamam, yazıldı!"</em> diye döner.
+  </p>
+  <pre><code>t = 0 ms:   Ajan (PID 42) write(200 MB) çağırır -&gt; Veri RAM'e yazılır (dirty pages), PID 42 devam eder!
+t = 5000 ms: Çekirdeğin ortak kworker iş parçacığı (kök cgroup!) uyanır ve 200 MB'ı SSD'ye boşaltır.
+
+cgroup v1 FELAKETİ:
+  · memory denetleyicisi: /cgroup/memory/ajan/  (kirli sayfalar burada)
+  · blkio  denetleyicisi: /cgroup/blkio/ajan/   (tamamen AYRI ağaç!)
+  · kworker diske yazarken "Bu 200 MB hangi blkio grubuna fatura edilecek?" sorusunu çözemediği için
+    fatura KÖK cgroup'a kesiliyordu -&gt; Ajanın disk I/O hız limiti TAMAMEN BAYPAS ediliyordu!
+
+cgroup v2 ÇÖZÜMÜ (Tek Birleşik Hiyerarşi):
+  · Her kirli RAM sayfası (struct folio) doğrudan tek ağaçtaki mem_cgroup'a, o da birebir aynı
+    düğümdeki io/blkcg denetleyicisine bağlıdır! kworker diske yazarken faturayı ŞAŞMADAN ajan
+    scope'unun io.max kotasından düşer!</code></pre>
+</aside>
+
 <h2 id="bellek-cpu-matematigi">2. 5-Katmanlı Bellek Muhasebesi, Page Cache Tuzağı ve CPU Matematiği</h2>
 <p>
   Pek çok mühendis <code>memory.current</code> değerini yalnızca Python/Node sürecinin <code>malloc()</code> ile ayırdığı yığın (<em>anonymous memory</em>) sanır. <strong>Yanlış!</strong> cgroup v2'de <code>memory.current</code> dört büyük bileşenin toplamıdır:
@@ -171,6 +195,32 @@
     </tbody>
   </table>
 </div>
+
+
+<aside class="whiteboard-plate" aria-label="Kara Kutuyu Açalım: CFS cpu.max ve PSI Zaman Çizelgesi">
+  <div class="whiteboard-head">
+    <span>KARA KUTUYU AÇALIM // CFS CPU.MAX VE PSI (SOME VS FULL) ZAMAN ÇİZELGESİYLE OKUMA</span>
+    <span class="whiteboard-sub">DERS 03 · 50000 100000 VE AVG10 RAKAMLARININ GERÇEK ANLAMI</span>
+  </div>
+  <p>
+    <code>cpu.max = 50000 100000</code> (mikrosaniye cinsinden <em>kota + periyot</em>) ve <code>memory.pressure</code> çıktısındaki <code>some</code> / <code>full</code> metriklerini gerçek bir 100 ms penceresi üstünde izleyelim:
+  </p>
+  <pre><code>1) cpu.max = 50000 100000 (100 ms periyot içinde toplam 50 ms CPU hakkı = 0.5 çekirdek):
+   [0 ms ======== KOŞUYOR (50 ms) ======== 50 ms][50 ms ---- ZORLA UYUYOR (THROTTLED) ---- 100 ms]
+   * Eğer ajanın 2 thread'i aynı anda koşarsa 2 × 25 ms = 50 ms kotayı İLK 25 ms'DE BİTİRİR ve
+     kalan 75 ms boyunca donar! (İşte bu yüzden çok-thread'li programda quota küçük periyotta kesik kesik hissedilir.)
+
+2) PSI (Pressure Stall Information) — 2 iş parçacıklı bir kafeste 100 ms'lik kesit:
+   Thread 1: [==== KOŞ ====][--- BELLEK BEKLE (40 ms) ---][======== KOŞ ========]
+   Thread 2: [======== KOŞ ========][-- BELLEK BEKLE (20 ms) --][===== KOŞ =====]
+             0            20       40                   60     70              100 ms
+
+   · SOME (en az 1 thread bellek yüzünden durdu): 20 ms .. 70 ms arası = 50 ms -&gt; some = %50.00
+   · FULL (TÜM thread'ler aynı anda durdu, sıfır iş!): 40 ms .. 60 ms arası = 20 ms -&gt; full = %20.00!</code></pre>
+  <p>
+    <strong>Pratik Okuma:</strong> <code>some</code> yüksek ama <code>full = 0</code> ise sistem hâlâ ilerleme kaydediyordur; <code>full &gt; 0</code> ise kafes <strong>gerçek bellek darboğazına (thrashing / OOM eşiğine)</strong> vurmuştur!
+  </p>
+</aside>
 
 <h2 id="oom-kaniti">3. OOM Kanıtı, <code>CollectMode=inactive</code> ve WSL <code>RLIMIT_CORE=1</code> İncelemesi</h2>
 <p>

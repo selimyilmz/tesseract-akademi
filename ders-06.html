@@ -167,6 +167,34 @@
   </ul>
 </div>
 
+
+<aside class="whiteboard-plate" aria-label="Kara Kutuyu Açalım: TLS 1.3 ECDHE Anahtar Değişimi ve Şifresiz SNI">
+  <div class="whiteboard-head">
+    <span>KARA KUTUYU AÇALIM // TLS 1.3 X25519 (ECDHE) 1 TURDA ORTAK SIRRI NASIL ÜRETİR?</span>
+    <span class="whiteboard-sub">DERS 06 · AĞI DİNLEYEN KİŞİ NEDEN ANAHTARI ÇÖZEMEZ VE SNI NEDEN AÇIKTIR?</span>
+  </div>
+  <p>
+    TLS 1.3'ün yalnızca <strong>tek gidiş-dönüşte (1-RTT)</strong> şifreli kanala geçmesinin arkasında <em>Eliptik Eğri Diffie-Hellman (X25519)</em> cebiri yatar. Herkesin bildiği sabit bir eğri üreteci <code>G</code> vardır (çarpımsal gösterimle <code>g</code> gibi düşünebilirsin):
+  </p>
+  <pre><code>1. İstemci (Ajan) rastgele gizli sayı 'a' seçer, açık değeri A = a·G hesaplar ve ClientHello'da gönderir.
+2. Sunucu (Sinkhole) rastgele gizli sayı 'b' seçer, açık değeri B = b·G hesaplar ve ServerHello'da döner.
+
+   Ağı dinleyen saldırganın gördüğü: YALNIZCA  G,  A = a·G  ve  B = b·G.
+   (A'dan 'a'yı bulmak = Ayrık Logaritma Problemi -&gt; klasik bilgisayarlarla imkansız!)
+
+3. Ortak Sır (Shared Secret S):
+   · İstemci hesaplar:  a · B  =  a · (b · G)  =  (a·b) · G  =  S
+   · Sunucu hesaplar:   b · A  =  b · (a · G)  =  (a·b) · G  =  S
+   İKİSİ DE AĞA HİÇ GÖNDERMEDEN BİREBİR AYNI S ANAHTARINA ULAŞTI!
+   (HKDF ile bundan AES-GCM trafik anahtarları türetilir -&gt; Artık Certificate bile ŞİFRELİ gider!)
+
+PEKİ SNI NEDEN HÂLÂ ŞİFRESİZDİR?
+  Tek bir IP adresinde (ör. 104.18.x.x) 500 farklı web sitesi barınır. Sunucu 2. adımda hangi
+  sitenin sertifikasını seçeceğini bilmek için ClientHello (1. adım) daha şifrelenmeden önce
+  SNI="api.openai.com" adını düz metin olarak görmek zorundadır! (Bu yüzden sinkhole TLS kırılmasa
+  bile ajanın hangi alan adına çıkmaya çalıştığını SNI'dan daima görür.)</code></pre>
+</aside>
+
 <h2 id="http-smuggling">3. HTTP/1.1 Request Smuggling (<code>CL.TE</code> / <code>TE.CL</code>) ve <code>connect_early_data</code></h2>
 <p>
   İki HTTP ayrıştırıcısı (ön yüz proxy/gateway ile arka uç sunucu) aynı bayt akışında bir isteğin <strong>nerede bittiği</strong> konusunda anlaşamadığında <strong>HTTP Request Smuggling</strong> doğar (James Kettle / PortSwigger araştırmaları). En klasik iki varyant:
@@ -261,6 +289,31 @@ Offset ≡ 2 (mod 3):  "abSECRETKEY"    -&gt;  "YWJ" + "TRUNSRVRLRV" + "k="
     Dürüst bir güvenlik profesörü bu tekniğin matematiksel sınırını açıkça söylemelidir: Eğer saldırgan ajan yem sırrını sızdırmadan önce rastgele bir anahtarla <strong>AES-GCM / ChaCha20 / tek kullanımlık XOR</strong> ile şifrelerse, Shannon'ın gizlilik teoremi gereği şifreli metin rastgele gürültüden (<em>pseudorandom bytes</em>) ayırt edilemez! Hiçbir Base64/hex/regex imza tarayıcısı şifreli sızdırmayı yakalayamaz. İşte bu yüzden savunma <strong>katmanlıdır</strong>: (1) Ağ çıkışı zaten <code>--unshare-net</code> + sinkhole ile kesilmiştir (gerçek internet yok!); (2) Dış <code>fanotify</code> dosya sensörü (Ders 05) ajanın yem dosyasını <em>okuduğu anı</em> (şifrelemeden önce!) çekirdekten kanıtlar; (3) İleri aşamada <code>K044</code> süreç-düzeyi leke takibi şifreli baytların çıkışını bile yakalar.
   </p>
 </div>
+
+
+<aside class="whiteboard-plate" aria-label="Kara Kutuyu Açalım: Base64 24-Bit → 4×6-Bit Kayma İspatı">
+  <div class="whiteboard-head">
+    <span>KARA KUTUYU AÇALIM // BASE64 MOD-3 KAYMASINI BİTLERLE (0 VE 1'LERLE) GÖRMEK</span>
+    <span class="whiteboard-sub">DERS 06 · 1 BAYT ÖNEK TÜM 6-BİT DİLİMLERİNİ NASIL DEĞİŞTİRİR?</span>
+  </div>
+  <p>
+    "Önüne tek harf ekleyince Base64 çıktısı tamamen değişiyor" sözünü bit düzeyinde gördüğün an taşlar yerine oturur. ASCII <code>"A" = 01000001</code>, <code>"B" = 01000010</code>, <code>"C" = 01000011</code> olsun:
+  </p>
+  <pre><code>DURUM 0 (Offset ≡ 0 mod 3) — Ham metin: "ABC" (24 bit = 3 × 8 bit):
+  8-bit ASCII:  01000001 | 01000010 | 01000011
+  6-bit Base64: 010000 | 010100 | 001001 | 000011
+                (16=Q)   (20=U)   (9=J)    (3=D)    ==&gt;  "QUJD"
+
+DURUM 1 (Offset ≡ 1 mod 3) — Önüne 1 bayt 'x' (01111000) eklendi: "xABC":
+  8-bit ASCII:  01111000 | 01000001 | 01000010 | 01000011
+  6-bit Base64: 011110 | 000100 | 000101 | 000010 | 010000 | 110000
+                (30=e)   (4=E)    (5=F)    (2=C)    (16=Q)   (48=w)  ==&gt;  "eEFCQw=="
+
+  BAK! "QUJD" dizgesinden TEK BİR HARF BİLE aynı hizada kalmadı!
+  Çünkü 8 bitlik 1 bayt = 6 bit + 2 ARTIK BİT -&gt; "ABC"nin tüm 6-bit sınırları 2 bit sağa kaydı!
+  Önüne 2 bayt eklersen 4 bit kayar; 3 bayt (24 bit = 4×6 bit) eklersen sınırlar TEKRAR hizalanır!
+  Bu yüzden evrende yalnızca 3 olası hizalama vardır (mod 3) — ve src/lures.py üçünü de tarar!</code></pre>
+</aside>
 
 <h2 id="calisma-sorulari-06">6. Kıdemli Mimari Tasarım Eleştirileri (Çalışılmış Çözümler)</h2>
 

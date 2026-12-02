@@ -132,6 +132,21 @@
 └── cpu.max             # 50000 100000 (50 ms per 100 ms = 0.5 core hard ceiling)</code></pre>
 </figure>
 
+
+<aside class="whiteboard-plate" aria-label="Opening the Black Box: Dirty Pages, kworker Writeback & cgroup v1 Failure">
+  <div class="whiteboard-head">
+    <span>OPENING THE BLACK BOX // DIRTY PAGES + KWORKER WRITEBACK: WHY CGROUP V1 BROKE</span>
+    <span class="whiteboard-sub">CHAPTER 03 · FROM WRITE() TO RAM PAGE CACHE TO SSD</span>
+  </div>
+  <pre><code>t = 0 ms:    Agent calls write(200 MB) -&gt; Copied to RAM Page Cache ("dirty pages"); returns immediately!
+t = 5000 ms: Shared kernel kworker thread wakes up to flush those 200 MB to disk.
+
+cgroup v1 FLAW: memory and blkio lived in SEPARATE trees, so kworker could not attribute buffered
+                disk writeback to the agent's blkio quota -&gt; I/O limits were bypassed completely!
+cgroup v2 FIX:  Unified single hierarchy binds every dirty folio's mem_cgroup directly to the exact
+                same node's io/blkcg controller -&gt; kworker charges the agent's io.max accurately!</code></pre>
+</aside>
+
 <h2 id="resource-math">2. 5-Layer Memory Accounting, Page Cache &amp; CPU Math</h2>
 <p>
   In cgroup v2, <code>memory.current</code> charges far more than heap <code>malloc()</code>: it sums <strong>anonymous memory</strong> + <strong>file page cache &amp; <code>tmpfs</code> writes</strong> + <strong>kernel slab (dentries/inodes)</strong> + <strong>socket buffers</strong>. A payload writing 260 MiB to an unbounded <code>/tmp</code> (<code>tmpfs</code>) will trip a 256 MiB <code>memory.max</code> even while its Python heap is only 10 MiB!
@@ -153,6 +168,24 @@
     </tbody>
   </table>
 </div>
+
+
+<aside class="whiteboard-plate" aria-label="Opening the Black Box: CFS cpu.max & PSI Timeline">
+  <div class="whiteboard-head">
+    <span>OPENING THE BLACK BOX // READING CFS CPU.MAX &amp; PSI (SOME VS FULL) ON A REAL TIMELINE</span>
+    <span class="whiteboard-sub">CHAPTER 03 · 100 MS WINDOW WALKTHROUGH</span>
+  </div>
+  <pre><code>1) cpu.max = 50000 100000 (50 ms quota per 100 ms period = 0.5 CPU core):
+   [0 ms === RUNNING (50 ms) === 50 ms][50 ms --- THROTTLED / FROZEN --- 100 ms]
+   (Two busy threads burn 2 × 25 ms = 50 ms in the first 25 ms, then stall for 75 ms!)
+
+2) PSI across two threads over 100 ms:
+   Thread 1: [=== RUN ===][--- MEM STALL (40 ms) ---][======= RUN =======]
+   Thread 2: [======= RUN =======][-- MEM STALL (20 ms) --][==== RUN ====]
+             0          20       40                 60    70            100 ms
+   · SOME (at least 1 thread stalled): 20..70 ms = 50 ms -&gt; some = 50.00%
+   · FULL (ALL threads stalled simultaneously): 40..60 ms = 20 ms -&gt; full = 20.00% (true thrashing!)</code></pre>
+</aside>
 
 <h2 id="oom-evidence">3. OOM Forensics, <code>CollectMode=inactive</code> &amp; WSL <code>RLIMIT_CORE=1</code></h2>
 <div class="attack-plate">

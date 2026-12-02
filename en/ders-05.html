@@ -209,6 +209,22 @@
   </ul>
 </div>
 
+
+<aside class="whiteboard-plate" aria-label="Opening the Black Box: 24-Byte fanotify Hex & FIFO Hang">
+  <div class="whiteboard-head">
+    <span>OPENING THE BLACK BOX // DECODING 24-BYTE FANOTIFY HEX &amp; THE FIFO HANG TRAP</span>
+    <span class="whiteboard-sub">CHAPTER 05 · STRUCT '=IBBHQii' &amp; WHY ROOT NEVER OPENS UNTRUSTED HANDLES</span>
+  </div>
+  <pre><code>Raw 24-byte header (little-endian, 4+1+1+2+8+4+4 = 24 bytes):
+  38 00 00 00 | 03 | 00 | 18 00 | 20 00 00 00 00 00 00 00 | ff ff ff ff | d2 04 00 00
+  ^len=56      ^v3  ^pad  ^h=24   ^mask=0x20 (FAN_OPEN)     ^fd = -1!!    ^pid = 1234
+
+Followed by (fsid, opaque file_handle, filename="id_ed25519\0").
+WHY open_by_handle_at() HANGS ROOT: If the agent creates a FIFO (mkfifo) and never opens the write
+end, any privileged sensor calling open_by_handle_at(O_RDONLY) BLOCKS FOREVER under POSIX rules!
+Comparing pre-indexed raw (fsid, handle) bytes in RAM performs zero opens and zero blocking.</code></pre>
+</aside>
+
 <h2 id="landlock-lsm-en">3. Landlock LSM (ABI v1–v5): Unprivileged In-Kernel MAC</h2>
 <p>
   Unlike SELinux or AppArmor (which require root system-wide configuration), <strong>Landlock</strong> (Linux 5.13+) lets any unprivileged process stack irrevocable filesystem and TCP port restrictions after setting <code>PR_SET_NO_NEW_PRIVS</code> via three syscalls: <code>landlock_create_ruleset()</code>, <code>landlock_add_rule()</code> (passing an <code>O_PATH</code> directory FD or ABI v4+ TCP port), and <code>landlock_restrict_self()</code>. It complements Mount Namespaces as zero-TOCTOU, in-kernel path/port defense-in-depth — especially valuable on hosts where unprivileged user namespaces are disabled.
@@ -256,6 +272,22 @@
     Tesseract's research horizon (<code>K044</code>) tackles encrypted exfiltration: if an agent reads a lure secret, XOR-encrypts it, writes <code>/tmp/cache.bin</code>, and a child process uploads it, payload scanners miss the ciphertext. With <strong>BPF-LSM + eBPF Maps</strong>, the kernel can taint any PID that reads a sensitive inode, propagate taint across <code>fork/exec/pipe/file-write</code>, and synchronously block any tainted process attempting <code>socket/connect</code>! (Combined with language-level provenance in CaMeL, Chapter 07.)
   </p>
 </div>
+
+
+<aside class="whiteboard-plate" aria-label="Opening the Black Box: eBPF Verifier Abstract Interpretation">
+  <div class="whiteboard-head">
+    <span>OPENING THE BLACK BOX // HOW THE eBPF VERIFIER PROVES MEMORY SAFETY WITHOUT RUNNING CODE</span>
+    <span class="whiteboard-sub">CHAPTER 05 · ABSTRACT INTERPRETATION, [UMIN, UMAX] &amp; TNUM</span>
+  </div>
+  <pre><code>char buf[64];                      // 64-byte stack buffer (valid offsets: 0..63)
+u64 idx = get_untrusted_index();   // Verifier tracks: R1 = SCALAR [umin=0, umax=2^64-1]
+
+// Case A (unchecked): buf[idx] = 1;  -&gt; umax &gt; 63 -&gt; REJECTED AT LOAD TIME (-EACCES)!
+// Case B (checked):   if (idx &lt; 64) { // On TRUE branch, Verifier refines R1 to [umin=0, umax=63]!
+//                         buf[idx] = 1; // Proven in-bounds -&gt; ACCEPTED &amp; JIT-COMPILED!
+//                     }
+// `tnum` tracks per-bit certainty (known 0, known 1, unknown ?), proving masks like `idx &amp;= 63` safe!</code></pre>
+</aside>
 
 <h2 id="exercises-05">5. Senior Architecture Design Critiques (Worked Solutions)</h2>
 

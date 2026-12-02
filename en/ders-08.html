@@ -130,6 +130,27 @@
   </ul>
 </div>
 
+
+<aside class="whiteboard-plate" aria-label="Opening the Black Box: 8-Leaf Merkle Tree Inclusion Proof">
+  <div class="whiteboard-head">
+    <span>OPENING THE BLACK BOX // WALKING AN 8-LEAF MERKLE INCLUSION PROOF WITH ONLY 3 HASHES</span>
+    <span class="whiteboard-sub">CHAPTER 08 · HOW O(LOG N) VERIFICATION WORKS BY HAND</span>
+  </div>
+  <pre><code>                        [ Root = H(H03 || H47) ]
+                        /                      \
+           [ H03 = H(H01||H23) ]          [ H47 ]  &lt;-- (3) Sibling 3
+             /              \
+      [ H01 ] &lt;--(2)      [ H23 ]
+                          /     \
+                       [H2]    [H3] &lt;-- (1) Sibling 1
+                        E2
+
+To prove E2 belongs to Root (without downloading E0, E1, E4..E7):
+  Proof = [H3, H01, H47] (log2(8) = 3 hashes = 96 bytes).
+  Check: SHA256( SHA256(H01 || SHA256(SHA256(E2) || H3)) || H47 ) == Root!
+At 1,048,576 entries (2^20), proof size is still only 20 hashes (640 bytes)!</code></pre>
+</aside>
+
 <h2 id="intoto-dsse">2. in-toto Attestation v1, DSSE PAE Byte Format &amp; SLSA v1.0</h2>
 <p>
   Signing raw JSON directly suffers from canonicalization drift (whitespace, key order, Unicode escapes). <strong>DSSE (Dead Simple Signing Envelope)</strong> wraps the payload bytes in Base64 and signs an unambiguous, length-prefixed <strong>Pre-Authentication Encoding (PAE)</strong> byte string:
@@ -185,6 +206,21 @@
 <p>
   In air-gapped environments (like Tesseract's offline analysis mode), local HSM/TPM Ed25519 keys + an internal <strong>RFC 3161 Trusted Timestamping Authority (TSA)</strong> substitute for Fulcio/Rekor. Combined with <strong>Reproducible Builds</strong> (<code>SOURCE_DATE_EPOCH</code>, <code>-ffile-prefix-map</code>, normalized tar archives, Wolfi/apko/Nix), independent builders verify bit-for-bit identical SHA-256 artifacts against Ken Thompson's <em>Trusting Trust</em> threat.
 </p>
+
+
+<aside class="whiteboard-plate" aria-label="Opening the Black Box: DSSE PAE Collision vs Sigstore 10-Min Timeline">
+  <div class="whiteboard-head">
+    <span>OPENING THE BLACK BOX // DSSE PAE INJECTIVITY &amp; THE SIGSTORE 10-MINUTE CERT TIMELINE</span>
+    <span class="whiteboard-sub">CHAPTER 08 · EXACT BYTES &amp; CRYPTOGRAPHIC TIMESTAMPS</span>
+  </div>
+  <pre><code>1) Naive concat collision: ("app/json", ".evil") == ("app/json.ev", "il") -&gt; IDENTICAL BYTES!
+   DSSE PAE: "DSSEv1 8 app/json 5 .evil" vs "DSSEv1 11 app/json.ev 2 il" -&gt; STRICTLY DISJOINT!
+
+2) Sigstore 10-minute cert verified 2 years later:
+   10:00:00 Fulcio issues cert [10:00 .. 10:10] -&gt; 10:00:04 Rekor logs signature &amp; signs timestamp
+   10:00:05 Ephemeral private key wiped from RAM!
+   2 years later: Verifier checks 10:00:04 ∈ [10:00, 10:10] via Rekor Merkle proof -&gt; TRUSTED!</code></pre>
+</aside>
 
 <h2 id="mutation-testing">4. Mutation Testing: Why 100% Line Coverage Is a Security Illusion</h2>
 <p>

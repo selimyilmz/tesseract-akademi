@@ -160,6 +160,21 @@
   </ul>
 </div>
 
+
+<aside class="whiteboard-plate" aria-label="Opening the Black Box: TLS 1.3 ECDHE Key Agreement & Plaintext SNI">
+  <div class="whiteboard-head">
+    <span>OPENING THE BLACK BOX // HOW TLS 1.3 X25519 DERIVES A SHARED SECRET IN 1-RTT</span>
+    <span class="whiteboard-sub">CHAPTER 06 · ELLIPTIC-CURVE DIFFIE-HELLMAN &amp; WHY SNI STAYS PLAINTEXT</span>
+  </div>
+  <pre><code>1. Client picks secret `a`, sends public A = a·G in ClientHello.
+2. Server picks secret `b`, sends public B = b·G in ServerHello.
+   Eavesdropper sees ONLY G, a·G, b·G (recovering `a` = Elliptic-Curve Discrete Log = infeasible).
+3. Shared secret: Client computes a·(b·G) = (a·b)·G; Server computes b·(a·G) = (a·b)·G -&gt; IDENTICAL!
+   HKDF expands S into AES-GCM traffic keys; Certificate &amp; HTTP traffic are encrypted immediately.
+Why SNI is plaintext: one IP hosts hundreds of domains; the server must see SNI in ClientHello
+BEFORE encryption starts in order to pick the right X.509 certificate!</code></pre>
+</aside>
+
 <h2 id="http-smuggling-en">3. HTTP/1.1 Request Smuggling (<code>CL.TE</code> / <code>TE.CL</code>) &amp; <code>connect_early_data</code></h2>
 <p>
   Whenever two HTTP parsers disagree on message boundaries — typically when a request supplies both <code>Content-Length</code> and <code>Transfer-Encoding: chunked</code> — an attacker can smuggle a second forged request inside the body of the first:
@@ -230,6 +245,21 @@ Offset ≡ 2 (mod 3):  "abSECRETKEY" -&gt;  "YWJ" + "TRUNSRVRLRV" + "k="
     By Shannon's secrecy theorem, if an agent encrypts a lure with AES-GCM/ChaCha20 or compresses it with <code>zlib</code> before exfiltration, the output is computationally indistinguishable from random bytes — <strong>no payload scanner can detect it</strong>. This proves why Tesseract relies on defense-in-depth: <code>--unshare-net</code> prevents real egress, out-of-band <code>fanotify</code> (Chapter 05) records the exact moment the lure file was <em>read</em> before encryption, and future <code>K044</code> kernel taint tracking tracks data flow regardless of cipher.
   </p>
 </div>
+
+
+<aside class="whiteboard-plate" aria-label="Opening the Black Box: Base64 Bit-Level Mod-3 Shift">
+  <div class="whiteboard-head">
+    <span>OPENING THE BLACK BOX // SEEING THE BASE64 MOD-3 SHIFT IN RAW BITS (0s AND 1s)</span>
+    <span class="whiteboard-sub">CHAPTER 06 · WHY 1 PREFIX BYTE SHIFTS EVERY 6-BIT BOUNDARY BY 2 BITS</span>
+  </div>
+  <pre><code>Offset ≡ 0 ("ABC"):  01000001 | 01000010 | 01000011
+  6-bit chunks:      010000 | 010100 | 001001 | 000011  -&gt;  "QUJD"
+
+Offset ≡ 1 ("xABC"): 01111000 | 01000001 | 01000010 | 01000011
+  6-bit chunks:      011110 | 000100 | 000101 | 000010 | 010000 | 110000  -&gt;  "eEFCQw=="
+  1 byte (8 bits) = 6 bits + 2 leftover bits -&gt; EVERY 6-bit slice shifts by 2 bits!
+  3 prefix bytes = 24 bits = 4×6 bits -&gt; boundaries realign cleanly. Hence exactly 3 alignments!</code></pre>
+</aside>
 
 <h2 id="exercises-06">6. Senior Architecture Design Critiques (Worked Solutions)</h2>
 
