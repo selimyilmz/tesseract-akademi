@@ -107,6 +107,34 @@
   </ol>
 </nav>
         
+<section class="warmup-section" aria-label="0-TO-1 WARM-UP // CORE TERMS BEFORE YOU DIVE IN">
+  <div class="warmup-label">0-TO-1 WARM-UP // CORE TERMS BEFORE YOU DIVE IN</div>
+  <p class="warmup-lead">Four key terms before dissecting MCP, Pickle VM RCE, and CaMeL:</p>
+  <div class="term-grid">
+  <div class="term-cell">
+    <div class="term-name">JSON-RPC 2.0</div>
+    <span class="term-tr">Lightweight JSON RPC</span>
+    <p>Simple request/response format (<code>method</code>, <code>params</code>, <code>id</code>) used by MCP to invoke tools across process boundaries.</p>
+  </div>
+  <div class="term-cell">
+    <div class="term-name">stdio (stdin/stdout)</div>
+    <span class="term-tr">Parent-child text pipes</span>
+    <p>Spawning an MCP server as a local subprocess talking over standard pipes — convenient, yet it inherits full host credentials!</p>
+  </div>
+  <div class="term-cell">
+    <div class="term-name">Serialization / Pickle</div>
+    <span class="term-tr">Object-to-bytes encoding</span>
+    <p>Saving/loading Python objects; unlike JSON, Python's <code>pickle</code> format executes bytecode opcodes during deserialization.</p>
+  </div>
+  <div class="term-cell">
+    <div class="term-name">Provenance / Taint</div>
+    <span class="term-tr">Origin metadata tag</span>
+    <p>Attaching <em>where a value came from</em> and <em>who may read it</em> alongside the raw value (the core idea of CaMeL).</p>
+  </div>
+  </div>
+</section>
+
+
 <h2 id="mcp-protocol">1. MCP (Model Context Protocol) JSON-RPC 2.0 Lifecycle &amp; Transport Boundaries</h2>
 <p>
   <strong>MCP</strong> standardizes how an LLM host/client connects to external tool servers over <strong>JSON-RPC 2.0</strong>. The security hazard is not the wire grammar — it is deploying untrusted tool servers with <strong>zero OS or capability isolation</strong>.
@@ -298,6 +326,66 @@ else:
   </p>
 </aside>
 
+
+<figure class="diagram-plate">
+  <svg viewBox="0 0 720 245" role="img" aria-labelledby="svg-ch07-en-title">
+    <title id="svg-ch07-en-title">CaMeL separation between P-LLM, Q-LLM, and the Deterministic Capability Policy Engine</title>
+    <defs>
+      <marker id="arr-07-en" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#121311"/>
+      </marker>
+    </defs>
+    <rect x="10" y="20" width="160" height="72" fill="#E6EFE9" stroke="#1B563B" stroke-width="1.5"/>
+    <text x="20" y="42" font-family="monospace" font-size="11" font-weight="700" fill="#1B563B">TRUSTED PROMPT</text>
+    <text x="20" y="62" font-family="sans-serif" font-size="11" fill="#121311">User instruction</text>
+    <text x="20" y="80" font-family="sans-serif" font-size="10.5" fill="#484640">(Zero untrusted data!)</text>
+
+    <line x1="170" y1="56" x2="215" y2="56" stroke="#1B563B" stroke-width="2" marker-end="url(#arr-07-en)"/>
+
+    <rect x="220" y="20" width="185" height="72" fill="#FAF8F3" stroke="#1B563B" stroke-width="1.5"/>
+    <text x="232" y="42" font-family="monospace" font-size="11" font-weight="700" fill="#1B563B">P-LLM (Privileged)</text>
+    <text x="232" y="62" font-family="sans-serif" font-size="11" fill="#121311">Compiles Python plan</text>
+    <text x="232" y="80" font-family="sans-serif" font-size="10.5" fill="#484640">(Control Flow only)</text>
+
+    <rect x="10" y="148" width="160" height="72" fill="#F8E9E6" stroke="#B02B16" stroke-width="1.5"/>
+    <text x="20" y="170" font-family="monospace" font-size="11" font-weight="700" fill="#B02B16">UNTRUSTED DATA</text>
+    <text x="20" y="190" font-family="sans-serif" font-size="11" fill="#121311">Email / Web / PDF</text>
+    <text x="20" y="208" font-family="sans-serif" font-size="10.5" fill="#B02B16">[Prompt Injection!]</text>
+
+    <line x1="170" y1="184" x2="215" y2="184" stroke="#B02B16" stroke-width="2" marker-end="url(#arr-07-en)"/>
+
+    <rect x="220" y="148" width="185" height="72" fill="#FAF8F3" stroke="#B02B16" stroke-width="1.5"/>
+    <text x="232" y="170" font-family="monospace" font-size="11" font-weight="700" fill="#B02B16">Q-LLM (Quarantined)</text>
+    <text x="232" y="190" font-family="sans-serif" font-size="11" fill="#121311">ZERO tool bindings!</text>
+    <text x="232" y="208" font-family="sans-serif" font-size="10.5" fill="#484640">Emits typed values only</text>
+
+    <line x1="220" y1="120" x2="405" y2="120" stroke="#B02B16" stroke-width="2" stroke-dasharray="6 4"/>
+    <text x="225" y="114" font-family="monospace" font-size="10" font-weight="700" fill="#B02B16">Biba Wall: P-LLM never sees raw data!</text>
+
+    <path d="M 405 56 L 455 110" stroke="#1B563B" stroke-width="2" marker-end="url(#arr-07-en)"/>
+    <path d="M 405 184 L 455 135" stroke="#B02B16" stroke-width="2" marker-end="url(#arr-07-en)"/>
+
+    <rect x="460" y="55" width="248" height="135" fill="#141513"/>
+    <text x="472" y="78" font-family="monospace" font-size="11" font-weight="700" fill="#5ED39B">CaMeL POLICY ENGINE</text>
+    <text x="472" y="100" font-family="monospace" font-size="10.5" fill="#F3EFE6">CaMeLValue(val, sources,</text>
+    <text x="472" y="116" font-family="monospace" font-size="10.5" fill="#F3EFE6">           readers)</text>
+    <text x="472" y="142" font-family="sans-serif" font-size="11" fill="#D5C8B8">Deterministic code (no LLM!)</text>
+    <text x="472" y="164" font-family="monospace" font-size="10.5" fill="#F26D52">evil@x.io ∉ readers -&gt; BLOCK!</text>
+    <text x="472" y="182" font-family="monospace" font-size="10.5" fill="#5ED39B">bob@corp  ∈ readers -&gt; ALLOW</text>
+  </svg>
+  <figcaption>Figure 7.1 — CaMeL separates control planning (P-LLM) from untrusted parsing (Q-LLM) and enforces deterministic capability checks before tool calls.</figcaption>
+</figure>
+
+
+<aside class="lab-plate" aria-label="30-Second Safe Terminal Lab: Chapter 07">
+  <div class="lab-head">
+    <span>30-SECOND TERMINAL LAB // DISASSEMBLING PICKLE VM OPCODES SAFELY</span>
+    <span class="lab-badge">SAFE · NO EXECUTION · WSL2/LINUX</span>
+  </div>
+  <pre><code>python3 -c 'import pickle, pickletools; pickletools.dis(pickle.dumps(("tesseract", 42)))'</code></pre>
+  <p><strong>Interpretation:</strong> Safely disassembles stack-VM opcodes without running anything — showing why untrusted <code>.pt</code> files with <code>STACK_GLOBAL</code> + <code>REDUCE</code> execute shell code at load time.</p>
+</aside>
+
 <h2 id="exercises-07">5. Senior Architecture Design Critiques (Worked Solutions)</h2>
 
 <div class="accordion-group">
@@ -321,6 +409,30 @@ else:
     <p>Legacy <code>torch.load()</code> (<code>weights_only=False</code>) runs Python's <code>pickle</code> stack VM during deserialization, executing embedded <code>STACK_GLOBAL + REDUCE</code> opcodes (e.g., <code>posix.system</code>) before any forward pass occurs. Require <code>safetensors</code> or <code>weights_only=True</code> and inspect untrusted artifacts inside a networkless OS sandbox.</p>
   </div>
 </details>
+
+  <details>
+    <summary>Extra Support — CaMeL Paper, MCP Spec &amp; Tool Poisoning Research</summary>
+    <div class="details-body">
+      <ul class="support-list">
+        <li>
+          <span class="support-kind">Primary Paper · DeepMind &amp; ETH Zurich</span>
+          <a href="https://arxiv.org/abs/2503.18813" target="_blank" rel="noopener noreferrer">Debenedetti et al. (2025) — Defeating Prompt Injections by Design (CaMeL)</a>
+          <span class="support-meta">Foundational paper on P-LLM/Q-LLM separation, provenance graphs, and capability policies.</span>
+        </li>
+        <li>
+          <span class="support-kind">Official Spec</span>
+          <a href="https://modelcontextprotocol.io/specification" target="_blank" rel="noopener noreferrer">Model Context Protocol Specification</a>
+          <span class="support-meta">Wire lifecycle, stdio vs Streamable HTTP, and OAuth 2.1 security guidance.</span>
+        </li>
+        <li>
+          <span class="support-kind">Research Disclosure</span>
+          <a href="https://invariantlabs.ai/blog/mcp-security-notification-tool-poisoning-attacks" target="_blank" rel="noopener noreferrer">Invariant Labs — MCP Tool Poisoning &amp; Cross-Server Shadowing</a>
+          <span class="support-meta">Concrete demonstrations of hidden schema instructions and rug-pull mutations.</span>
+        </li>
+      </ul>
+    </div>
+  </details>
+
 </div>
 
         <nav class="pager-bar" aria-label="Chapter navigation">

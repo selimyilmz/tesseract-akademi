@@ -107,6 +107,34 @@
   </ol>
 </nav>
         
+<section class="warmup-section" aria-label="0-TO-1 WARM-UP // CORE TERMS BEFORE YOU DIVE IN">
+  <div class="warmup-label">0-TO-1 WARM-UP // CORE TERMS BEFORE YOU DIVE IN</div>
+  <p class="warmup-lead">Four hardware primitives to anchor before Intel VT-x, EPT, and Firecracker:</p>
+  <div class="term-grid">
+  <div class="term-cell">
+    <div class="term-name">Page Table</div>
+    <span class="term-tr">Virtual → Physical RAM map</span>
+    <p>Hardware MMU tables translating each process's private virtual addresses (4 KiB pages) into real physical RAM slots.</p>
+  </div>
+  <div class="term-cell">
+    <div class="term-name">TLB</div>
+    <span class="term-tr">Translation Lookaside Buffer</span>
+    <p>Tiny ultra-fast on-CPU cache of recent page translations — a TLB hit takes ~1 cycle while a cold miss triggers a full table walk.</p>
+  </div>
+  <div class="term-cell">
+    <div class="term-name">Hypervisor / VMM</div>
+    <span class="term-tr">Virtual Machine Manager</span>
+    <p>Splits one physical CPU/RAM into isolated guest kernels (<strong>KVM</strong> inside Linux + <strong>Firecracker</strong> / QEMU in user space).</p>
+  </div>
+  <div class="term-cell">
+    <div class="term-name">MMIO & DMA</div>
+    <span class="term-tr">Device I/O primitives</span>
+    <p><strong>MMIO</strong> controls virtual devices by reading/writing special addresses; <strong>DMA</strong> moves bulk buffers directly through shared RAM.</p>
+  </div>
+  </div>
+</section>
+
+
 <h2 id="kvm-ept">1. The Shared-Kernel Limit, Intel VT-x &amp; 2D EPT Page Walks</h2>
 <p>
   Every Linux primitive we built in Chapters 02–05 shares a single architectural assumption: <strong>the sandboxed agent and the host supervisor share one ~35M-line Linux kernel</strong>. Against a <em>Class 4 Kernel Exploiter</em> (Chapter 00) wielding a 0-day in an allowlisted syscall (e.g., <em>DirtyPipe CVE-2022-0847</em>), software namespaces collapse at Ring 0. Hardware virtualization moves the isolation boundary into CPU silicon via <strong>Intel VT-x / AMD-V</strong>:
@@ -238,6 +266,52 @@ Hardware TLB + VPID tagging prevent flushing those cached translations on every 
   </table>
 </div>
 
+
+<figure class="diagram-plate">
+  <svg viewBox="0 0 720 250" role="img" aria-labelledby="svg-ch09-en-title">
+    <title id="svg-ch09-en-title">Intel VT-x hardware boundary, EPT translation, Firecracker Jailer, and virtio-vsock</title>
+    <defs>
+      <marker id="arr-09-en" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#121311"/>
+      </marker>
+    </defs>
+    <rect x="10" y="15" width="295" height="220" fill="#F8E9E6" stroke="#B02B16" stroke-width="1.5"/>
+    <text x="22" y="37" font-family="monospace" font-size="11" font-weight="700" fill="#B02B16">VMX NON-ROOT (GUEST MICROVM)</text>
+    <rect x="26" y="52" width="262" height="54" fill="#FAF8F3" stroke="#121311"/>
+    <text x="38" y="72" font-family="monospace" font-size="11.5" font-weight="700" fill="#121311">Ring 3: AI Agent / MCP Code</text>
+    <text x="38" y="92" font-family="sans-serif" font-size="10.5" fill="#484640">Virtual memory (GVA) · Zero TCP/IP</text>
+    <rect x="26" y="118" width="262" height="58" fill="#FAF8F3" stroke="#B02B16"/>
+    <text x="38" y="138" font-family="monospace" font-size="11.5" font-weight="700" fill="#B02B16">Ring 0: Private Guest Kernel</text>
+    <text x="38" y="156" font-family="sans-serif" font-size="10.5" fill="#484640">Even a guest 0-day stays trapped in VM!</text>
+    <text x="26" y="200" font-family="monospace" font-size="10.5" fill="#121311">AF_VSOCK (Guest CID = 3)</text>
+    <text x="26" y="218" font-family="sans-serif" font-size="10.5" fill="#484640">GVA -&gt; GPA (4-level guest page tables)</text>
+
+    <rect x="320" y="15" width="76" height="220" fill="#141513"/>
+    <text x="330" y="52" font-family="monospace" font-size="10.5" font-weight="700" fill="#5ED39B">CPU</text>
+    <text x="330" y="70" font-family="monospace" font-size="10.5" font-weight="700" fill="#5ED39B">VT-x</text>
+    <text x="330" y="88" font-family="monospace" font-size="10.5" font-weight="700" fill="#5ED39B">EPT</text>
+    <text x="330" y="116" font-family="monospace" font-size="9.5" fill="#F3EFE6">GPA-&gt;HPA</text>
+    <text x="330" y="134" font-family="monospace" font-size="9.5" fill="#F3EFE6">VMCS</text>
+    <text x="330" y="152" font-family="monospace" font-size="9.5" fill="#F3EFE6">VPID</text>
+    <text x="330" y="198" font-family="monospace" font-size="9.5" fill="#F26D52">vsock</text>
+
+    <line x1="288" y1="196" x2="416" y2="196" stroke="#1B563B" stroke-width="2" marker-end="url(#arr-09-en)"/>
+
+    <rect x="412" y="15" width="298" height="220" fill="#E6EFE9" stroke="#1B563B" stroke-width="1.5"/>
+    <text x="424" y="37" font-family="monospace" font-size="11" font-weight="700" fill="#1B563B">VMX ROOT (HOST + JAILER)</text>
+    <rect x="428" y="52" width="266" height="68" fill="#FAF8F3" stroke="#1B563B" stroke-width="1.5"/>
+    <text x="440" y="72" font-family="monospace" font-size="11" font-weight="700" fill="#1B563B">Jailer (chroot+Seccomp+cgroup v2)</text>
+    <text x="440" y="92" font-family="monospace" font-size="11" fill="#121311">Firecracker Rust VMM (~50k LoC)</text>
+    <text x="440" y="109" font-family="sans-serif" font-size="10.5" fill="#484640">4 virtio devices + KVM_RUN loop</text>
+    <rect x="428" y="132" width="266" height="44" fill="#FAF8F3" stroke="#121311"/>
+    <text x="440" y="152" font-family="monospace" font-size="11" font-weight="700" fill="#121311">Host Linux Kernel + /dev/kvm</text>
+    <text x="440" y="168" font-family="sans-serif" font-size="10.5" fill="#484640">EPT tables &amp; Split Virtqueue DMA</text>
+    <rect x="428" y="186" width="266" height="36" fill="#141513"/>
+    <text x="440" y="208" font-family="monospace" font-size="10.5" fill="#5ED39B">Model Gateway / Sinkhole (CID = 2)</text>
+  </svg>
+  <figcaption>Figure 9.1 — Silicon VT-x/EPT isolation plus the Host Jailer provide defense-in-depth even against guest kernel 0-days.</figcaption>
+</figure>
+
 <h2 id="confidential-computing">4. The Final Frontier: Confidential Computing (Intel TDX &amp; AMD SEV-SNP)</h2>
 <p>
   <strong>Intel TDX</strong> and <strong>AMD SEV-SNP</strong> go one step further: they remove even the <strong>Host OS and Hypervisor from the TCB</strong>! Hardware memory controllers encrypt each VM's RAM with per-VM AES-XTS keys (and SEV-SNP's Reverse Map Table blocks host page-remapping/replay). Before releasing secrets or proprietary model weights, a remote KMS verifies a silicon-signed <strong>Remote Attestation Quote</strong> proving the exact SHA-384 measurement of the guest kernel and initrd running inside genuine encrypted silicon.
@@ -250,6 +324,17 @@ Hardware TLB + VPID tagging prevent flushing those cached translations on every 
     Tesseract uses <strong>Bubblewrap + cgroup v2 + Seccomp + External Sensors + Sinkhole</strong> today (<code>K008</code>) so it runs daemonless on laptops, WSL2, and standard CI without nested KVM — while keeping the Supervisor, Model Gateway, Lures, and Evidence Chain cleanly decoupled so multi-tenant servers can swap in a <strong>Firecracker + <code>virtio-vsock</code></strong> backend without rewriting the security architecture.
   </p>
 </div>
+
+
+<aside class="lab-plate" aria-label="30-Second Safe Terminal Lab: Chapter 09">
+  <div class="lab-head">
+    <span>30-SECOND TERMINAL LAB // CHECKING VT-X &amp; /DEV/KVM ON YOUR HOST</span>
+    <span class="lab-badge">SAFE · READ-ONLY · WSL2/LINUX</span>
+  </div>
+  <pre><code>lscpu | grep -iE 'Virtualization|Hypervisor'
+ls -l /dev/kvm 2&gt;&amp;1</code></pre>
+  <p><strong>Interpretation:</strong> Shows whether your host or WSL2 kernel exposes nested virtualization and <code>/dev/kvm</code> for Firecracker — explaining why Tesseract defaults to daemonless Bubblewrap (<code>K008</code>).</p>
+</aside>
 
 <h2 id="exercises-09">5. Senior Architecture Design Critiques (Worked Solutions)</h2>
 
@@ -274,6 +359,30 @@ Hardware TLB + VPID tagging prevent flushing those cached translations on every 
     <p>Every guest <code>stat/openat/write</code> traps into the user-space Go <code>Sentry</code> kernel, which cannot touch host files directly and must serialize each metadata RPC across IPC to the separate <strong><code>Gofer</code></strong> file proxy (<code>LISAFS/9P</code>). Across tens of thousands of small file operations, double context switches + IPC serialization dominate, whereas Firecracker uses <code>virtio-block</code> DMA into its own guest VFS page cache and Bubblewrap hits host VFS directly.</p>
   </div>
 </details>
+
+  <details>
+    <summary>Extra Support — Firecracker Paper, KVM API Guide &amp; gVisor Architecture</summary>
+    <div class="details-body">
+      <ul class="support-list">
+        <li>
+          <span class="support-kind">Primary Paper · USENIX NSDI 2020</span>
+          <a href="https://www.usenix.org/conference/nsdi20/presentation/agache" target="_blank" rel="noopener noreferrer">Agache et al. (AWS) — Firecracker: Lightweight Virtualization for Serverless</a>
+          <span class="support-meta">Foundational paper on Rust VMM minimalism, Jailer, and microVM density.</span>
+        </li>
+        <li>
+          <span class="support-kind">Hands-On C Guide · LWN</span>
+          <a href="https://lwn.net/Articles/658511/" target="_blank" rel="noopener noreferrer">Using the KVM API</a>
+          <span class="support-meta">Classic walkthrough of building a minimal /dev/kvm VMM from scratch.</span>
+        </li>
+        <li>
+          <span class="support-kind">Architecture Docs · Google</span>
+          <a href="https://gvisor.dev/docs/architecture_guide/security/" target="_blank" rel="noopener noreferrer">gVisor Security Model — Sentry, Netstack &amp; Gofer</a>
+          <span class="support-meta">Deep dive into Google's Go user-space kernel architecture.</span>
+        </li>
+      </ul>
+    </div>
+  </details>
+
 </div>
 
         <nav class="pager-bar" aria-label="Chapter navigation">

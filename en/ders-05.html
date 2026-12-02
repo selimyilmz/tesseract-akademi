@@ -107,6 +107,34 @@
   </ol>
 </nav>
         
+<section class="warmup-section" aria-label="0-TO-1 WARM-UP // CORE TERMS BEFORE YOU DIVE IN">
+  <div class="warmup-label">0-TO-1 WARM-UP // CORE TERMS BEFORE YOU DIVE IN</div>
+  <p class="warmup-lead">Four essential terms before diving into kernel sensors, Landlock, and eBPF:</p>
+  <div class="term-grid">
+  <div class="term-cell">
+    <div class="term-name">VFS Hook</div>
+    <span class="term-tr">Virtual Filesystem choke point</span>
+    <p>The common kernel layer every file open/read/write traverses regardless of ext4/tmpfs — where file sensors attach.</p>
+  </div>
+  <div class="term-cell">
+    <div class="term-name">FIFO (Named Pipe)</div>
+    <span class="term-tr">Blocking IPC pipe on disk</span>
+    <p>Looks like a file, holds no bytes; opening for read without <code>O_NONBLOCK</code> blocks until a writer arrives — a classic DoS trap for privileged watchers.</p>
+  </div>
+  <div class="term-cell">
+    <div class="term-name">LSM</div>
+    <span class="term-tr">Linux Security Module framework</span>
+    <p>In-kernel synchronous authorization hooks powering SELinux, AppArmor, Landlock, and BPF-LSM.</p>
+  </div>
+  <div class="term-cell">
+    <div class="term-name">JIT & Verifier</div>
+    <span class="term-tr">Safety prover & native compiler</span>
+    <p>The eBPF <strong>Verifier</strong> proves memory/termination safety statically before the <strong>JIT</strong> compiles bytecode into native machine code.</p>
+  </div>
+  </div>
+</section>
+
+
 <h2 id="five-primitives">1. The Out-of-Band Sensor Principle &amp; Five Linux Primitives</h2>
 <p>
   No telemetry library living inside the agent's own address space (<code>LD_PRELOAD</code>, Python <code>sys.addaudithook</code>, Node monkey-patches) can produce trustworthy security evidence: a compromised agent owns its memory, can issue raw <code>syscall</code> instructions, and can silence in-process hooks. Trustworthy telemetry must be collected <strong>out-of-band across the kernel boundary</strong>.
@@ -289,6 +317,17 @@ u64 idx = get_untrusted_index();   // Verifier tracks: R1 = SCALAR [umin=0, umax
 // `tnum` tracks per-bit certainty (known 0, known 1, unknown ?), proving masks like `idx &amp;= 63` safe!</code></pre>
 </aside>
 
+
+<aside class="lab-plate" aria-label="30-Second Safe Terminal Lab: Chapter 05">
+  <div class="lab-head">
+    <span>30-SECOND TERMINAL LAB // VERIFYING 24-BYTE FANOTIFY &amp; ACTIVE KERNEL LSMS</span>
+    <span class="lab-badge">SAFE · READ-ONLY · WSL2/LINUX</span>
+  </div>
+  <pre><code>python3 -c 'import struct; print("fanotify metadata bytes =", struct.calcsize("=IBBHQii"))'
+cat /sys/kernel/security/lsm</code></pre>
+  <p><strong>Interpretation:</strong> Confirms the exact 24-byte binary header size and lists every enabled kernel LSM (e.g., <code>landlock</code>, <code>bpf</code>, <code>apparmor</code>).</p>
+</aside>
+
 <h2 id="exercises-05">5. Senior Architecture Design Critiques (Worked Solutions)</h2>
 
 <div class="accordion-group">
@@ -312,6 +351,30 @@ u64 idx = get_untrusted_index();   // Verifier tracks: R1 = SCALAR [umin=0, umax
     <p>(1) Noise in <code>/tmp</code> can only fill the 2 MiB general bucket; the 3 MiB mandatory bucket stays reserved strictly for lure/critical-path events so they are never dropped by user-space quotas. (2) If the kernel's internal <code>fanotify</code> queue itself overflows, the kernel sets <code>FAN_Q_OVERFLOW</code>, triggering Tesseract's <strong><code>K-F-10</code> fail-closed</strong> rule: the run is stamped <code>INCOMPLETE</code> rather than clean, preventing an attacker from buying a clean audit report via DoS flooding.</p>
   </div>
 </details>
+
+  <details>
+    <summary>Extra Support — fanotify, Landlock &amp; eBPF Free Book &amp; Labs</summary>
+    <div class="details-body">
+      <ul class="support-list">
+        <li>
+          <span class="support-kind">Free Book · O'Reilly</span>
+          <a href="https://isovalent.com/books/learning-ebpf/" target="_blank" rel="noopener noreferrer">Liz Rice — Learning eBPF</a>
+          <span class="support-meta">Best clear walkthrough of eBPF registers, Verifier, RingBuf, and runtime security hooks.</span>
+        </li>
+        <li>
+          <span class="support-kind">Interactive Lab · Free</span>
+          <a href="https://isovalent.com/labs/" target="_blank" rel="noopener noreferrer">Isovalent Labs — Cilium Tetragon &amp; BPF-LSM</a>
+          <span class="support-meta">Browser-based synchronous in-kernel enforcement exercises.</span>
+        </li>
+        <li>
+          <span class="support-kind">Kernel Docs · Primary</span>
+          <a href="https://docs.kernel.org/userspace-api/landlock.html" target="_blank" rel="noopener noreferrer">Linux Kernel Docs — Landlock LSM (ABI v1–v5)</a>
+          <span class="support-meta">Official C examples and ABI evolution for unprivileged filesystem &amp; TCP confinement.</span>
+        </li>
+      </ul>
+    </div>
+  </details>
+
 </div>
 
         <nav class="pager-bar" aria-label="Chapter navigation">

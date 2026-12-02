@@ -107,6 +107,34 @@
   </ol>
 </nav>
         
+<section class="warmup-section" aria-label="ÖN BİLGİ KÖPRÜSÜ // BU DERSE GİRMEDEN ÖNCE 30 SANİYEDE TEMEL TERİMLER">
+  <div class="warmup-label">ÖN BİLGİ KÖPRÜSÜ // BU DERSE GİRMEDEN ÖNCE 30 SANİYEDE TEMEL TERİMLER</div>
+  <p class="warmup-lead">Kriptografik kanıt ve yazılım tedarik zinciri için 4 temel taş:</p>
+  <div class="term-grid">
+  <div class="term-cell">
+    <div class="term-name">SHA-256 (Hash)</div>
+    <span class="term-tr">Tek Yönlü Parmak İzi</span>
+    <p>Herhangi bir veriyi sabit 32 bayta (64 hex karakter) indiren fonksiyon. Girdide tek bir harf değişirse parmak izi tamamen değişir; parmak izinden girdi geri bulunamaz.</p>
+  </div>
+  <div class="term-cell">
+    <div class="term-name">Dijital İmza</div>
+    <span class="term-tr">Asimetrik Anahtarlı Mühür</span>
+    <p>Yalnızca sahibinin bildiği <strong>özel anahtarla</strong> atılan, herkesin görebildiği <strong>açık anahtarla</strong> doğrulanan sahtesi üretilemez kriptografik onay.</p>
+  </div>
+  <div class="term-cell">
+    <div class="term-name">Canonicalization</div>
+    <span class="term-tr">Standartlaştırma (Tek Biçim)</span>
+    <p>Aynı JSON'u farklı boşluk/sıralamayla yazmanın imza doğrulamasını bozmaması için veriyi tek bir standart bayt biçimine getirme (DSSE PAE bu dertten kurtarır).</p>
+  </div>
+  <div class="term-cell">
+    <div class="term-name">OIDC</div>
+    <span class="term-tr">OpenID Connect Kimlik Jetonu</span>
+    <p>GitHub Actions veya Google hesabının <em>'bu işi gerçekten şu repo/kullanıcı çalıştırdı'</em> diye verdiği kısa ömürlü imzalı kimlik belgesi.</p>
+  </div>
+  </div>
+</section>
+
+
 <h2 id="kanit-zinciri">1. Değiştirildiği Anlaşılır Kanıt: Hash Zinciri vs Merkle Ağacı</h2>
 <p>
   Güvenlik testi yapıp düz bir metin günlüğüne (<code>run.log</code>) <em>"her şey temiz"</em> yazmak kanıt değildir; diske yazma erişimi olan herhangi bir süreç (veya bozuk bir boru hattı) aradaki tek bir satırı sessizce silebilir. Kanıt mühendisliği, kayıtların bütünlüğünü <strong>kriptografik bağlama</strong> ile kurar.
@@ -331,6 +359,24 @@ DOĞRULAYICININ 3 SATIRLIK HESABI:
   </table>
 </div>
 
+
+<aside class="lab-plate" aria-label="30 Saniyelik Güvenli Terminal Gözlemi: Ders 08">
+  <div class="lab-head">
+    <span>TERMİNALİNDE 30 SANİYEDE GÖZLEMLE // DSSE PAE + 1-BİT HASH ZİNCİRİ KIRILMASI</span>
+    <span class="lab-badge">ZARARSIZ · SAF PYTHON · WSL2/LINUX</span>
+  </div>
+  <p><strong>Amaç:</strong> Hem DSSE PAE uzunluk-önekli bayt biçimini üretmek hem de hash zincirinde tek 1 harf değişince zincirin son özetinin nasıl baştan aşağı değiştiğini (çığ etkisi — <em>avalanche effect</em>) gözlemlemek.</p>
+  <pre><code>python3 -c '
+import hashlib
+pae = lambda t, b: f"DSSEv1 {len(t)} {t} {len(b)} ".encode() + b
+print("PAE:", pae("application/vnd.in-toto+json", b"{\"ok\":true}"))
+h1 = hashlib.sha256(b"0"*64 + b"event1:clean").hexdigest()
+h1_tampered = hashlib.sha256(b"0"*64 + b"event1:Clean").hexdigest()
+print("orijinal :", h1[:24], "\ntahrifat :", h1_tampered[:24])
+'</code></pre>
+  <p><strong>Çıktı &amp; Yorum:</strong> Tek bir <code>c → C</code> değişiminde SHA-256 parmak izinin ~%50 bitinin tamamen değiştiğini göreceksin. <strong>Henüz sınanmayan:</strong> Son özetin dış imzayla (DSSE/Rekor) çapalanması.</p>
+</aside>
+
 <h2 id="calisma-sorulari-08">5. Kıdemli Mimari Tasarım Eleştirileri (Çalışılmış Çözümler)</h2>
 
 <div class="accordion-group">
@@ -354,6 +400,30 @@ DOĞRULAYICININ 3 SATIRLIK HESABI:
     <p>Doğrulama "sertifika <em>bugün</em> geçerli mi?" sorusunu değil, <em>"İmza atıldığı anda sertifika geçerli miydi?"</em> sorusunu yanıtlar. <code>cosign</code> imzayı attığı anda bunu halka açık, salt-eklemeli <strong>Rekor</strong> Merkle şeffaflık defterine kaydeder ve Rekor'dan kriptografik olarak imzalanmış bir zaman damgası + Merkle dahil-olma kanıtı alır. 2 yıl sonra doğrulayıcı üç şeyi kontrol eder: (1) İmza, sertifikadaki açık anahtarla matematiksel olarak tutarlı mı? (2) Sertifika Fulcio kök CA'sı tarafından mı imzalanmış? (3) Rekor'daki kriptografik zaman damgası, sertifikanın o 10 dakikalık <code>[NotBefore, NotAfter]</code> aralığının <em>içinde</em> mi? Üçü de evetse, özel anahtar çoktan yok edildiği için geçmişe dönük sahte imza basılamaz!</p>
   </div>
 </details>
+
+  <details>
+    <summary>Ekstra Destek — SLSA, in-toto/DSSE, Sigstore ve Reproducible Builds</summary>
+    <div class="details-body">
+      <ul class="support-list">
+        <li>
+          <span class="support-kind">Standart · OpenSSF</span>
+          <a href="https://slsa.dev/spec/v1.0/" target="_blank" rel="noopener noreferrer">SLSA v1.0 Specification (Build Levels L0–L3)</a>
+          <span class="support-meta">Yalıtılmış, sahtesi üretilemez inşa platformu (L3) şartlarının birincil kaynağı.</span>
+        </li>
+        <li>
+          <span class="support-kind">Kriptografik Belge · Sigstore</span>
+          <a href="https://docs.sigstore.dev/" target="_blank" rel="noopener noreferrer">Sigstore Docs — Cosign, Fulcio OIDC &amp; Rekor Transparency Log</a>
+          <span class="support-meta">Anahtarsız imzalama ve Merkle dahil-olma kanıtı mimarisi.</span>
+        </li>
+        <li>
+          <span class="support-kind">Klasik Makale · Turing Ödülü</span>
+          <a href="https://www.cs.cmu.edu/~rdriley/487/papers/Thompson_1984_ReflectionsonTrustingTrust.pdf" target="_blank" rel="noopener noreferrer">Ken Thompson (1984) — Reflections on Trusting Trust</a>
+          <span class="support-meta">Tekrarlanabilir derlemelerin (Reproducible Builds) neden doğduğunu anlatan 3 sayfalık başyapıt.</span>
+        </li>
+      </ul>
+    </div>
+  </details>
+
 </div>
 
         <nav class="pager-bar" aria-label="Bölüm geçişi">

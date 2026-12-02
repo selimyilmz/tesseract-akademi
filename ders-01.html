@@ -108,6 +108,34 @@
   </ol>
 </nav>
         
+<section class="warmup-section" aria-label="ÖN BİLGİ KÖPRÜSÜ // BU DERSE GİRMEDEN ÖNCE 30 SANİYEDE TEMEL TERİMLER">
+  <div class="warmup-label">ÖN BİLGİ KÖPRÜSÜ // BU DERSE GİRMEDEN ÖNCE 30 SANİYEDE TEMEL TERİMLER</div>
+  <p class="warmup-lead">Bu derste geçecek işletim sistemi yetki kavramlarını hiç bilmiyorsan önce şu 4 yapı taşını zihnine yerleştir:</p>
+  <div class="term-grid">
+  <div class="term-cell">
+    <div class="term-name">File Descriptor (FD)</div>
+    <span class="term-tr">Dosya Tanımlayıcısı</span>
+    <p>Bir sürecin açık tuttuğu dosya veya sokete çekirdeğin verdiği küçük tam sayı numarası (<code>0=stdin</code>, <code>1=stdout</code>, <code>3=açtığın ilk dosya</code>). Otel oda anahtarı kartı gibidir.</p>
+  </div>
+  <div class="term-cell">
+    <div class="term-name">inode</div>
+    <span class="term-tr">Dosya Kimlik Düğümü</span>
+    <p>Linux'ta dosyanın gerçek kimliği adı değil, diskteki <code>inode</code> numarasıdır; izinler, sahip (UID) ve boyut bu düğümde durur. İki farklı dosya adı (hard link) aynı inode'u gösterebilir.</p>
+  </div>
+  <div class="term-cell">
+    <div class="term-name">Ambient Authority</div>
+    <span class="term-tr">Çevresel (Otomatik) Yetki</span>
+    <p>Bir programın, çağıran kullanıcının tüm haklarını otomatik miras alması. Sadece JSON biçimlendiren küçük bir betiğin sırf senin hesabında çalıştığı için <code>~/.ssh</code> okuyabilmesi buna örnektir.</p>
+  </div>
+  <div class="term-cell">
+    <div class="term-name">Unix Domain Socket</div>
+    <span class="term-tr">Yerel Çekirdek Soketi</span>
+    <p>Ağ kartına çıkmadan aynı makinedeki iki süreç arasında (dosya sisteminde <code>.sock</code> dosyası gibi görünerek) yüksek hızlı ve çekirdek-kimlikli veri taşıyan boru.</p>
+  </div>
+  </div>
+</section>
+
+
 <h2 id="lampson-matrisi">1. Erişim Kontrolünün Matematiği: Lampson Matrisi (1971) — ACL vs. Capability</h2>
 <p>
   İşletim sistemi güvenliğindeki hemen her mekanizma, Butler Lampson'ın 1971'de tanımladığı tek bir soyut tabloya indirgenir: <strong>Erişim Kontrol Matrisi (Access Control Matrix)</strong>. Bu matriste her satır bir <strong>özneyi (Subject — kullanıcı veya süreç)</strong>, her sütun bir <strong>nesneyi (Object — dosya, soket, bellek sayfası, API)</strong>, kesişim hücresi ise o öznenin o nesne üzerindeki yetkilerini (<code>R, W, X, Connect</code>) gösterir.
@@ -349,6 +377,18 @@ PEKİ SO_PEERCRED NEDİR?
   <p>
     <strong>Neden Harika Bir Güvenlik İlkelidir?</strong> Süreç B'nin (ör. kafesteki ajanın) dosya sisteminde <code>secret.txt</code>'e erişim hakkı <em>sıfır</em> bile olsa (Mount Namespace tamamen boş olsa bile), Supervisor ona <code>SCM_RIGHTS</code> ile <em>yalnızca salt-okunur tek bir dosya</em> (Capability!) uzatabilir — ne bir klasör fazlası, ne yazma hakkı!
   </p>
+</aside>
+
+
+<aside class="lab-plate" aria-label="30 Saniyelik Güvenli Terminal Gözlemi: Ders 01">
+  <div class="lab-head">
+    <span>TERMİNALİNDE 30 SANİYEDE GÖZLEMLE // CANLI FD TABLOSU VE İNODE İZİNLERİ</span>
+    <span class="lab-badge">ZARARSIZ · SALT-OKUNUR · WSL2/LINUX</span>
+  </div>
+  <p><strong>Amaç:</strong> Kendi kabuğunun çekirdekteki açık dosya tanımlayıcılarını (<code>/proc/self/fd</code>) ve <code>/etc/passwd</code>'in gerçek <code>inode</code> + DAC izin bitlerini (<code>stat</code>) gözünle görmek.</p>
+  <pre><code>ls -l /proc/self/fd
+stat -c "inode=%i sahip=%u:%g izin=%a (%A) dosya=%n" /etc/passwd</code></pre>
+  <p><strong>Çıktı &amp; Yorum:</strong> İlk komut <code>0, 1, 2</code> (terminal) ve <code>3</code> (<code>ls</code>'in açtığı dizin) FD numaralarını gösterir. İkinci komut dosyanın gerçek kimliği olan <code>inode</code> numarasını ve <code>644 (-rw-r--r--)</code> DAC bitlerini basar. <strong>Doğrulanan:</strong> FD'lerin sürece özel tablo indeksleri olduğu.</p>
 </aside>
 
 <h2 id="mimari-denetim-01">6. Kıdemli Mühendis Mimari Denetim Vakaları (Çözümlü)</h2>

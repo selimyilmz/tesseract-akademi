@@ -108,6 +108,34 @@
   </ol>
 </nav>
         
+<section class="warmup-section" aria-label="0-TO-1 WARM-UP // CORE TERMS BEFORE YOU DIVE IN">
+  <div class="warmup-label">0-TO-1 WARM-UP // CORE TERMS BEFORE YOU DIVE IN</div>
+  <p class="warmup-lead">New to OS access control? Anchor these four building blocks before reading Chapter 01:</p>
+  <div class="term-grid">
+  <div class="term-cell">
+    <div class="term-name">File Descriptor (FD)</div>
+    <span class="term-tr">Per-process handle integer</span>
+    <p>A small non-negative integer (<code>0=stdin</code>, <code>1=stdout</code>, <code>3+</code>) indexing a process's open file/socket table — think of it as a hotel keycard.</p>
+  </div>
+  <div class="term-cell">
+    <div class="term-name">inode</div>
+    <span class="term-tr">Filesystem metadata node</span>
+    <p>A file's true identity on disk (holding owner UID, mode bits, and data block pointers); filenames merely point to inodes.</p>
+  </div>
+  <div class="term-cell">
+    <div class="term-name">Ambient Authority</div>
+    <span class="term-tr">Inherited user-wide power</span>
+    <p>Every program automatically inheriting all rights of the user who launched it — letting a tiny formatter script read <code>~/.ssh</code>.</p>
+  </div>
+  <div class="term-cell">
+    <div class="term-name">Unix Domain Socket</div>
+    <span class="term-tr">Local kernel IPC socket</span>
+    <p>High-speed local IPC endpoint (e.g., <code>/run/app.sock</code>) with kernel-verified peer credentials and zero NIC traffic.</p>
+  </div>
+  </div>
+</section>
+
+
 <h2 id="lampson-matrix">1. The Mathematics of Access Control: Lampson's Matrix (1971)</h2>
 <p>
   Nearly every OS protection mechanism reduces to Butler Lampson's 1971 <strong>Access Control Matrix</strong>: rows represent <strong>Subjects</strong> (processes/users), columns represent <strong>Objects</strong> (files, sockets, memory), and each cell holds the permitted operations. Because storing a giant sparse matrix directly is impractical, operating systems slice it one of two ways:
@@ -275,6 +303,17 @@ getsockopt(client_fd, SOL_SOCKET, SO_PEERCRED, &amp;cred, &amp;len);
 
 SO_PEERCRED: B calls getsockopt(sock, SOL_SOCKET, SO_PEERCRED, &amp;ucred).
 The kernel fills (pid, uid, gid) directly from the peer's task_struct at connect() time — UNFORGEABLE!</code></pre>
+</aside>
+
+
+<aside class="lab-plate" aria-label="30-Second Safe Terminal Lab: Chapter 01">
+  <div class="lab-head">
+    <span>30-SECOND TERMINAL LAB // LIVE FD TABLE &amp; INODE DAC BITS</span>
+    <span class="lab-badge">SAFE · READ-ONLY · WSL2/LINUX</span>
+  </div>
+  <pre><code>ls -l /proc/self/fd
+stat -c "inode=%i owner=%u:%g mode=%a (%A) file=%n" /etc/passwd</code></pre>
+  <p><strong>Interpretation:</strong> Inspects your process's open descriptor slots (<code>0, 1, 2, 3</code>) and the kernel inode + classic <code>644</code> DAC permission bits on disk.</p>
 </aside>
 
 <h2 id="exercises-01">6. Senior Design Critiques (Worked Solutions)</h2>

@@ -106,6 +106,34 @@
   </ol>
 </nav>
         
+<section class="warmup-section" aria-label="0-TO-1 WARM-UP // CORE TERMS BEFORE YOU DIVE IN">
+  <div class="warmup-label">0-TO-1 WARM-UP // CORE TERMS BEFORE YOU DIVE IN</div>
+  <p class="warmup-lead">Four core Linux memory & CPU accounting terms before reading Chapter 03:</p>
+  <div class="term-grid">
+  <div class="term-cell">
+    <div class="term-name">cgroup v2</div>
+    <span class="term-tr">Control Group v2</span>
+    <p>Unified kernel resource-accounting tree (<code>/sys/fs/cgroup</code>) capping collective RAM, CPU, and PIDs of an entire process subtree.</p>
+  </div>
+  <div class="term-cell">
+    <div class="term-name">Page Cache</div>
+    <span class="term-tr">In-RAM file cache</span>
+    <p>Kernel RAM buffering disk reads/writes (and <code>tmpfs</code> in <code>/tmp</code>) — all charged directly against <code>memory.max</code>!</p>
+  </div>
+  <div class="term-cell">
+    <div class="term-name">OOM Killer</div>
+    <span class="term-tr">Out-Of-Memory killer</span>
+    <p>Kernel safeguard terminating processes with <code>SIGKILL</code> when RAM limits are breached (<code>memory.oom.group=1</code> kills the whole scope atomically).</p>
+  </div>
+  <div class="term-cell">
+    <div class="term-name">CFS &amp; PSI</div>
+    <span class="term-tr">Scheduler &amp; stall telemetry</span>
+    <p><strong>CFS</strong> enforces CPU bandwidth quotas; <strong>PSI</strong> measures the exact percentage of time tasks stall waiting on RAM/CPU/IO.</p>
+  </div>
+  </div>
+</section>
+
+
 <h2 id="cgroup-v2-architecture">1. Why cgroup v1 Failed: Unified Hierarchy &amp; "No Internal Processes"</h2>
 <p>
   Per-process <code>setrlimit(2)</code> fails trivially against fork trees. Linux introduced <strong>cgroup v1</strong> in 2007, but allowing <code>memory</code> and <code>blkio</code> to live in separate trees broke buffered writeback accounting: when a background <code>kworker</code> flushed dirty page-cache pages to disk, the kernel could not reliably charge that I/O back to the originating cgroup.
@@ -213,6 +241,17 @@ cgroup v2 FIX:  Unified single hierarchy binds every dirty folio's mem_cgroup di
     <code>memory.pressure</code> reports <strong><code>some</code></strong> (fraction of time at least one task stalled) and <strong><code>full</code></strong> (fraction of time <em>all</em> tasks stalled simultaneously) across 10s/60s/300s windows. Fleet orchestrators like <code>systemd-oomd</code> terminate runaway jobs on PSI thresholds long before host lockup.
   </p>
 </div>
+
+
+<aside class="lab-plate" aria-label="30-Second Safe Terminal Lab: Chapter 03">
+  <div class="lab-head">
+    <span>30-SECOND TERMINAL LAB // LIVE CGROUP V2 PATH &amp; PSI COUNTERS</span>
+    <span class="lab-badge">SAFE · READ-ONLY · WSL2/LINUX</span>
+  </div>
+  <pre><code>cat /proc/self/cgroup
+cat /proc/pressure/memory</code></pre>
+  <p><strong>Interpretation:</strong> The <code>0::</code> prefix confirms unified cgroup v2 hierarchy, while <code>some</code> and <code>full</code> show real-time memory stall percentages.</p>
+</aside>
 
 <h2 id="exercises-03">4. Senior Design Critiques (Worked Solutions)</h2>
 <div class="accordion-group">

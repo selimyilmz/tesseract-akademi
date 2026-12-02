@@ -106,6 +106,34 @@
   </ol>
 </nav>
         
+<section class="warmup-section" aria-label="ÖN BİLGİ KÖPRÜSÜ // BU DERSE GİRMEDEN ÖNCE 30 SANİYEDE TEMEL TERİMLER">
+  <div class="warmup-label">ÖN BİLGİ KÖPRÜSÜ // BU DERSE GİRMEDEN ÖNCE 30 SANİYEDE TEMEL TERİMLER</div>
+  <p class="warmup-lead">Kaynak kotaları ve OOM kanıtına girmeden önce şu 4 temel Linux bellek/CPU kavramını 30 saniyede oturt:</p>
+  <div class="term-grid">
+  <div class="term-cell">
+    <div class="term-name">cgroup v2</div>
+    <span class="term-tr">Kaynak Kontrol Grubu</span>
+    <p>Süreç gruplarının toplam RAM, CPU ve süreç sayısına çekirdek düzeyinde tavan koyan tek birleşik ağaç (<code>/sys/fs/cgroup</code>).</p>
+  </div>
+  <div class="term-cell">
+    <div class="term-name">Page Cache</div>
+    <span class="term-tr">Dosya Sayfa Önbelleği</span>
+    <p>Linux'un diski hızlandırmak için okunan/yazılan dosyaları RAM'de tuttuğu alan. <code>/tmp</code> (tmpfs) dahil hepsi <code>memory.max</code> kotandan yer!</p>
+  </div>
+  <div class="term-cell">
+    <div class="term-name">OOM Killer</div>
+    <span class="term-tr">Bellek-Tükendi Öldürücüsü</span>
+    <p>Kafes <code>memory.max</code> sınırına çarptığında çekirdeğin zorla <code>SIGKILL</code> ile sonlandırdığı acil emniyet mekanizması (<code>memory.oom.group=1</code> tüm grubu atomik kapatır).</p>
+  </div>
+  <div class="term-cell">
+    <div class="term-name">CFS &amp; PSI</div>
+    <span class="term-tr">Adil Zamanlayıcı &amp; Basınç Ölçeri</span>
+    <p><strong>CFS</strong> CPU süresini paylaştıran çekirdek zamanlayıcısı; <strong>PSI</strong> ise işlerin bellek/CPU beklerken ne kadar donduğunu ölçen basınç göstergesidir.</p>
+  </div>
+  </div>
+</section>
+
+
 <h2 id="cgroup-v2-mimari">1. cgroup v1 Neden Çöktü? cgroup v2 ve "No Internal Processes" Kuralı</h2>
 <p>
   Klasik UNIX <code>setrlimit(2)</code> (<code>RLIMIT_AS</code>, <code>RLIMIT_CPU</code>) sınırları yalnızca <strong>tek bir sürece</strong> uygulanır; zararlı bir kod <code>fork()</code> ile 40 çocuk doğurup her birine 100 MiB ayırarak ana makineyi kolayca kilitler. Linux bu sorunu çözmek için 2007'de <strong>cgroup v1</strong>'i getirdi, ancak v1 kritik bir tasarım hatası taşıyordu: her denetleyici (<code>cpu</code>, <code>memory</code>, <code>blkio</code>) <strong>birbirinden bağımsız ayrı dizin ağaçları</strong> kurabiliyordu.
@@ -256,6 +284,18 @@ cgroup v2 ÇÖZÜMÜ (Tek Birleşik Hiyerarşi):
     <code>memory.pressure</code> iki satır basar: <strong><code>some</code></strong> (en az <em>bir</em> görev bellek beklediği için takıldığı zaman yüzdesi) ve <strong><code>full</code></strong> (cgroup'taki <em>tüm</em> görevlerin aynı anda bellek bekleyip hiçbir iş yapamadığı zaman yüzdesi — 10s, 60s, 300s ortalamalarıyla). Büyük bulut kümelerinde <code>systemd-oomd</code>, çekirdek OOM Killer'ın makineyi dondurmasını beklemeden <code>full avg10 &gt; %50</code> gibi PSI eşikleriyle sorunlu işi erken keser.
   </p>
 </div>
+
+
+<aside class="lab-plate" aria-label="30 Saniyelik Güvenli Terminal Gözlemi: Ders 03">
+  <div class="lab-head">
+    <span>TERMİNALİNDE 30 SANİYEDE GÖZLEMLE // CGROUP V2 YOLUN VE CANLI PSI METRİKLERİ</span>
+    <span class="lab-badge">ZARARSIZ · SALT-OKUNUR · WSL2/LINUX</span>
+  </div>
+  <p><strong>Amaç:</strong> Mevcut kabuğunun hangi cgroup v2 düğümünde yaşadığını (<code>0::/...</code> tek birleşik hiyerarşi!) ve sistemin anlık <strong>PSI</strong> bellek basıncını görmek.</p>
+  <pre><code>cat /proc/self/cgroup
+cat /proc/pressure/memory</code></pre>
+  <p><strong>Çıktı &amp; Yorum:</strong> Başındaki <code>0::</code>, sistemin cgroup v2 (tek birleşik ağaç) kullandığını doğrular; <code>some avg10=...</code> ve <code>full avg10=...</code> satırları son 10/60/300 saniyedeki bellek sıkışma yüzdesini gösterir. <strong>Henüz sınanmayan:</strong> Alt-scope delegasyonu ve OOM öldürme kanıtı.</p>
+</aside>
 
 <h2 id="mimari-denetim-03">4. Kıdemli Mühendis Mimari Denetim Vakaları (Çözümlü)</h2>
 <div class="accordion-group">

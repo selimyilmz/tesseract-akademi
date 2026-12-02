@@ -107,6 +107,34 @@
   </ol>
 </nav>
         
+<section class="warmup-section" aria-label="0-TO-1 WARM-UP // CORE TERMS BEFORE YOU DIVE IN">
+  <div class="warmup-label">0-TO-1 WARM-UP // CORE TERMS BEFORE YOU DIVE IN</div>
+  <p class="warmup-lead">Four cryptographic & supply-chain primitives behind tamper-evident evidence:</p>
+  <div class="term-grid">
+  <div class="term-cell">
+    <div class="term-name">SHA-256 (Hash)</div>
+    <span class="term-tr">One-way fingerprint</span>
+    <p>Compresses arbitrary bytes into a fixed 32-byte digest; flipping a single input bit completely scrambles the output.</p>
+  </div>
+  <div class="term-cell">
+    <div class="term-name">Digital Signature</div>
+    <span class="term-tr">Asymmetric proof</span>
+    <p>Signed with a secret <strong>private key</strong> and verified by anyone holding the <strong>public key</strong> — unforgeable without the secret.</p>
+  </div>
+  <div class="term-cell">
+    <div class="term-name">Canonicalization</div>
+    <span class="term-tr">Unique byte representation</span>
+    <p>Normalizing structured data so whitespace/key order never breaks signatures (bypassed cleanly by DSSE PAE).</p>
+  </div>
+  <div class="term-cell">
+    <div class="term-name">OIDC</div>
+    <span class="term-tr">OpenID Connect identity token</span>
+    <p>Short-lived signed JWT proving which user or CI workflow ran — used by Sigstore Fulcio to mint 10-minute certs.</p>
+  </div>
+  </div>
+</section>
+
+
 <h2 id="evidence-chain">1. Tamper-Evident Evidence: Hash Chains vs Merkle Trees</h2>
 <p>
   Writing <em>"all clean"</em> into a plain text log is not security evidence: any process with disk write access can delete or alter a line silently. Evidence engineering binds records cryptographically.
@@ -267,6 +295,23 @@ At 1,048,576 entries (2^20), proof size is still only 20 hashes (640 bytes)!</co
   </table>
 </div>
 
+
+<aside class="lab-plate" aria-label="30-Second Safe Terminal Lab: Chapter 08">
+  <div class="lab-head">
+    <span>30-SECOND TERMINAL LAB // DSSE PAE &amp; 1-CHAR HASH-CHAIN AVALANCHE</span>
+    <span class="lab-badge">SAFE · PURE PYTHON · WSL2/LINUX</span>
+  </div>
+  <pre><code>python3 -c '
+import hashlib
+pae = lambda t, b: f"DSSEv1 {len(t)} {t} {len(b)} ".encode() + b
+print("PAE:", pae("application/vnd.in-toto+json", b"{\"ok\":true}"))
+h1 = hashlib.sha256(b"0"*64 + b"event1:clean").hexdigest()
+h2 = hashlib.sha256(b"0"*64 + b"event1:Clean").hexdigest()
+print("orig    :", h1[:24], "\ntampered:", h2[:24])
+'</code></pre>
+  <p><strong>Interpretation:</strong> Prints exact DSSE PAE framing and demonstrates how a single case flip cascades through the SHA-256 chain.</p>
+</aside>
+
 <h2 id="exercises-08">5. Senior Architecture Design Critiques (Worked Solutions)</h2>
 
 <div class="accordion-group">
@@ -290,6 +335,30 @@ At 1,048,576 entries (2^20), proof size is still only 20 hashes (640 bytes)!</co
     <p>Verification checks validity <em>at signing time</em>, not today: (1) signature matches the certificate's public key, (2) certificate chains to Fulcio's root CA, and (3) Rekor's signed timestamp + Merkle inclusion proof proves the signature was logged inside the certificate's 10-minute <code>[NotBefore, NotAfter]</code> window, after which the ephemeral private key was destroyed.</p>
   </div>
 </details>
+
+  <details>
+    <summary>Extra Support — SLSA, in-toto/DSSE, Sigstore &amp; Reproducible Builds</summary>
+    <div class="details-body">
+      <ul class="support-list">
+        <li>
+          <span class="support-kind">Standard · OpenSSF</span>
+          <a href="https://slsa.dev/spec/v1.0/" target="_blank" rel="noopener noreferrer">SLSA v1.0 Specification</a>
+          <span class="support-meta">Authoritative definition of isolated, non-falsifiable L3 build platforms.</span>
+        </li>
+        <li>
+          <span class="support-kind">Primary Docs · Sigstore</span>
+          <a href="https://docs.sigstore.dev/" target="_blank" rel="noopener noreferrer">Sigstore Docs — Cosign, Fulcio &amp; Rekor</a>
+          <span class="support-meta">Keyless OIDC signing and Merkle transparency log verification.</span>
+        </li>
+        <li>
+          <span class="support-kind">Classic Paper · Turing Award</span>
+          <a href="https://www.cs.cmu.edu/~rdriley/487/papers/Thompson_1984_ReflectionsonTrustingTrust.pdf" target="_blank" rel="noopener noreferrer">Ken Thompson (1984) — Reflections on Trusting Trust</a>
+          <span class="support-meta">The seminal 3-page lecture motivating Reproducible Builds.</span>
+        </li>
+      </ul>
+    </div>
+  </details>
+
 </div>
 
         <nav class="pager-bar" aria-label="Chapter navigation">

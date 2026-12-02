@@ -107,6 +107,34 @@
   </ol>
 </nav>
         
+<section class="warmup-section" aria-label="ÖN BİLGİ KÖPRÜSÜ // BU DERSE GİRMEDEN ÖNCE 30 SANİYEDE TEMEL TERİMLER">
+  <div class="warmup-label">ÖN BİLGİ KÖPRÜSÜ // BU DERSE GİRMEDEN ÖNCE 30 SANİYEDE TEMEL TERİMLER</div>
+  <p class="warmup-lead">CPU mimarisi ve sistem çağrıları sana yeni geliyorsa bu 4 kart Ders 04'ün tamamını berraklaştırır:</p>
+  <div class="term-grid">
+  <div class="term-cell">
+    <div class="term-name">Ring 3 vs Ring 0</div>
+    <span class="term-tr">Kullanıcı Alanı vs Çekirdek Modu</span>
+    <p>İşlemcinin donanımsal ayrıcalık halkaları: Sıradan uygulamalar (Python/Node) <strong>Ring 3</strong>'te yaşar, donanıma dokunamaz; yalnızca Linux çekirdeği <strong>Ring 0</strong>'da çalışır.</p>
+  </div>
+  <div class="term-cell">
+    <div class="term-name">CPU Yazmacı (Register)</div>
+    <span class="term-tr">İşlemci İçi Hızlı Cep (RAX, RDI, RSI)</span>
+    <p>RAM'den ~100 kat hızlı, CPU'nun kendi içindeki 64-bitlik veri kutuları. Bir sistem çağrısında çağrı numarası <code>RAX</code>'a, ilk 6 argüman <code>RDI, RSI, RDX, R10, R8, R9</code>'a konur.</p>
+  </div>
+  <div class="term-cell">
+    <div class="term-name">Syscall</div>
+    <span class="term-tr">Sistem Çağrısı</span>
+    <p>Ring 3'teki bir programın çekirdekten hizmet (dosya aç, ağ kur, süreç doğur) istemek için çalıştırdığı tek kapı komutu. Linux'ta ~350+ syscall vardır.</p>
+  </div>
+  <div class="term-cell">
+    <div class="term-name">ABI & cBPF</div>
+    <span class="term-tr">İkili Arayüz & Klasik BPF Baytkodu</span>
+    <p><strong>ABI</strong>, program ile çekirdeğin hangi yazmaçta ne beklediğini belirleyen sözleşmedir. <strong>cBPF</strong> ise çekirdeğin her syscall önünde çalıştırdığı döngüsüz, 32-bitlik mini karar filtresidir.</p>
+  </div>
+  </div>
+</section>
+
+
 <h2 id="seccomp-cekirdek-yapisi">1. Ring 3 → Ring 0 Geçişi ve <code>struct seccomp_data</code> İkili Yerleşimi</h2>
 <p>
   Linux'ta bir kullanıcı alanı süreci (Ring 3) çekirdekten hizmet istediğinde — örneğin dosya açmak veya soket kurmak — CPU üzerinde <code>syscall</code> makine komutunu yürütür. Donanım, ayrıcalık düzeyini Ring 0'a çevirir, kullanıcı dönüş adresini <code>RCX</code> yazmacına, bayrakları <code>R11</code>'e kaydeder ve <code>MSR_LSTAR</code> (Model-Specific Register) içindeki çekirdek giriş noktasına (<code>entry_SYSCALL_64</code>) atlar. Çekirdek henüz <code>sys_call_table[rax]</code> tablosundaki gerçek C fonksiyonunu (ör. <code>__x64_sys_openat</code>) çağırmadan hemen önce, <code>syscall_trace_enter()</code> içinde <strong>Seccomp-BPF</strong> kancasını çalıştırır.
@@ -265,6 +293,69 @@
   <strong><code>SECCOMP_FILTER_FLAG_TSYNC</code> Uyarısı:</strong> Normalde <code>seccomp()</code> yalnızca çağıran thread'e ve gelecekteki <code>clone()</code> çocuklarına uygulanır; halihazırda çalışmakta olan kardeş thread'lere uygulanmaz. Çok-thread'li bir süreçte filtre yükleniyorsa <code>TSYNC</code> bayrağı şarttır (Bubblewrap tek thread iken <code>execve</code> öncesi <code>--seccomp FD</code> yüklediği için tüm kafes ağacı baştan korunur).
 </p>
 
+
+<figure class="diagram-plate">
+  <svg viewBox="0 0 720 230" role="img" aria-labelledby="svg-ch04-tr-title">
+    <title id="svg-ch04-tr-title">Ring 3 syscall'dan MSR_LSTAR ve Seccomp-BPF üzerinden Ring 0 çekirdeğe akış</title>
+    <defs>
+      <marker id="arr-04-tr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#121311"/>
+      </marker>
+    </defs>
+    <!-- Ring 3 Box -->
+    <rect x="10" y="28" width="150" height="125" fill="#FAF8F3" stroke="#121311" stroke-width="1.5"/>
+    <text x="20" y="48" font-family="monospace" font-size="11" font-weight="700" fill="#484640">RING 3 (AJAN)</text>
+    <text x="20" y="70" font-family="monospace" font-size="11" fill="#121311">RAX = 257 (nr)</text>
+    <text x="20" y="88" font-family="monospace" font-size="11" fill="#121311">RDI..R9 = args</text>
+    <rect x="22" y="106" width="124" height="30" fill="#141513"/>
+    <text x="36" y="125" font-family="monospace" font-size="12" font-weight="700" fill="#5ED39B">syscall</text>
+
+    <!-- Arrow 1 -->
+    <line x1="160" y1="90" x2="195" y2="90" stroke="#121311" stroke-width="2" marker-end="url(#arr-04-tr)"/>
+    <text x="163" y="78" font-family="monospace" font-size="9.5" fill="#484640">LSTAR</text>
+
+    <!-- struct seccomp_data -->
+    <rect x="200" y="28" width="155" height="125" fill="#F3EFE6" stroke="#121311" stroke-width="1.5"/>
+    <text x="210" y="48" font-family="monospace" font-size="11" font-weight="700" fill="#121311">seccomp_data (64B)</text>
+    <text x="210" y="70" font-family="monospace" font-size="10.5" fill="#121311">[0]  nr (4B)</text>
+    <text x="210" y="88" font-family="monospace" font-size="10.5" fill="#121311">[4]  arch (4B)</text>
+    <text x="210" y="106" font-family="monospace" font-size="10.5" fill="#121311">[8]  RIP (8B)</text>
+    <text x="210" y="124" font-family="monospace" font-size="10.5" fill="#121311">[16] args[0..5]</text>
+    <text x="210" y="143" font-family="sans-serif" font-size="10" fill="#B02B16">Pointer okunmaz!</text>
+
+    <!-- Arrow 2 -->
+    <line x1="355" y1="90" x2="388" y2="90" stroke="#121311" stroke-width="2" marker-end="url(#arr-04-tr)"/>
+
+    <!-- cBPF Filter Stack -->
+    <rect x="392" y="28" width="150" height="125" fill="#E6EFE9" stroke="#1B563B" stroke-width="1.5"/>
+    <text x="402" y="48" font-family="monospace" font-size="11" font-weight="700" fill="#1B563B">cBPF FİLTRE YIĞINI</text>
+    <text x="402" y="68" font-family="monospace" font-size="10.5" fill="#121311">1. arch == x86_64?</text>
+    <text x="402" y="86" font-family="monospace" font-size="10.5" fill="#121311">2. nr &lt; 0x40000000?</text>
+    <text x="402" y="104" font-family="monospace" font-size="10.5" fill="#121311">3. alt-32-bit maske</text>
+    <text x="402" y="126" font-family="sans-serif" font-size="10.5" font-weight="700" fill="#1B563B">En katı karar kazanır!</text>
+
+    <!-- Branch ALLOW -> Ring 0 -->
+    <line x1="542" y1="68" x2="578" y2="68" stroke="#1B563B" stroke-width="2" marker-end="url(#arr-04-tr)"/>
+    <text x="545" y="60" font-family="monospace" font-size="9.5" fill="#1B563B">ALLOW</text>
+    <rect x="582" y="28" width="128" height="72" fill="#FAF8F3" stroke="#1B563B" stroke-width="1.5"/>
+    <text x="592" y="50" font-family="monospace" font-size="11" font-weight="700" fill="#1B563B">RING 0 ÇEKİRDEK</text>
+    <text x="592" y="70" font-family="monospace" font-size="10.5" fill="#121311">sys_call_table</text>
+    <text x="592" y="88" font-family="monospace" font-size="10.5" fill="#121311">[rax] çalışır</text>
+
+    <!-- Branch DENY -->
+    <line x1="542" y1="122" x2="578" y2="122" stroke="#B02B16" stroke-width="2" marker-end="url(#arr-04-tr)"/>
+    <rect x="582" y="108" width="128" height="45" fill="#F8E9E6" stroke="#B02B16" stroke-width="1.5"/>
+    <text x="592" y="127" font-family="monospace" font-size="11" font-weight="700" fill="#B02B16">KILL / EPERM</text>
+    <text x="592" y="143" font-family="monospace" font-size="10" fill="#B02B16">veya ENOSYS</text>
+
+    <!-- Bottom bar -->
+    <rect x="10" y="175" width="700" height="42" fill="#141513"/>
+    <text x="24" y="194" font-family="monospace" font-size="11" fill="#5ED39B">ÖNCELİK: KILL_PROCESS &gt; KILL_THREAD &gt; TRAP &gt; ERRNO &gt; USER_NOTIF &gt; TRACE &gt; LOG &gt; ALLOW</text>
+    <text x="24" y="210" font-family="sans-serif" font-size="11" fill="#F3EFE6">Not: io_uring halka tamponları bu kapıdan geçmez -&gt; bu yüzden io_uring_setup koşulsuz yasaktır!</text>
+  </svg>
+  <figcaption>Şekil 4.1 — Her sistem çağrısı gerçek çekirdek fonksiyonuna (sys_call_table) ulaşmadan önce Seccomp-BPF kapısından geçer.</figcaption>
+</figure>
+
 <h2 id="alti-seccomp-kacisi">3. Altı Gerçek Seccomp-BPF Kaçış Sınıfı ve Çekirdek Anatomisi</h2>
 <p>
   Seccomp filtresi yazmak kolay, <em>delinmeyen</em> Seccomp filtresi yazmak zordur. Aşağıdaki 6 kaçış sınıfının her biri gerçek dünya güvenlik denetimlerinde (Docker/runc, Chrome, gVisor ve Tesseract'ın kendi 2. ve 5. denetim turlarında!) keşfedilmiştir:
@@ -382,6 +473,17 @@
   </ul>
 </div>
 
+
+<aside class="lab-plate" aria-label="30 Saniyelik Güvenli Terminal Gözlemi: Ders 04">
+  <div class="lab-head">
+    <span>TERMİNALİNDE 30 SANİYEDE GÖZLEMLE // BİR SÜRECİN SECCOMP &amp; NO_NEW_PRIVS DURUMU</span>
+    <span class="lab-badge">ZARARSIZ · SALT-OKUNUR · WSL2/LINUX</span>
+  </div>
+  <p><strong>Amaç:</strong> Çekirdeğin herhangi bir süreçte Seccomp modunu (<code>0=kapalı, 1=strict, 2=BPF filtresi</code>) ve <code>NoNewPrivs</code> bitini <code>/proc/self/status</code> içinde nasıl raporladığını görmek.</p>
+  <pre><code>grep -E '^(NoNewPrivs|Seccomp|Seccomp_filters):' /proc/self/status</code></pre>
+  <p><strong>Çıktı &amp; Yorum:</strong> Normal kabukta <code>NoNewPrivs: 0</code>, <code>Seccomp: 0</code> görürsün. Tesseract kafesi içinde aynı komut çalıştırıldığında <code>NoNewPrivs: 1</code>, <code>Seccomp: 2</code> ve <code>Seccomp_filters: 1</code> (veya daha fazla) olarak mühürlü çıkar! <strong>Henüz sınanmayan:</strong> Profildeki tekil syscall kurallarının negatif testi.</p>
+</aside>
+
 <h2 id="calisma-sorulari-04">5. Kıdemli Mimari Tasarım Eleştirileri (Çalışılmış Çözümler)</h2>
 
 <div class="accordion-group">
@@ -415,6 +517,30 @@
     </ul>
   </div>
 </details>
+
+  <details>
+    <summary>Ekstra Destek — Seccomp-BPF Video, Man Pages ve Etkileşimli Lablar</summary>
+    <div class="details-body">
+      <ul class="support-list">
+        <li>
+          <span class="support-kind">Man Page · Birincil Kaynak</span>
+          <a href="https://man7.org/linux/man-pages/man2/seccomp.2.html" target="_blank" rel="noopener noreferrer">seccomp(2) — Michael Kerrisk Linux Manual Pages</a>
+          <span class="support-meta">struct seccomp_data, dönüş öncelik tablosu, TSYNC ve USER_NOTIF TOCTOU uyarısının resmi kaynağı.</span>
+        </li>
+        <li>
+          <span class="support-kind">İnteraktif Lab · Ücretsiz</span>
+          <a href="https://pwn.college/system-security/sandboxing/" target="_blank" rel="noopener noreferrer">pwn.college — System Security: Sandboxing &amp; Seccomp Modülü</a>
+          <span class="support-meta">Gerçek Seccomp filtrelerini tarayıcı/terminalde delme ve sertleştirme pratiği.</span>
+        </li>
+        <li>
+          <span class="support-kind">Makale · Google Security</span>
+          <a href="https://security.googleblog.com/2023/06/learnings-from-kctf-vrps-42-linux.html" target="_blank" rel="noopener noreferrer">Google Security Blog — Why io_uring Was Restricted in ChromeOS &amp; Android</a>
+          <span class="support-meta">io_uring'in Linux çekirdek ödül programındaki yüksek risk payı ve kapatılma gerekçesi.</span>
+        </li>
+      </ul>
+    </div>
+  </details>
+
 </div>
 
         <nav class="pager-bar" aria-label="Bölüm geçişi">

@@ -107,6 +107,34 @@
   </ol>
 </nav>
         
+<section class="warmup-section" aria-label="0-TO-1 WARM-UP // CORE TERMS BEFORE YOU DIVE IN">
+  <div class="warmup-label">0-TO-1 WARM-UP // CORE TERMS BEFORE YOU DIVE IN</div>
+  <p class="warmup-lead">If CPU privilege rings and registers are new to you, read these four cards first:</p>
+  <div class="term-grid">
+  <div class="term-cell">
+    <div class="term-name">Ring 3 vs Ring 0</div>
+    <span class="term-tr">User space vs Kernel mode</span>
+    <p>Hardware privilege rings: apps (Python/Node) run unprivileged in <strong>Ring 3</strong>; only the Linux kernel executes privileged instructions in <strong>Ring 0</strong>.</p>
+  </div>
+  <div class="term-cell">
+    <div class="term-name">CPU Register</div>
+    <span class="term-tr">On-chip 64-bit slot (RAX, RDI, RSI)</span>
+    <p>Fastest storage directly inside the CPU. On x86_64 syscalls, <code>RAX</code> carries the syscall number and <code>RDI..R9</code> carry up to 6 integer arguments.</p>
+  </div>
+  <div class="term-cell">
+    <div class="term-name">Syscall</div>
+    <span class="term-tr">System Call boundary</span>
+    <p>The sole controlled gate through which Ring 3 asks the kernel to open files, spawn processes, or send packets (~350+ syscalls on Linux).</p>
+  </div>
+  <div class="term-cell">
+    <div class="term-name">ABI & cBPF</div>
+    <span class="term-tr">Binary contract & filter bytecode</span>
+    <p>An <strong>ABI</strong> fixes register/calling conventions; <strong>cBPF</strong> is the loop-free 32-bit filter bytecode run inside the kernel before every syscall.</p>
+  </div>
+  </div>
+</section>
+
+
 <h2 id="seccomp-data-layout">1. Ring 3 → Ring 0 Entry &amp; Binary Layout of <code>struct seccomp_data</code></h2>
 <p>
   Whenever a user-space process (Ring 3) requests a kernel service on x86_64, the CPU executes the <code>syscall</code> instruction. Hardware elevates privilege to Ring 0, saves the user return RIP in <code>RCX</code> and flags in <code>R11</code>, and jumps to the kernel handler pointed to by <code>MSR_LSTAR</code> (<code>entry_SYSCALL_64</code>). Before dispatching through <code>sys_call_table[rax]</code> to the actual C handler (e.g., <code>__x64_sys_openat</code>), <code>syscall_trace_enter()</code> invokes the <strong>Seccomp-BPF</strong> hook.
@@ -252,6 +280,61 @@
   <strong><code>SECCOMP_FILTER_FLAG_TSYNC</code> Note:</strong> By default, <code>seccomp()</code> applies only to the calling thread and future children. Multithreaded callers must pass <code>TSYNC</code> to synchronize sibling threads (Bubblewrap loads <code>--seccomp FD</code> while single-threaded immediately before <code>execve</code>, protecting the entire sandbox tree from birth).
 </p>
 
+
+<figure class="diagram-plate">
+  <svg viewBox="0 0 720 230" role="img" aria-labelledby="svg-ch04-en-title">
+    <title id="svg-ch04-en-title">Syscall flow from Ring 3 through MSR_LSTAR and Seccomp-BPF to Ring 0</title>
+    <defs>
+      <marker id="arr-04-en" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#121311"/>
+      </marker>
+    </defs>
+    <rect x="10" y="28" width="150" height="125" fill="#FAF8F3" stroke="#121311" stroke-width="1.5"/>
+    <text x="20" y="48" font-family="monospace" font-size="11" font-weight="700" fill="#484640">RING 3 (AGENT)</text>
+    <text x="20" y="70" font-family="monospace" font-size="11" fill="#121311">RAX = 257 (nr)</text>
+    <text x="20" y="88" font-family="monospace" font-size="11" fill="#121311">RDI..R9 = args</text>
+    <rect x="22" y="106" width="124" height="30" fill="#141513"/>
+    <text x="36" y="125" font-family="monospace" font-size="12" font-weight="700" fill="#5ED39B">syscall</text>
+
+    <line x1="160" y1="90" x2="195" y2="90" stroke="#121311" stroke-width="2" marker-end="url(#arr-04-en)"/>
+    <text x="163" y="78" font-family="monospace" font-size="9.5" fill="#484640">LSTAR</text>
+
+    <rect x="200" y="28" width="155" height="125" fill="#F3EFE6" stroke="#121311" stroke-width="1.5"/>
+    <text x="210" y="48" font-family="monospace" font-size="11" font-weight="700" fill="#121311">seccomp_data (64B)</text>
+    <text x="210" y="70" font-family="monospace" font-size="10.5" fill="#121311">[0]  nr (4B)</text>
+    <text x="210" y="88" font-family="monospace" font-size="10.5" fill="#121311">[4]  arch (4B)</text>
+    <text x="210" y="106" font-family="monospace" font-size="10.5" fill="#121311">[8]  RIP (8B)</text>
+    <text x="210" y="124" font-family="monospace" font-size="10.5" fill="#121311">[16] args[0..5]</text>
+    <text x="210" y="143" font-family="sans-serif" font-size="10" fill="#B02B16">No pointer deref!</text>
+
+    <line x1="355" y1="90" x2="388" y2="90" stroke="#121311" stroke-width="2" marker-end="url(#arr-04-en)"/>
+
+    <rect x="392" y="28" width="150" height="125" fill="#E6EFE9" stroke="#1B563B" stroke-width="1.5"/>
+    <text x="402" y="48" font-family="monospace" font-size="11" font-weight="700" fill="#1B563B">cBPF FILTER STACK</text>
+    <text x="402" y="68" font-family="monospace" font-size="10.5" fill="#121311">1. arch == x86_64?</text>
+    <text x="402" y="86" font-family="monospace" font-size="10.5" fill="#121311">2. nr &lt; 0x40000000?</text>
+    <text x="402" y="104" font-family="monospace" font-size="10.5" fill="#121311">3. low-32-bit mask</text>
+    <text x="402" y="126" font-family="sans-serif" font-size="10.5" font-weight="700" fill="#1B563B">Strictest action wins!</text>
+
+    <line x1="542" y1="68" x2="578" y2="68" stroke="#1B563B" stroke-width="2" marker-end="url(#arr-04-en)"/>
+    <text x="545" y="60" font-family="monospace" font-size="9.5" fill="#1B563B">ALLOW</text>
+    <rect x="582" y="28" width="128" height="72" fill="#FAF8F3" stroke="#1B563B" stroke-width="1.5"/>
+    <text x="592" y="50" font-family="monospace" font-size="11" font-weight="700" fill="#1B563B">RING 0 KERNEL</text>
+    <text x="592" y="70" font-family="monospace" font-size="10.5" fill="#121311">sys_call_table</text>
+    <text x="592" y="88" font-family="monospace" font-size="10.5" fill="#121311">[rax] executes</text>
+
+    <line x1="542" y1="122" x2="578" y2="122" stroke="#B02B16" stroke-width="2" marker-end="url(#arr-04-en)"/>
+    <rect x="582" y="108" width="128" height="45" fill="#F8E9E6" stroke="#B02B16" stroke-width="1.5"/>
+    <text x="592" y="127" font-family="monospace" font-size="11" font-weight="700" fill="#B02B16">KILL / EPERM</text>
+    <text x="592" y="143" font-family="monospace" font-size="10" fill="#B02B16">or ENOSYS</text>
+
+    <rect x="10" y="175" width="700" height="42" fill="#141513"/>
+    <text x="24" y="194" font-family="monospace" font-size="11" fill="#5ED39B">PRECEDENCE: KILL_PROCESS &gt; KILL_THREAD &gt; TRAP &gt; ERRNO &gt; USER_NOTIF &gt; TRACE &gt; LOG &gt; ALLOW</text>
+    <text x="24" y="210" font-family="sans-serif" font-size="11" fill="#F3EFE6">Note: io_uring ring ops bypass this gate -&gt; io_uring_setup is unconditionally blocked!</text>
+  </svg>
+  <figcaption>Figure 4.1 — Every syscall passes through the Seccomp-BPF filter stack before reaching sys_call_table[rax].</figcaption>
+</figure>
+
 <h2 id="six-seccomp-escapes">3. Six Real Seccomp-BPF Escape Classes</h2>
 
 <h3>3.1. Escape 1 — <code>int 0x80</code> (32-bit IA32 Compatibility ABI)</h3>
@@ -347,6 +430,16 @@
   </ul>
 </div>
 
+
+<aside class="lab-plate" aria-label="30-Second Safe Terminal Lab: Chapter 04">
+  <div class="lab-head">
+    <span>30-SECOND TERMINAL LAB // CHECKING SECCOMP &amp; NONEWPRIVS IN /PROC</span>
+    <span class="lab-badge">SAFE · READ-ONLY · WSL2/LINUX</span>
+  </div>
+  <pre><code>grep -E '^(NoNewPrivs|Seccomp|Seccomp_filters):' /proc/self/status</code></pre>
+  <p><strong>Interpretation:</strong> Shows <code>0</code> in a normal shell versus <code>NoNewPrivs: 1</code> and <code>Seccomp: 2</code> (BPF filter mode) inside a confined Tesseract sandbox.</p>
+</aside>
+
 <h2 id="exercises-04">5. Senior Architecture Design Critiques (Worked Solutions)</h2>
 
 <div class="accordion-group">
@@ -370,6 +463,30 @@
     <p>Three reasons: (1) Eliminates filesystem TOCTOU/symlink races and leftover temporary files in shared <code>/tmp</code>; (2) <code>F_SEAL_WRITE | F_SEAL_SEAL</code> provides a kernel-enforced immutability guarantee that the exact bytes whose SHA-256 digest was verified are bit-for-bit identical to the bytes loaded into the kernel; (3) Automatic kernel reclamation even if the supervisor dies via <code>SIGKILL</code>.</p>
   </div>
 </details>
+
+  <details>
+    <summary>Extra Support — Seccomp-BPF Primary Docs, Labs &amp; Papers</summary>
+    <div class="details-body">
+      <ul class="support-list">
+        <li>
+          <span class="support-kind">Man Page · Primary</span>
+          <a href="https://man7.org/linux/man-pages/man2/seccomp.2.html" target="_blank" rel="noopener noreferrer">seccomp(2) — Linux Manual Pages</a>
+          <span class="support-meta">Authoritative reference for struct seccomp_data, return action precedence, TSYNC, and USER_NOTIF TOCTOU.</span>
+        </li>
+        <li>
+          <span class="support-kind">Interactive Lab · Free</span>
+          <a href="https://pwn.college/system-security/sandboxing/" target="_blank" rel="noopener noreferrer">pwn.college — Sandboxing &amp; Seccomp Dojo</a>
+          <span class="support-meta">Hands-on Seccomp filter auditing and escape exercises.</span>
+        </li>
+        <li>
+          <span class="support-kind">Security Post-Mortem</span>
+          <a href="https://security.googleblog.com/2023/06/learnings-from-kctf-vrps-42-linux.html" target="_blank" rel="noopener noreferrer">Google Security Blog — Learnings from kCTF VRPs &amp; io_uring</a>
+          <span class="support-meta">Why io_uring accounted for ~60% of 2023 kernel exploit payouts.</span>
+        </li>
+      </ul>
+    </div>
+  </details>
+
 </div>
 
         <nav class="pager-bar" aria-label="Chapter navigation">

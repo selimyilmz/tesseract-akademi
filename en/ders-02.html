@@ -107,6 +107,34 @@
   </ol>
 </nav>
         
+<section class="warmup-section" aria-label="0-TO-1 WARM-UP // CORE TERMS BEFORE YOU DIVE IN">
+  <div class="warmup-label">0-TO-1 WARM-UP // CORE TERMS BEFORE YOU DIVE IN</div>
+  <p class="warmup-lead">Four foundational Linux building blocks behind every container and Bubblewrap sandbox:</p>
+  <div class="term-grid">
+  <div class="term-cell">
+    <div class="term-name">Process & PID</div>
+    <span class="term-tr">Running program ID</span>
+    <p>Each running program is a kernel task with a numeric <code>PID</code>; <code>PID 1</code> acts as the reaper of orphaned descendants.</p>
+  </div>
+  <div class="term-cell">
+    <div class="term-name">Namespace</div>
+    <span class="term-tr">Kernel resource view</span>
+    <p>Partitions global kernel tables (PIDs, mounts, network, UIDs) so a process only sees its own private slice of the machine.</p>
+  </div>
+  <div class="term-cell">
+    <div class="term-name">Mount Point & VFS</div>
+    <span class="term-tr">Unified directory tree</span>
+    <p>Linux attaches every filesystem under a single <code>/</code> tree; a <code>bind mount</code> mirrors one directory subtree at another path.</p>
+  </div>
+  <div class="term-cell">
+    <div class="term-name">Symlink</div>
+    <span class="term-tr">Path redirect file</span>
+    <p>A special file pointing to another pathname — a classic trap when privileged setup code follows attacker-planted links.</p>
+  </div>
+  </div>
+</section>
+
+
 <h2 id="eight-namespaces">1. No "Container" in Linux: <code>nsproxy</code>, <code>user_ns</code> &amp; 8 Namespaces</h2>
 <p>
   Each Linux <code>struct task_struct</code> points to a <code>struct nsproxy</code> referencing isolated kernel tables—while <strong>User Namespace</strong> lives inside <code>struct cred → user_ns</code> because every other namespace records its <em>owning user_ns</em> for capability checks (<code>ns_capable</code>).
@@ -217,6 +245,44 @@ Why pivot_root() is bulletproof: it swaps the namespace root AND calls umount2(o
 completely detaching the host filesystem tree so there is nothing above "/" left to climb to!</code></pre>
 </aside>
 
+
+<figure class="diagram-plate">
+  <svg viewBox="0 0 720 265" role="img" aria-labelledby="svg-ch02-en-title">
+    <title id="svg-ch02-en-title">Comparison of chroot escape versus pivot_root + umount2(MNT_DETACH)</title>
+    <defs>
+      <marker id="arr-02-red-en" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#B02B16"/>
+      </marker>
+    </defs>
+    <rect x="10" y="10" width="340" height="245" fill="#F8E9E6" stroke="#B02B16" stroke-width="1.5"/>
+    <text x="24" y="34" font-family="monospace" font-size="12" font-weight="700" fill="#B02B16">A) CHROOT (ESCAPABLE)</text>
+    <rect x="30" y="50" width="300" height="44" fill="#FAF8F3" stroke="#121311"/>
+    <text x="42" y="70" font-family="monospace" font-size="12" font-weight="700" fill="#121311">Real Host Root: /</text>
+    <text x="42" y="86" font-family="sans-serif" font-size="11" fill="#484640">/etc/shadow &amp; ~/.ssh remain mounted above!</text>
+    <rect x="55" y="116" width="250" height="42" fill="#FAF8F3" stroke="#484640"/>
+    <text x="67" y="135" font-family="monospace" font-size="12" fill="#121311">fs-&gt;pwd = /cage</text>
+    <text x="67" y="150" font-family="sans-serif" font-size="11" fill="#B02B16">chdir("..") climbs straight past!</text>
+    <rect x="85" y="180" width="190" height="38" fill="#FAF8F3" stroke="#B02B16" stroke-dasharray="4 3"/>
+    <text x="97" y="203" font-family="monospace" font-size="12" fill="#B02B16">fs-&gt;root = /cage/sub</text>
+    <path d="M 180 116 L 180 96" stroke="#B02B16" stroke-width="2" marker-end="url(#arr-02-red-en)"/>
+    <text x="24" y="242" font-family="sans-serif" font-size="11" fill="#B02B16">Because pwd != root, ".." never stops!</text>
+
+    <rect x="370" y="10" width="340" height="245" fill="#E6EFE9" stroke="#1B563B" stroke-width="1.5"/>
+    <text x="384" y="34" font-family="monospace" font-size="12" font-weight="700" fill="#1B563B">B) PIVOT_ROOT + MNT_DETACH (BWRAP)</text>
+    <rect x="390" y="50" width="300" height="44" fill="#FAF8F3" stroke="#1B563B" stroke-width="1.5"/>
+    <text x="402" y="70" font-family="monospace" font-size="12" font-weight="700" fill="#1B563B">New Sandbox Root: / (tmpfs + Wolfi)</text>
+    <text x="402" y="86" font-family="sans-serif" font-size="11" fill="#484640">Read-only minimal runtime + /workspace only</text>
+    <rect x="390" y="126" width="300" height="52" fill="#EAE4D7" stroke="#5D5A52" stroke-dasharray="5 4"/>
+    <text x="402" y="148" font-family="monospace" font-size="12" fill="#5D5A52">Old Host Root -&gt; umount2(MNT_DETACH)</text>
+    <text x="402" y="166" font-family="sans-serif" font-size="11" fill="#5D5A52">COMPLETELY DETACHED from mount namespace!</text>
+    <line x1="405" y1="110" x2="675" y2="110" stroke="#1B563B" stroke-width="2" stroke-dasharray="6 4"/>
+    <text x="384" y="210" font-family="sans-serif" font-size="11.5" font-weight="600" fill="#1B563B">Zero host filesystem tree left above "/"!</text>
+    <text x="384" y="228" font-family="monospace" font-size="11" fill="#484640">MS_PRIVATE: no mount propagation to host</text>
+    <text x="384" y="244" font-family="monospace" font-size="11" fill="#484640">uid_map: 0 -&gt; 1000 (not real host root)</text>
+  </svg>
+  <figcaption>Figure 2.1 — Unlike chroot, Bubblewrap's pivot_root + umount2(MNT_DETACH) detaches the old host mount tree completely.</figcaption>
+</figure>
+
 <h2 id="setup-surface">4. Setup Surfaces: <code>TIOCSTI</code>, <code>PR_SET_PDEATHSIG</code> &amp; <code>CVE-2026-87766</code></h2>
 <ul>
   <li><strong><code>TIOCSTI</code> (<code>--new-session</code>):</strong> Sharing the caller's TTY lets guest code inject keystrokes into the host shell; <code>setsid()</code> detaches the TTY.</li>
@@ -236,6 +302,16 @@ completely detaching the host filesystem tree so there is nothing above "/" left
     Packages never control <code>bwrap</code> flags or bind paths; zero host <code>/usr</code> fallback exists; and every binary/rootfs digest is verified before execution.
   </p>
 </div>
+
+
+<aside class="lab-plate" aria-label="30-Second Safe Terminal Lab: Chapter 02">
+  <div class="lab-head">
+    <span>30-SECOND TERMINAL LAB // PROVING USER_NS "UID 0" CANNOT READ /ETC/SHADOW</span>
+    <span class="lab-badge">SAFE · UNPRIVILEGED · WSL2/LINUX</span>
+  </div>
+  <pre><code>unshare --user --map-root-user bash -c 'id; cat /proc/self/uid_map; head -c 1 /etc/shadow'</code></pre>
+  <p><strong>Interpretation:</strong> Prints <code>uid=0(root)</code> and <code>0 1000 1</code>, then immediately fails with <code>Permission denied</code> on <code>/etc/shadow</code> — live proof of <code>kuid_t</code> isolation!</p>
+</aside>
 
 <h2 id="exercises-02">5. Senior Design Critiques (Worked Solutions)</h2>
 <div class="accordion-group">

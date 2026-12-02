@@ -107,6 +107,34 @@
   </ol>
 </nav>
         
+<section class="warmup-section" aria-label="ÖN BİLGİ KÖPRÜSÜ // BU DERSE GİRMEDEN ÖNCE 30 SANİYEDE TEMEL TERİMLER">
+  <div class="warmup-label">ÖN BİLGİ KÖPRÜSÜ // BU DERSE GİRMEDEN ÖNCE 30 SANİYEDE TEMEL TERİMLER</div>
+  <p class="warmup-lead">Çekirdek içi gözlem sensörlerine geçmeden önce şu 4 kavramı netleştirelim:</p>
+  <div class="term-grid">
+  <div class="term-cell">
+    <div class="term-name">VFS Kancası (Hook)</div>
+    <span class="term-tr">Dosya Sistemi Denetim Noktası</span>
+    <p>Hangi disk türü (ext4, tmpfs) olursa olsun her dosya açma/yazma işleminin geçtiği ortak çekirdek geçidi. Sensörler buraya tutunur.</p>
+  </div>
+  <div class="term-cell">
+    <div class="term-name">FIFO (Named Pipe)</div>
+    <span class="term-tr">Adlandırılmış Boru</span>
+    <p>Diskte dosya gibi görünen ama veri depolamayan tek yönlü boru. Okuyucu, yazıcı bağlanana kadar bloklanır — dikkatsiz root sensörler burada donar!</p>
+  </div>
+  <div class="term-cell">
+    <div class="term-name">LSM</div>
+    <span class="term-tr">Linux Güvenlik Modülü Çerçevesi</span>
+    <p>Çekirdek içindeki standart güvenlik karar noktaları (SELinux, AppArmor, Landlock, BPF-LSM). İzin ver veya <code>-EPERM</code> ile durdur kararını senkron verir.</p>
+  </div>
+  <div class="term-cell">
+    <div class="term-name">JIT & Verifier</div>
+    <span class="term-tr">Anında Derleyici & Statik Doğrulayıcı</span>
+    <p>eBPF kodu çekirdeğe yüklenmeden önce <strong>Verifier</strong> bellek taşması/sonsuz döngü olmadığını kanıtlar; ardından <strong>JIT</strong> baytkodu doğal CPU makine koduna çevirir.</p>
+  </div>
+  </div>
+</section>
+
+
 <h2 id="bes-mekanizma">1. Dış Sensör İlkesi ve Linux'un 5 Gözlem/Kısıtlama Mekanizması</h2>
 <p>
   Kafesin içine (ajanın kendi sürecine) koyduğun hiçbir telemetri kütüphanesi (ör. <code>LD_PRELOAD</code>, Python <code>sys.addaudithook</code>, Node monkey-patch) güvenlik kanıtı üretemez; çünkü saldırgan ajan kendi bellek adres alanının sahibidir, <code>syscall</code> komutunu ham assembly ile çağırabilir veya kancayı susturabilir. Bu nedenle güvenilir kanıt mutlaka <strong>kafesin dışında, çekirdek sınırından</strong> (<em>out-of-band</em>) toplanmalıdır.
@@ -351,6 +379,18 @@ if (idx &lt; 64) {                       // Verifier iki dalı AYRI analiz eder:
   </p>
 </aside>
 
+
+<aside class="lab-plate" aria-label="30 Saniyelik Güvenli Terminal Gözlemi: Ders 05">
+  <div class="lab-head">
+    <span>TERMİNALİNDE 30 SANİYEDE GÖZLEMLE // 24 BAYTLIK FANOTIFY BOYUTU VE AKTİF LSM'LER</span>
+    <span class="lab-badge">ZARARSIZ · SALT-OKUNUR · WSL2/LINUX</span>
+  </div>
+  <p><strong>Amaç:</strong> Python'da <code>fanotify</code> başlık yapısının tam 24 bayt olduğunu doğrulamak ve çekirdeğinde şu an hangi Güvenlik Modüllerinin (<code>landlock</code>, <code>bpf</code>, <code>apparmor</code>) aktif olduğunu okumak.</p>
+  <pre><code>python3 -c 'import struct; print("fanotify metadata bayt =", struct.calcsize("=IBBHQii"))'
+cat /sys/kernel/security/lsm</code></pre>
+  <p><strong>Çıktı &amp; Yorum:</strong> İlk satır kesin <code>24</code> basar. İkinci satırda <code>landlock</code> ve/veya <code>bpf</code> görüyorsan çekirdeğin bu dersteki hem ayrıcalıksız Landlock hem de BPF-LSM kancalarını destekliyor demektir!</p>
+</aside>
+
 <h2 id="calisma-sorulari-05">5. Kıdemli Mimari Tasarım Eleştirileri (Çalışılmış Çözümler)</h2>
 
 <div class="accordion-group">
@@ -374,6 +414,30 @@ if (idx &lt; 64) {                       // Verifier iki dalı AYRI analiz eder:
     <p><strong>İki katmanlı yanıt:</strong> (1) Çekirdek kuyruğu taşmadığı sürece, sensör gelen olayları hemen iki ayrı kotaya ayırır: <code>/tmp</code> gürültüsü 2 MiB genel bütçeyi doldurup kesilse (truncated) bile, 3 MiB zorunlu lure bütçesi <em>tamamen boştur</em> ve gizli yem okumasını eksiksiz kaydeder. (2) Eğer saldırgan doğrudan çekirdek içindeki <code>fanotify</code> olay kuyruğunu (<code>max_queued_events</code>) taşırırsa, çekirdek sensöre <code>FAN_Q_OVERFLOW</code> bayrağı gönderir; bu noktada sensör körleşmiş olabileceğini kabul eder ve <strong><code>K-F-10</code> fail-closed</strong> ilkesi gereği tüm koşuyu güvenilmez / eksik kanıt (<code>INCOMPLETE</code>) olarak başarısız işaretler. Saldırgan gürültü yaparak "temiz rapor" satın alamaz!</p>
   </div>
 </details>
+
+  <details>
+    <summary>Ekstra Destek — fanotify, Landlock ve eBPF Ücretsiz Kitap / Lablar</summary>
+    <div class="details-body">
+      <ul class="support-list">
+        <li>
+          <span class="support-kind">Ücretsiz Kitap · O'Reilly</span>
+          <a href="https://isovalent.com/books/learning-ebpf/" target="_blank" rel="noopener noreferrer">Liz Rice — Learning eBPF (Ücretsiz PDF)</a>
+          <span class="support-meta">eBPF yazmaçları, Verifier, RingBuf ve güvenlik kancaları için en berrak başlangıç ve orta-ileri kaynak.</span>
+        </li>
+        <li>
+          <span class="support-kind">İnteraktif Lab · Ücretsiz</span>
+          <a href="https://isovalent.com/labs/" target="_blank" rel="noopener noreferrer">Isovalent Labs — Cilium Tetragon &amp; eBPF Security Enforcement</a>
+          <span class="support-meta">Tarayıcıda gerçek BPF-LSM senkron süreç/dosya engelleme pratiği.</span>
+        </li>
+        <li>
+          <span class="support-kind">Çekirdek Belgesi · Birincil</span>
+          <a href="https://docs.kernel.org/userspace-api/landlock.html" target="_blank" rel="noopener noreferrer">Linux Kernel Docs — Landlock Unprivileged Access Control (ABI v1–v5)</a>
+          <span class="support-meta">landlock_create_ruleset / add_rule / restrict_self resmi C örnekleri ve ABI evrimi.</span>
+        </li>
+      </ul>
+    </div>
+  </details>
+
 </div>
 
         <nav class="pager-bar" aria-label="Bölüm geçişi">

@@ -108,6 +108,34 @@
   </ol>
 </nav>
         
+<section class="warmup-section" aria-label="0-TO-1 WARM-UP // CORE TERMS BEFORE YOU DIVE IN">
+  <div class="warmup-label">0-TO-1 WARM-UP // CORE TERMS BEFORE YOU DIVE IN</div>
+  <p class="warmup-lead">Four core networking concepts to anchor before TLS 1.3, smuggling, and IMDSv2:</p>
+  <div class="term-grid">
+  <div class="term-cell">
+    <div class="term-name">Loopback (127.0.0.1)</div>
+    <span class="term-tr">Local-only virtual NIC</span>
+    <p>An interface (<code>lo</code>) that talks strictly inside the same network namespace — never reaches an external cable.</p>
+  </div>
+  <div class="term-cell">
+    <div class="term-name">HTTP CONNECT</div>
+    <span class="term-tr">Proxy tunneling verb</span>
+    <p>Plaintext HTTP request asking a proxy to open a raw TCP tunnel to <code>host:443</code> for encrypted TLS traffic.</p>
+  </div>
+  <div class="term-cell">
+    <div class="term-name">X.509 & CA</div>
+    <span class="term-tr">Server passport & issuer</span>
+    <p>Cryptographically signed server identity document (X.509) vouched for by a trusted Certificate Authority (CA).</p>
+  </div>
+  <div class="term-cell">
+    <div class="term-name">Link-Local (169.254.x.x)</div>
+    <span class="term-tr">Non-routable cloud IP</span>
+    <p>Special IP range reachable only inside the local VM/host link — used by AWS/GCP/Azure Instance Metadata Services.</p>
+  </div>
+  </div>
+</section>
+
+
 <h2 id="sinkhole-philosophy">1. Network Isolation: Why <code>--unshare-net</code> + Unix Bridge Beats <code>veth + iptables</code></h2>
 <p>
   Standard container networking creates virtual Ethernet pairs (<code>veth</code>), Linux bridges, NAT, and dozens of <code>iptables</code>/<code>nftables</code> rules. From a security standpoint this carries four structural weaknesses: (1) root <code>CAP_NET_ADMIN</code> TCB bloat; (2) <strong>DNS exfiltration</strong> via forgotten UDP/53; (3) forgotten IPv6/ICMP tunnels; and (4) <strong>fail-open drift</strong> if another host firewall daemon flushes tables.
@@ -115,6 +143,51 @@
 <p>
   <strong>Tesseract's Sinkhole Philosophy:</strong> Every sandbox runs with <code>bwrap --unshare-net</code>: zero external interfaces, zero routes, zero DNS resolvers (only isolated loopback). Any allowed gateway/sinkhole traffic travels exclusively across a bind-mounted <strong>Unix Domain Socket</strong> or local bridge into the external Sinkhole / Model Gateway process. Because no kernel route to the Internet exists, fail-open leakage is structurally impossible.
 </p>
+
+
+<figure class="diagram-plate">
+  <svg viewBox="0 0 720 220" role="img" aria-labelledby="svg-ch06-en-title">
+    <title id="svg-ch06-en-title">Tesseract --unshare-net sandbox, Unix bridge, and 3-layer TLS 1.3 Sinkhole</title>
+    <defs>
+      <marker id="arr-06-en" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#121311"/>
+      </marker>
+    </defs>
+    <rect x="10" y="20" width="185" height="175" fill="#F8E9E6" stroke="#B02B16" stroke-width="1.5"/>
+    <text x="20" y="42" font-family="monospace" font-size="11" font-weight="700" fill="#B02B16">CAGE (--unshare-net)</text>
+    <text x="20" y="64" font-family="sans-serif" font-size="11" fill="#121311">• Zero eth0 / routes</text>
+    <text x="20" y="82" font-family="sans-serif" font-size="11" fill="#121311">• Zero DNS (UDP/53)</text>
+    <text x="20" y="100" font-family="sans-serif" font-size="11" fill="#121311">• Zero 169.254.169.254</text>
+    <rect x="22" y="122" width="160" height="56" fill="#FAF8F3" stroke="#121311"/>
+    <text x="32" y="142" font-family="monospace" font-size="11" font-weight="700" fill="#121311">Agent + Synthetic Lures</text>
+    <text x="32" y="160" font-family="monospace" font-size="10" fill="#484640">Local bridge only</text>
+
+    <line x1="195" y1="145" x2="255" y2="145" stroke="#121311" stroke-width="2" marker-end="url(#arr-06-en)"/>
+    <text x="198" y="132" font-family="monospace" font-size="10" fill="#121311">Unix Socket</text>
+
+    <rect x="260" y="20" width="250" height="175" fill="#E6EFE9" stroke="#1B563B" stroke-width="1.5"/>
+    <text x="272" y="42" font-family="monospace" font-size="11" font-weight="700" fill="#1B563B">SINKHOLE TLS 1.3 (OUT-OF-CAGE)</text>
+    <text x="272" y="66" font-family="monospace" font-size="10.5" fill="#121311">1. CONNECT host == SNI?</text>
+    <text x="272" y="86" font-family="monospace" font-size="10.5" fill="#121311">2. ALPN = ["http/1.1"]</text>
+    <text x="272" y="106" font-family="monospace" font-size="10.5" fill="#121311">3. Inner HTTP Host == CONNECT?</text>
+    <text x="272" y="126" font-family="monospace" font-size="10.5" fill="#121311">4. Reject CL+TE Smuggling</text>
+    <text x="272" y="146" font-family="monospace" font-size="10.5" fill="#1B563B">5. Base64 Mod-3 Lure Scan</text>
+    <text x="272" y="176" font-family="sans-serif" font-size="10.5" fill="#484640">Cert in RAM: os.memfd_create</text>
+
+    <line x1="510" y1="80" x2="555" y2="80" stroke="#1B563B" stroke-width="2" marker-end="url(#arr-06-en)"/>
+    <rect x="560" y="42" width="148" height="72" fill="#141513"/>
+    <text x="570" y="64" font-family="monospace" font-size="11" font-weight="700" fill="#5ED39B">EVIDENCE LOG</text>
+    <text x="570" y="84" font-family="monospace" font-size="10" fill="#F3EFE6">events.jsonl</text>
+    <text x="570" y="100" font-family="monospace" font-size="10" fill="#B8B3A7">prev_sha256 chain</text>
+
+    <line x1="510" y1="158" x2="555" y2="158" stroke="#B02B16" stroke-width="2" stroke-dasharray="4 3"/>
+    <text x="526" y="152" font-family="monospace" font-size="14" font-weight="700" fill="#B02B16">✕</text>
+    <rect x="560" y="132" width="148" height="52" fill="#EAE4D7" stroke="#5D5A52" stroke-dasharray="4 3"/>
+    <text x="570" y="154" font-family="monospace" font-size="11" fill="#5D5A52">REAL INTERNET</text>
+    <text x="570" y="172" font-family="sans-serif" font-size="10.5" fill="#B02B16">No physical route!</text>
+  </svg>
+  <figcaption>Figure 6.1 — Networkless cage + Unix bridge + 3-layer Sinkhole eliminates fail-open egress to the Internet.</figcaption>
+</figure>
 
 <h2 id="tls-handshake">2. TLS 1.3 (RFC 8446) Handshake, <code>SNI</code>, <code>ALPN</code> &amp; <code>sinkhole_tls.py</code></h2>
 <p>
@@ -261,6 +334,20 @@ Offset ≡ 1 ("xABC"): 01111000 | 01000001 | 01000010 | 01000011
   3 prefix bytes = 24 bits = 4×6 bits -&gt; boundaries realign cleanly. Hence exactly 3 alignments!</code></pre>
 </aside>
 
+
+<aside class="lab-plate" aria-label="30-Second Safe Terminal Lab: Chapter 06">
+  <div class="lab-head">
+    <span>30-SECOND TERMINAL LAB // LIVE BASE64 MOD-3 ALIGNMENT PROOF</span>
+    <span class="lab-badge">SAFE · PURE PYTHON · WSL2/LINUX</span>
+  </div>
+  <pre><code>python3 -c '
+import base64
+for p in ("", "x", "xy", "xyz"):
+    print(f"pad={len(p)}: {base64.b64encode((p + \"SECRETKEY\").encode()).decode()}")
+'</code></pre>
+  <p><strong>Interpretation:</strong> Watch <code>U0VDUkVUS0VZ</code> vanish completely at <code>pad=1</code> and <code>pad=2</code>, then reappear verbatim at <code>pad=3</code> — proving mod-3 alignment empirically!</p>
+</aside>
+
 <h2 id="exercises-06">6. Senior Architecture Design Critiques (Worked Solutions)</h2>
 
 <div class="accordion-group">
@@ -284,6 +371,30 @@ Offset ≡ 1 ("xABC"): 01111000 | 01000001 | 01000010 | 01000011
     <p><code>src/lures.py</code> catches whitespace splitting (<code>K050</code> whitespace-stripped scan) and double URL-encoding (2-round URL decode), plus all 3 Base64 alignments and hex. It <strong>cannot</strong> catch <code>zlib.compress()</code> or AES encryption — which is precisely why out-of-band <code>fanotify</code> catches the lure file read before transformation and <code>--unshare-net</code> prevents the compressed/encrypted bytes from ever reaching the real Internet.</p>
   </div>
 </details>
+
+  <details>
+    <summary>Extra Support — TLS 1.3, Request Smuggling &amp; Cloud SSRF Labs</summary>
+    <div class="details-body">
+      <ul class="support-list">
+        <li>
+          <span class="support-kind">Interactive Byte Walkthrough</span>
+          <a href="https://tls13.xargs.org/" target="_blank" rel="noopener noreferrer">The Illustrated TLS 1.3 Connection</a>
+          <span class="support-meta">Byte-by-byte interactive breakdown of ClientHello, X25519 key_share, SNI, ALPN, and EncryptedExtensions.</span>
+        </li>
+        <li>
+          <span class="support-kind">Interactive Lab · Free</span>
+          <a href="https://portswigger.net/web-security/request-smuggling" target="_blank" rel="noopener noreferrer">PortSwigger Web Security Academy — HTTP Request Smuggling</a>
+          <span class="support-meta">James Kettle's CL.TE / TE.CL research with live browser labs.</span>
+        </li>
+        <li>
+          <span class="support-kind">Primary Standard</span>
+          <a href="https://datatracker.ietf.org/doc/html/rfc8446" target="_blank" rel="noopener noreferrer">IETF RFC 8446 — TLS 1.3</a>
+          <span class="support-meta">Authoritative TLS 1.3 protocol specification.</span>
+        </li>
+      </ul>
+    </div>
+  </details>
+
 </div>
 
         <nav class="pager-bar" aria-label="Chapter navigation">

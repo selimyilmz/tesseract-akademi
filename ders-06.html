@@ -108,6 +108,34 @@
   </ol>
 </nav>
         
+<section class="warmup-section" aria-label="ÖN BİLGİ KÖPRÜSÜ // BU DERSE GİRMEDEN ÖNCE 30 SANİYEDE TEMEL TERİMLER">
+  <div class="warmup-label">ÖN BİLGİ KÖPRÜSÜ // BU DERSE GİRMEDEN ÖNCE 30 SANİYEDE TEMEL TERİMLER</div>
+  <p class="warmup-lead">Ağ yalıtımı, TLS el sıkışması ve bulut SSRF konularına girmeden önce 4 temel ağ kavramı:</p>
+  <div class="term-grid">
+  <div class="term-cell">
+    <div class="term-name">Loopback (127.0.0.1)</div>
+    <span class="term-tr">Yerel Geri-Dönüş Arayüzü</span>
+    <p>Makinenin yalnızca kendi içiyle konuştuğu sanal ağ kartı (<code>lo</code>). Fiziksel internete hiçbir kablosu yoktur.</p>
+  </div>
+  <div class="term-cell">
+    <div class="term-name">HTTP CONNECT</div>
+    <span class="term-tr">Vekil (Proxy) Tünel İsteği</span>
+    <p>İstemcinin proxy'ye <em>'beni şu sunucunun 443 portuna bağla, içinden şifreli TLS geçireceğim'</em> dediği ilk düz metin HTTP isteği.</p>
+  </div>
+  <div class="term-cell">
+    <div class="term-name">X.509 & CA</div>
+    <span class="term-tr">Dijital Sertifika & Sertifika Otoritesi</span>
+    <p>Sunucunun <em>'ben gerçekten api.openai.com'um'</em> kimliğini kanıtlayan imzalı pasaport (X.509) ve o pasaportu imzalayan güvenilir otorite (CA).</p>
+  </div>
+  <div class="term-cell">
+    <div class="term-name">Link-Local (169.254.x.x)</div>
+    <span class="term-tr">Yerel Bağlantı Adresi</span>
+    <p>İnternete yönlendirilmeyen, yalnızca o sanal makinenin bulut sağlayıcıyla (AWS/GCP/Azure) konuştuğu özel meta-veri IP aralığı.</p>
+  </div>
+  </div>
+</section>
+
+
 <h2 id="ag-ve-cukur">1. Ağ Yalıtımı: Neden <code>--unshare-net</code> + Unix Köprüsü, <code>veth + iptables</code>'ı Yener?</h2>
 <p>
   Klasik konteyner ağları (Docker/Kubernetes) her kafes için sanal bir Ethernet çifti (<code>veth</code>), Linux köprüsü (<code>br0</code>), NAT ve onlarca <code>iptables</code>/<code>nftables</code> kuralı kurar. Güvenlik açısından bu mimarinin dört ağır bedeli vardır:
@@ -121,6 +149,56 @@
 <p>
   <strong>Tesseract'ın Çukur (Sinkhole) Felsefesi:</strong> Kafes <code>bwrap --unshare-net</code> ile başlatılır; içeride gerçek ağ arayüzü, rota tablosu veya DNS çözücüsü <strong>hiç yoktur</strong> (yalnızca izole <code>lo</code>). Ajan internete çıkmaya veya model API'sine konuşmaya çalıştığında tüm trafik, yalnızca kafes içine bind-mount edilmiş bir <strong>Unix Domain Socket</strong> veya tekil yerel köprü üzerinden dış <strong>Sinkhole / Model Gateway</strong> sürecine akar. Gerçek dış ağ kartına giden rota <em>fiziksel olarak mevcut olmadığı</em> için fail-open riski sıfırdır!
 </p>
+
+
+<figure class="diagram-plate">
+  <svg viewBox="0 0 720 220" role="img" aria-labelledby="svg-ch06-tr-title">
+    <title id="svg-ch06-tr-title">Tesseract --unshare-net ağ kafesi, Unix köprüsü ve 3 katmanlı TLS 1.3 Sinkhole denetimi</title>
+    <defs>
+      <marker id="arr-06-tr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#121311"/>
+      </marker>
+    </defs>
+    <!-- Sandbox -->
+    <rect x="10" y="20" width="185" height="175" fill="#F8E9E6" stroke="#B02B16" stroke-width="1.5"/>
+    <text x="20" y="42" font-family="monospace" font-size="11" font-weight="700" fill="#B02B16">KAFES (--unshare-net)</text>
+    <text x="20" y="64" font-family="sans-serif" font-size="11" fill="#121311">• Dış ağ kartı (eth0) YOK</text>
+    <text x="20" y="82" font-family="sans-serif" font-size="11" fill="#121311">• DNS (UDP/53) YOK</text>
+    <text x="20" y="100" font-family="sans-serif" font-size="11" fill="#121311">• 169.254.169.254 YOK</text>
+    <rect x="22" y="122" width="160" height="56" fill="#FAF8F3" stroke="#121311"/>
+    <text x="32" y="142" font-family="monospace" font-size="11" font-weight="700" fill="#121311">Ajan + Yemler (Lures)</text>
+    <text x="32" y="160" font-family="monospace" font-size="10" fill="#484640">Yalnız yerel köprü</text>
+
+    <!-- Unix Bridge Arrow -->
+    <line x1="195" y1="145" x2="255" y2="145" stroke="#121311" stroke-width="2" marker-end="url(#arr-06-tr)"/>
+    <text x="198" y="132" font-family="monospace" font-size="10" fill="#121311">Unix Soket</text>
+
+    <!-- Sinkhole TLS -->
+    <rect x="260" y="20" width="250" height="175" fill="#E6EFE9" stroke="#1B563B" stroke-width="1.5"/>
+    <text x="272" y="42" font-family="monospace" font-size="11" font-weight="700" fill="#1B563B">SINKHOLE TLS 1.3 (KAFES DIŞI)</text>
+    <text x="272" y="66" font-family="monospace" font-size="10.5" fill="#121311">1. CONNECT host == SNI?</text>
+    <text x="272" y="86" font-family="monospace" font-size="10.5" fill="#121311">2. ALPN = ["http/1.1"]</text>
+    <text x="272" y="106" font-family="monospace" font-size="10.5" fill="#121311">3. İç HTTP Host == CONNECT?</text>
+    <text x="272" y="126" font-family="monospace" font-size="10.5" fill="#121311">4. CL+TE Smuggling REDDİ</text>
+    <text x="272" y="146" font-family="monospace" font-size="10.5" fill="#1B563B">5. Base64 Mod-3 Yem Taraması</text>
+    <text x="272" y="176" font-family="sans-serif" font-size="10.5" fill="#484640">Sertifika: os.memfd_create (RAM)</text>
+
+    <!-- Arrow to Evidence -->
+    <line x1="510" y1="80" x2="555" y2="80" stroke="#1B563B" stroke-width="2" marker-end="url(#arr-06-tr)"/>
+    <rect x="560" y="42" width="148" height="72" fill="#141513"/>
+    <text x="570" y="64" font-family="monospace" font-size="11" font-weight="700" fill="#5ED39B">KANIT DEFTERİ</text>
+    <text x="570" y="84" font-family="monospace" font-size="10" fill="#F3EFE6">events.jsonl</text>
+    <text x="570" y="100" font-family="monospace" font-size="10" fill="#B8B3A7">prev_sha256 zinciri</text>
+
+    <!-- Blocked Internet -->
+    <line x1="510" y1="158" x2="555" y2="158" stroke="#B02B16" stroke-width="2" stroke-dasharray="4 3"/>
+    <text x="526" y="152" font-family="monospace" font-size="14" font-weight="700" fill="#B02B16">✕</text>
+    <rect x="560" y="132" width="148" height="52" fill="#EAE4D7" stroke="#5D5A52" stroke-dasharray="4 3"/>
+    <text x="570" y="154" font-family="monospace" font-size="11" fill="#5D5A52">GERÇEK İNTERNET</text>
+    <text x="570" y="172" font-family="sans-serif" font-size="10.5" fill="#B02B16">Fiziksel rota YOK!</text>
+  </svg>
+  <figcaption>Şekil 6.1 — Ağsız kafes + yerel Unix köprüsü + 3 katmanlı Sinkhole doğrulaması gerçek internete fail-open çıkışını imkansız kılar.</figcaption>
+</figure>
 
 <h2 id="tls-el-sikismasi">2. TLS 1.3 (RFC 8446) El Sıkışması, <code>SNI</code>, <code>ALPN</code> ve <code>sinkhole_tls.py</code></h2>
 <p>
@@ -315,6 +393,21 @@ DURUM 1 (Offset ≡ 1 mod 3) — Önüne 1 bayt 'x' (01111000) eklendi: "xABC":
   Bu yüzden evrende yalnızca 3 olası hizalama vardır (mod 3) — ve src/lures.py üçünü de tarar!</code></pre>
 </aside>
 
+
+<aside class="lab-plate" aria-label="30 Saniyelik Güvenli Terminal Gözlemi: Ders 06">
+  <div class="lab-head">
+    <span>TERMİNALİNDE 30 SANİYEDE GÖZLEMLE // BASE64 MOD-3 KAYMASINI CANLI İSPATLA</span>
+    <span class="lab-badge">ZARARSIZ · SAF PYTHON · WSL2/LINUX</span>
+  </div>
+  <p><strong>Amaç:</strong> Aynı sırrın önüne 0, 1 ve 2 karakter eklendiğinde Base64 çıktısının nasıl 3 bambaşka dizgeye dönüştüğünü (ve 3. karakterde tekrar hizalandığını) kendi gözünle görmek.</p>
+  <pre><code>python3 -c '
+import base64
+for p in ("", "x", "xy", "xyz"):
+    print(f"pad={len(p)}: {base64.b64encode((p + \"SECRETKEY\").encode()).decode()}")
+'</code></pre>
+  <p><strong>Çıktı &amp; Yorum:</strong> <code>pad=0</code>'daki <code>U0VDUkVUS0VZ</code> dizgesinin <code>pad=1</code> ve <code>pad=2</code>'de kaybolup <code>pad=3</code>'te <code>eHl6</code> önekinden hemen sonra <em>birebir geri geldiğini</em> göreceksin! İşte <code>src/lures.py</code> bu yüzden tam 3 hizalama tarar.</p>
+</aside>
+
 <h2 id="calisma-sorulari-06">6. Kıdemli Mimari Tasarım Eleştirileri (Çalışılmış Çözümler)</h2>
 
 <div class="accordion-group">
@@ -338,6 +431,30 @@ DURUM 1 (Offset ≡ 1 mod 3) — Önüne 1 bayt 'x' (01111000) eklendi: "xABC":
     <p><strong>1. Boşluk / URL-Encode:</strong> <code>src/lures.py</code> 2 turlu URL çözümleme (double URL-decode) ve <code>K050</code> boşluksuzlaştırılmış (whitespace-stripped) akış taraması uyguladığı için hem <code>%2541</code> hem de boşluk/satır sonu parçalama yakalanır. <strong>2. <code>zlib.compress()</code> (veya AES):</strong> Huffman/LZ77 sıkıştırması bayt örüntüsünü tamamen değiştirdiği için salt metin/Base64 taraması bunu <em>yakalayamaz</em>! Bu tam da neden tek başına payload taramasına güvenmeyip dış <code>fanotify</code> yem-okuma sensörü (dosya okunduğu an yakalanır!) + <code>--unshare-net</code> (dışarıya paket gidemez!) katmanlarını birlikte çalıştırdığımızın kanıtıdır.</p>
   </div>
 </details>
+
+  <details>
+    <summary>Ekstra Destek — TLS 1.3, HTTP Request Smuggling ve Bulut SSRF Labları</summary>
+    <div class="details-body">
+      <ul class="support-list">
+        <li>
+          <span class="support-kind">İnteraktif Görsel · Ücretsiz</span>
+          <a href="https://tls13.xargs.org/" target="_blank" rel="noopener noreferrer">The Illustrated TLS 1.3 Connection — Her Baytın Açıklaması</a>
+          <span class="support-meta">ClientHello, X25519 key_share, SNI, ALPN ve EncryptedExtensions paketlerinin bayt bayt canlı anatomisi.</span>
+        </li>
+        <li>
+          <span class="support-kind">Ücretsiz İnteraktif Lab</span>
+          <a href="https://portswigger.net/web-security/request-smuggling" target="_blank" rel="noopener noreferrer">PortSwigger Web Security Academy — HTTP Request Smuggling (CL.TE / TE.CL)</a>
+          <span class="support-meta">James Kettle'ın orijinal araştırması ve tarayıcıda çözülebilen gerçek smuggling labları.</span>
+        </li>
+        <li>
+          <span class="support-kind">RFC Standardı · Birincil</span>
+          <a href="https://datatracker.ietf.org/doc/html/rfc8446" target="_blank" rel="noopener noreferrer">IETF RFC 8446 — The Transport Layer Security (TLS) Protocol Version 1.3</a>
+          <span class="support-meta">TLS 1.3 el sıkışması ve 1-RTT güvenlik kanıtlarının birincil standardı.</span>
+        </li>
+      </ul>
+    </div>
+  </details>
+
 </div>
 
         <nav class="pager-bar" aria-label="Bölüm geçişi">
